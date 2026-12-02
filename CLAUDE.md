@@ -1,0 +1,142 @@
+# CLAUDE.md — TACTICAL BLADES: Workshop Simulator
+
+Persistent instructions for anyone (human or AI) developing this repository.
+Read this file fully before changing code.
+
+## 1. Vision
+
+A realistic, **non-combat**, single-player virtual workshop and collection
+simulator for tactical, military, historical and survival knives, running in
+the browser. References: World of Guns: Gun Disassembly, Gunsmith Simulator,
+CS2 item inspection, professional industrial simulators.
+
+Long-term features (see `docs/ROADMAP.md`): collections, inspection, exploded
+views, cosmetic customisation, virtual restoration, abstract blacksmithing
+minigames, workshop management, customer orders, economy/career, displays,
+manufacturer collections.
+
+**All crafting/restoration mechanics are fictional game abstractions.** Never
+write content that works as real-world manufacturing, sharpening, heat-treat
+or weapon-modification instructions.
+
+The project owner develops **from a smartphone** (GitHub web/app + Meshy for
+3D assets). Prefer workflows that need no local tooling: CI builds, GitHub
+Pages previews, configuration through data files.
+
+## 2. Stack (versions are pinned exactly in package.json)
+
+- three.js 0.187.0 (WebGL 2 renderer, glTF 2.0 / GLB, PBR)
+- TypeScript 5.9 (strict), Vite 8, Vitest 5
+- No React / UI frameworks / physics engines / mandatory backend.
+- Must stay deployable to any static host (relative `base: './'`) and
+  PWA-ready (no server-only features).
+- Future: IndexedDB for game data, Web Audio API for sound.
+
+Never bump a dependency without running `npm run typecheck && npm test && npm run build`.
+
+## 3. Architecture
+
+```
+src/
+  core/        Engine (hosts one GameScene), Renderer (WebGL wrapper, context
+               loss, DPR policy), GameLoop (delta time, render-on-demand),
+               EventBus (typed pub/sub), GameEvents (all cross-system events)
+  rendering/   QualityManager (LOW/MEDIUM/HIGH presets), Lighting, Environment
+  camera/      InspectionCameraController (OrbitControls wrapper), framing maths
+  input/       ViewportInput (scroll/zoom prevention, double-tap, file drop)
+  assets/      AssetManager (GLTF+DRACO+Meshopt+KTX2, cache, progress),
+               ModelPreparer (centre/scale/orient/stats), MaterialVariants,
+               DemoSpecimen, dispose helpers, GLB validation, fetchWithProgress
+  scenes/      GameScene interface, InspectionScene
+  systems/     InspectionController (UI intents → loading → scene),
+               PerformanceMonitor, FullscreenService
+  state/       SettingsStore (validated, persisted to localStorage)
+  data/        Catalog types, catalog entries, catalog validation
+  ui/          Framework-free DOM components (AppShell, panels, modal, overlays)
+  styles/      main.css (design tokens + layout)
+tests/         Vitest unit tests (pure logic; no WebGL)
+docs/          ASSET_PIPELINE.md, ROADMAP.md
+public/assets/ Static assets served as-is (models, textures, hdri, audio, thumbnails)
+```
+
+Rules:
+- **One renderer, many scenes.** New scenes implement `GameScene` and are
+  hosted with `engine.setScene()`. Never create a second `WebGLRenderer`.
+- **Systems talk through the EventBus** (`GameEvents`). Add new events there.
+- **Render on demand.** After mutating anything visible outside `update()`,
+  call `engine.invalidate()`. `update()` returns `true` only while animating.
+- **Every load ends** in `model:loaded`, `model:failed` or `model:cancelled`.
+  Never introduce a path that can leave the loading overlay up.
+- **Dispose what you create** (`disposeObject3D`, `.dispose()` on geometries,
+  materials, textures, render targets). Cached glTFs are owned by AssetManager.
+- GPU-only resources (PMREM targets) must be rebuilt in `onContextRestored()`.
+- Keep pure logic (maths, validation, parsing) free of DOM/WebGL so it can be
+  unit-tested in Node.
+
+## 4. Coding conventions
+
+- TypeScript strict; no `any` (use `unknown` + narrowing).
+- Classes for stateful systems, plain functions for pure logic.
+- File names: `PascalCase.ts` for classes, `camelCase.ts` for function modules.
+- No empty placeholder modules; create a module when it has real code.
+- Avoid allocations inside per-frame code (reuse vectors, typed arrays).
+- UI: build DOM with `ui/dom.ts#el`; never inject untrusted strings via `html`.
+- CSS: use the tokens in `styles/main.css`; mobile breakpoint is
+  `(max-width: 820px), (max-height: 500px) and (orientation: landscape)` and is
+  duplicated in `ui/AppShell.ts` — keep them in sync.
+- Commit messages: imperative, explain *why*.
+
+## 5. Design principles
+
+- The inspected object is always the visual focus.
+- Graphite backgrounds, industrial greys, off-white type, restrained amber
+  accent (`--amber`). Thin separators, uppercase tracked labels, mono numerics.
+- No neon, cyberpunk glow, heavy bloom, cartoon styling, floating dashboard
+  cards or decorative background geometry.
+- Unavailable features are shown **locked and labelled** (e.g. "Phase 06"),
+  never as fake working systems.
+- Touch targets ≥ 44 px; respect safe-area insets; support portrait and
+  landscape phones.
+
+## 6. Mobile constraints (primary target: mid-range smartphones)
+
+- Default quality is LOW on touch devices / ≤4 GB RAM / ≤4 cores.
+- DPR is capped per preset (1 / 1.5 / 2). Never render at raw DPR 3.
+- Primary inspection asset budget: ~10k–25k triangles, 1K–2K textures,
+  GLB < 5 MB (prefer Meshopt/DRACO + KTX2 for larger assets).
+- Loop suspends when the tab is hidden and sleeps when idle.
+- Performance claims require real-device testing; never promise a frame rate.
+
+## 7. Asset licensing (non-negotiable)
+
+- **Never invent** asset URLs, authors or licences. Unknown = `null`.
+- A catalog entry with `assetStatus: 'licensed'` must have `modelPath`,
+  `license` and `assetAuthor` (enforced by `validateCatalogEntry` + tests).
+- Never present a procedural or placeholder object as a realistic knife.
+  The built-in demo object is explicitly labelled as a demonstration object.
+- Manufacturer names are configurable data. Do not claim brand partnerships
+  or verified reproduction accuracy.
+- Track provenance per asset (see `docs/ASSET_PIPELINE.md`).
+
+## 8. Rules for future phases
+
+- Do not start a new phase without the owner's go-ahead; finish and document
+  the current one first.
+- Extend, don't rewrite, the core (`core/`, `rendering/`, `assets/`). If a core
+  change is needed, keep `GameScene` and `GameEvents` backward compatible.
+- Persistent game data (collection, economy) goes into IndexedDB behind a
+  small repository interface in `state/`; settings stay in `SettingsStore`.
+- Every phase ends with: `npm run typecheck`, `npm test`, `npm run build`,
+  browser checks, an honest report separating tested vs. untested behaviour.
+
+## 9. Commands
+
+```
+npm install        # install pinned dependencies
+npm run dev        # dev server (LAN-accessible with --host)
+npm run typecheck  # tsc --noEmit
+npm test           # vitest unit tests
+npm run build      # typecheck + production build to dist/
+npm run preview    # serve dist/ locally
+```
+In dev builds `window.__tb` exposes engine/scene/controller for debugging.
