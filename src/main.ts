@@ -379,7 +379,13 @@ async function boot(): Promise<void> {
       screen.render();
       shell.screenHost.scrollTop = 0;
     }
-    if (push && location.hash !== `#/${section}`) history.pushState(null, '', `#/${section}`);
+    if (push && location.hash !== `#/${section}`) {
+      try {
+        history.pushState(null, '', `#/${section}`);
+      } catch {
+        /* sandboxed frames may block history: navigation still works */
+      }
+    }
   };
   window.addEventListener('popstate', () => {
     const section = location.hash.replace('#/', '') as NavSection;
