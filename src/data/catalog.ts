@@ -48,6 +48,7 @@ const demoEntry: CatalogEntry = {
   license: 'Part of this project',
   attribution: null,
   assetStatus: 'demo',
+  presentation: { autoOrient: false },
 };
 
 const SLOT_DESCRIPTIONS: Record<KnifeCategory, string> = {
@@ -75,7 +76,7 @@ const placeholderSlots: CatalogEntry[] = KNIFE_CATEGORIES.map((category) => ({
   license: null,
   attribution: null,
   assetStatus: 'placeholder',
-  display: { autoOrient: true },
+  presentation: { autoOrient: true },
 }));
 
 export const CATALOG: readonly CatalogEntry[] = [demoEntry, ...placeholderSlots];

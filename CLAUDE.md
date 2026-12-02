@@ -26,11 +26,13 @@ Pages previews, configuration through data files.
 ## 2. Stack (versions are pinned exactly in package.json)
 
 - three.js 0.187.0 (WebGL 2 renderer, glTF 2.0 / GLB, PBR)
-- TypeScript 5.9 (strict), Vite 8, Vitest 5
+- TypeScript 5.9 (strict), Vite 8, Vitest 5, fake-indexeddb (tests only)
 - No React / UI frameworks / physics engines / mandatory backend.
 - Must stay deployable to any static host (relative `base: './'`) and
   PWA-ready (no server-only features).
-- Future: IndexedDB for game data, Web Audio API for sound.
+- IndexedDB (via `state/db/Database.ts`, versioned migrations) for binary
+  assets and game data; localStorage only for small preferences.
+- Future: Web Audio API for sound.
 
 Never bump a dependency without running `npm run typecheck && npm test && npm run build`.
 
@@ -38,25 +40,31 @@ Never bump a dependency without running `npm run typecheck && npm test && npm ru
 
 ```
 src/
-  core/        Engine (hosts one GameScene), Renderer (WebGL wrapper, context
-               loss, DPR policy), GameLoop (delta time, render-on-demand),
-               EventBus (typed pub/sub), GameEvents (all cross-system events)
-  rendering/   QualityManager (LOW/MEDIUM/HIGH presets), Lighting, Environment
-  camera/      InspectionCameraController (OrbitControls wrapper), framing maths
+  core/        Engine (hosts one GameScene, renderNow for captures), Renderer
+               (WebGL, context loss, DPR, on-demand shadow maps), GameLoop,
+               EventBus, GameEvents
+  rendering/   QualityManager, LightingPresets, Lighting (key/fill/rim),
+               EnvironmentManager (PMREM studios/HDRI), StudioStage (bench,
+               floating catcher, backdrop), ContactShadows (baked)
+  materials/   MaterialManager (non-destructive clones), MaterialPresets,
+               SurfaceCondition (wear shader layer), TextureLibrary,
+               proceduralTextures (pure JS generators)
+  camera/      InspectionCameraController (orbit, views, insets), framing maths
   input/       ViewportInput (scroll/zoom prevention, double-tap, file drop)
   assets/      AssetManager (GLTF+DRACO+Meshopt+KTX2, cache, progress),
-               ModelPreparer (centre/scale/orient/stats), MaterialVariants,
-               DemoSpecimen, dispose helpers, GLB validation, fetchWithProgress
+               AssetAnalyzer, ModelPreparer, DemoSpecimen, dispose, validation
   scenes/      GameScene interface, InspectionScene
-  systems/     InspectionController (UI intents → loading → scene),
-               PerformanceMonitor, FullscreenService
-  state/       SettingsStore (validated, persisted to localStorage)
-  data/        Catalog types, catalog entries, catalog validation
-  ui/          Framework-free DOM components (AppShell, panels, modal, overlays)
+  systems/     InspectionController, PerformanceMonitor, AdaptiveQuality,
+               PhotoCapture, FullscreenService
+  state/       SettingsStore (localStorage), db/Database (IndexedDB),
+               AssetLibrary (imported GLBs)
+  data/        catalog types/entries/validation, presentation, assetManifest
+  ui/          Framework-free DOM components (shell, panels, wizard, photo mode)
   styles/      main.css (design tokens + layout)
-tests/         Vitest unit tests (pure logic; no WebGL)
-docs/          ASSET_PIPELINE.md, ROADMAP.md
-public/assets/ Static assets served as-is (models, textures, hdri, audio, thumbnails)
+tests/         Vitest unit tests (pure logic + fake IndexedDB; no WebGL)
+docs/          ASSET_PIPELINE, ASSET_QUALITY_STANDARD, RENDERING_PIPELINE,
+               ROADMAP, examples/
+public/assets/ Static assets + manifest.json
 ```
 
 Rules:
@@ -70,6 +78,14 @@ Rules:
 - **Dispose what you create** (`disposeObject3D`, `.dispose()` on geometries,
   materials, textures, render targets). Cached glTFs are owned by AssetManager.
 - GPU-only resources (PMREM targets) must be rebuilt in `onContextRestored()`.
+- **Never mutate imported/cached materials.** All edits go through
+  `MaterialManager` clones; originals are restored on detach.
+- **Static scene = no per-frame shadow work.** After changing the object,
+  its pose or lights call `InspectionScene.markStaticDirty()`.
+- Analysis runs before display preparation (`AssetManager` returns
+  `{ gltf, report }`); never "fix" the user's file silently.
+- Presentation settings (`data/presentation.ts`) are display-only and must
+  be sanitised when read from storage or manifests.
 - Keep pure logic (maths, validation, parsing) free of DOM/WebGL so it can be
   unit-tested in Node.
 
@@ -117,6 +133,10 @@ Rules:
 - Manufacturer names are configurable data. Do not claim brand partnerships
   or verified reproduction accuracy.
 - Track provenance per asset (see `docs/ASSET_PIPELINE.md`).
+- No HDRI, texture or model ships unless its licence is verified; the
+  procedural studio is the default environment.
+- Material presets and surface conditions are *visual only* — never
+  metallurgy, manufacturing recipes or functional performance values.
 
 ## 8. Rules for future phases
 

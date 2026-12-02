@@ -1,3 +1,5 @@
+import type { AssetPresentation } from './presentation';
+
 /**
  * Collectible catalog schema. JSON-compatible: entries can be moved to a
  * .json file or a remote feed without changing these types.
@@ -60,14 +62,6 @@ export interface CosmeticVariant {
   overrides: MaterialOverride[];
 }
 
-export interface DisplayOptions {
-  /** Euler rotation in degrees applied before framing (fixes model orientation). */
-  rotationDeg?: [number, number, number];
-  /** Rotate so the longest axis is horizontal (useful for upright Meshy exports). */
-  autoOrient?: boolean;
-  /** Largest dimension in world units after normalisation. */
-  displaySize?: number;
-}
 
 export interface CatalogEntry {
   id: string;
@@ -86,5 +80,6 @@ export interface CatalogEntry {
   license: string | null;
   attribution: string | null;
   assetStatus: AssetStatus;
-  display?: DisplayOptions;
+  /** In-game presentation (orientation, scale, framing, lighting). */
+  presentation?: Partial<AssetPresentation>;
 }

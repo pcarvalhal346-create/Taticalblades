@@ -1,5 +1,6 @@
 import {
   Box3,
+  Euler,
   Group,
   Matrix4,
   Quaternion,
@@ -11,7 +12,6 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
-import type { DisplayOptions } from '../data/catalogTypes';
 import { collectMaterialTextures, materialsOf } from './dispose';
 
 export interface ModelStats {
@@ -40,8 +40,15 @@ export interface PreparedModel {
   detach(): void;
 }
 
-export interface PrepareOptions extends DisplayOptions {
+export interface PrepareOptions {
+  /** Largest dimension in world units after normalisation. */
   displaySize: number;
+  /** Euler rotation (degrees) applied after auto-orientation. */
+  rotationDeg?: [number, number, number];
+  /** Longest axis → X, thinnest → Z. */
+  autoOrient?: boolean;
+  /** 'bounds' centres the bounding box on the pivot; 'origin' keeps the file origin. */
+  centerMode?: 'bounds' | 'origin';
 }
 
 /** Triangle count of one geometry, respecting index and draw range. */
@@ -141,12 +148,15 @@ export function prepareModel(root: Object3D, options: PrepareOptions): PreparedM
   }
   box.getSize(size);
 
-  if (options.rotationDeg) {
-    const [x, y, z] = options.rotationDeg.map((d) => (d * Math.PI) / 180);
-    orienter.rotation.set(x, y, z);
-  } else if (options.autoOrient) {
+  if (options.autoOrient) {
     const q = computeAutoOrientation(size);
     if (q) orienter.quaternion.copy(q);
+  }
+  if (options.rotationDeg && options.rotationDeg.some((d) => d !== 0)) {
+    const [x, y, z] = options.rotationDeg.map((d) => (d * Math.PI) / 180);
+    // Manual correction is applied on top of auto-orientation (world axes).
+    const manual = new Quaternion().setFromEuler(new Euler(x, y, z, 'XYZ'));
+    orienter.quaternion.premultiply(manual);
   }
 
   pivot.updateMatrixWorld(true);
@@ -154,7 +164,7 @@ export function prepareModel(root: Object3D, options: PrepareOptions): PreparedM
   if (box.isEmpty()) box.set(new Vector3(-0.5, -0.5, -0.5), new Vector3(0.5, 0.5, 0.5));
   box.getSize(size);
   box.getCenter(center);
-  centerer.position.copy(center).negate();
+  if (options.centerMode !== 'origin') centerer.position.copy(center).negate();
 
   const maxDim = Math.max(size.x, size.y, size.z, 1e-6);
   const scale = options.displaySize / maxDim;

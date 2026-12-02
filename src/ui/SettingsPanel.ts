@@ -1,11 +1,15 @@
 import { QUALITY_PRESETS, type QualityLevel, type QualityManager } from '../rendering/QualityManager';
 import type { SettingsStore } from '../state/SettingsStore';
-import { el } from './dom';
+import { el, formatBytes } from './dom';
 
 export interface SettingsEnvironmentInfo {
   version: string;
   maxTextureSize: number;
   fullscreenSupported: boolean;
+  /** Browser storage usage, when the Storage API is available. */
+  storage: { usage: number; quota: number; persisted: boolean | null } | null;
+  libraryAvailable: boolean;
+  onRequestPersistence: () => void;
 }
 
 /** Builds the settings content (rendered inside a Modal). */
@@ -49,7 +53,7 @@ export function buildSettingsContent(
       ])
     : null;
 
-  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion', label: string, hint: string) => {
+  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality', label: string, hint: string) => {
     const id = `tb-setting-${key}`;
     const input = el('input', {
       attrs: { type: 'checkbox', id, role: 'switch', checked: s[key] },
@@ -80,6 +84,7 @@ export function buildSettingsContent(
         el('dd', { text: preset.antialias ? 'MSAA' : 'Off' }),
       ]),
       reloadNotice,
+      toggle('adaptiveQuality', 'Adaptive quality', 'Lower the preset automatically if rendering stays slow'),
     ]),
     el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'Inspection' }),
@@ -98,7 +103,17 @@ export function buildSettingsContent(
         el('dd', { text: info.fullscreenSupported ? 'Supported' : 'Not supported by this browser' }),
         el('dt', { text: 'Settings storage' }),
         el('dd', { text: settings.isPersistent ? 'Saved on this device' : 'Unavailable (private mode?) — not saved' }),
+        el('dt', { text: 'Asset library' }),
+        el('dd', { text: info.libraryAvailable ? 'IndexedDB available' : 'Unavailable in this browser' }),
+        el('dt', { text: 'Storage used' }),
+        el('dd', { text: info.storage ? `${formatBytes(info.storage.usage)} of ~${formatBytes(info.storage.quota)}` : 'Unknown' }),
+        el('dt', { text: 'Protected from eviction' }),
+        el('dd', { text: info.storage?.persisted === true ? 'Yes' : info.storage?.persisted === false ? 'No' : 'Unknown' }),
       ]),
+      el('p', { class: 'tb-muted', text: 'Browser data (settings and saved assets) can be removed by the browser, the operating system or you. Keep your original GLB files.' }),
+      info.storage?.persisted === false
+        ? el('button', { class: 'tb-btn tb-btn--secondary', attrs: { type: 'button' }, text: 'Request persistent storage', on: { click: () => info.onRequestPersistence() } })
+        : null,
       el('button', {
         class: 'tb-btn tb-btn--secondary',
         attrs: { type: 'button' },

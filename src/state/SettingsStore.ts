@@ -1,4 +1,6 @@
 import type { QualityLevel } from '../rendering/QualityManager';
+import { isLightingPresetId, type LightingPresetId } from '../rendering/LightingPresets';
+import type { PresentationMode } from '../rendering/StudioStage';
 
 /** Persisted user preferences. Keep this JSON-serialisable. */
 export interface Settings {
@@ -7,6 +9,10 @@ export interface Settings {
   autoRotate: boolean;
   showStats: boolean;
   reduceMotion: boolean;
+  lightingPreset: LightingPresetId;
+  presentationMode: PresentationMode;
+  /** Automatically step quality down when rendering is persistently slow. */
+  adaptiveQuality: boolean;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -20,7 +26,16 @@ const STORAGE_KEY = 'tactical-blades.settings';
 const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
 
 export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
-  return { version: 1, quality: defaultQuality, autoRotate: false, showStats: false, reduceMotion: false };
+  return {
+    version: 1,
+    quality: defaultQuality,
+    autoRotate: false,
+    showStats: false,
+    reduceMotion: false,
+    lightingPreset: 'industrial',
+    presentationMode: 'bench',
+    adaptiveQuality: true,
+  };
 }
 
 /** Accepts unknown JSON and returns valid settings, falling back field by field. */
@@ -35,6 +50,9 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
     autoRotate: bool('autoRotate'),
     showStats: bool('showStats'),
     reduceMotion: bool('reduceMotion'),
+    lightingPreset: isLightingPresetId(r.lightingPreset) ? r.lightingPreset : defaults.lightingPreset,
+    presentationMode: r.presentationMode === 'floating' || r.presentationMode === 'bench' ? r.presentationMode : defaults.presentationMode,
+    adaptiveQuality: bool('adaptiveQuality'),
   };
 }
 

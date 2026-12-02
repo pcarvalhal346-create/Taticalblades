@@ -72,6 +72,17 @@ export class Engine {
     this.loop.requestFrames(frames);
   }
 
+  /**
+   * Render one frame synchronously (used for screenshots: the drawing buffer
+   * is only readable in the same task as the render).
+   */
+  renderNow(): void {
+    const scene = this.activeScene;
+    if (!scene || this.renderer.isContextLost) return;
+    scene.update(0, 0);
+    this.renderer.render(scene.scene, scene.camera);
+  }
+
   dispose(): void {
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     for (const off of this.unsubscribers) off();

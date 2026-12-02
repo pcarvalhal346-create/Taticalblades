@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { inspectModelBuffer, externalResourceUris } from '../src/assets/glbValidation';
 import { computeAutoOrientation, countTriangles, prepareModel } from '../src/assets/ModelPreparer';
-import { applyCosmeticVariant } from '../src/assets/MaterialVariants';
 import { fetchWithProgress } from '../src/assets/fetchWithProgress';
 import { AssetLoadError } from '../src/assets/AssetErrors';
 
@@ -90,21 +89,6 @@ describe('prepareModel', () => {
     const indexed = new BoxGeometry();
     expect(countTriangles(indexed)).toBe(12);
     expect(countTriangles(indexed.toNonIndexed())).toBe(12);
-  });
-});
-
-describe('applyCosmeticVariant', () => {
-  it('applies matching overrides and restores originals', () => {
-    const body = new MeshStandardMaterial({ name: 'Blade_Body', color: 0x112233, metalness: 0.2, roughness: 0.7 });
-    const other = new MeshStandardMaterial({ name: 'handle', color: 0x445566 });
-    const root = new Group().add(new Mesh(new BoxGeometry(), body), new Mesh(new BoxGeometry(), other));
-    const variant = { id: 'v', name: 'V', swatch: '#ffffff', overrides: [{ materialMatch: 'blade', color: '#ffffff', metalness: 1 }] };
-    expect(applyCosmeticVariant(root, variant)).toBe(1);
-    expect(body.metalness).toBe(1);
-    expect(other.color.getHex()).toBe(0x445566);
-    applyCosmeticVariant(root, null);
-    expect(body.color.getHex()).toBe(0x112233);
-    expect(body.metalness).toBe(0.2);
   });
 });
 

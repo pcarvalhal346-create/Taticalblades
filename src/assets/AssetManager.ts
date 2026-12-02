@@ -8,6 +8,13 @@ import { AssetLoadError } from './AssetErrors';
 import { disposeObject3D } from './dispose';
 import { fetchWithProgress } from './fetchWithProgress';
 import { externalResourceUris, inspectModelBuffer } from './glbValidation';
+import { analyzeGltf, type AssetReport } from './AssetAnalyzer';
+
+/** A parsed model plus the analysis taken before any display changes. */
+export interface LoadedAsset {
+  gltf: GLTF;
+  report: AssetReport;
+}
 
 export interface LoadOptions {
   signal?: AbortSignal;
@@ -15,7 +22,7 @@ export interface LoadOptions {
 }
 
 interface CacheRecord {
-  gltf: GLTF;
+  asset: LoadedAsset;
   lastUsed: number;
 }
 
@@ -59,13 +66,9 @@ export class AssetManager {
   }
 
   /** Load (or reuse) a model by URL. */
-  async load(url: string, options: LoadOptions = {}): Promise<GLTF> {
-    const cached = this.cache.get(url);
-    if (cached) {
-      cached.lastUsed = performance.now();
-      options.onProgress?.({ loaded: 1, total: 1, ratio: 1, stage: 'prepare' });
-      return cached.gltf;
-    }
+  async load(url: string, options: LoadOptions = {}): Promise<LoadedAsset> {
+    const cached = this.fromCache(url, options);
+    if (cached) return cached;
 
     const buffer = await fetchWithProgress(url, {
       signal: options.signal,
@@ -73,14 +76,47 @@ export class AssetManager {
         options.onProgress?.({ loaded, total, ratio: total > 0 ? loaded / total : -1, stage: 'download' }),
     });
     const resourcePath = url.slice(0, url.lastIndexOf('/') + 1);
-    const gltf = await this.parseBuffer(buffer, resourcePath, url, options);
-    this.cache.set(url, { gltf, lastUsed: performance.now() });
+    const fileName = url.slice(url.lastIndexOf('/') + 1);
+    const asset = await this.parseBuffer(buffer, resourcePath, fileName, options);
+    this.store(url, asset);
+    return asset;
+  }
+
+  /** Load a stored Blob (local library) under a stable cache key. */
+  async loadBlob(key: string, blob: Blob, fileName: string, options: LoadOptions = {}): Promise<LoadedAsset> {
+    const cached = this.fromCache(key, options);
+    if (cached) return cached;
+    options.onProgress?.({ loaded: 0, total: blob.size, ratio: 0, stage: 'download' });
+    const buffer = await blob.arrayBuffer();
+    if (options.signal?.aborted) throw new AssetLoadError('aborted', 'Loading was cancelled.');
+    const asset = await this.parseBuffer(buffer, '', fileName, options);
+    this.store(key, asset);
+    return asset;
+  }
+
+  /** Drop a cache entry (e.g. a deleted library asset) unless it is displayed. */
+  forget(key: string): void {
+    const record = this.cache.get(key);
+    if (!record || this.pinned.has(key)) return;
+    disposeObject3D(record.asset.gltf.scene);
+    this.cache.delete(key);
+  }
+
+  private fromCache(key: string, options: LoadOptions): LoadedAsset | null {
+    const cached = this.cache.get(key);
+    if (!cached) return null;
+    cached.lastUsed = performance.now();
+    options.onProgress?.({ loaded: 1, total: 1, ratio: 1, stage: 'prepare' });
+    return cached.asset;
+  }
+
+  private store(key: string, asset: LoadedAsset): void {
+    this.cache.set(key, { asset, lastUsed: performance.now() });
     this.evict();
-    return gltf;
   }
 
   /** Parse a user-selected local file. Not cached: the caller owns the result. */
-  async loadFile(file: File, options: LoadOptions = {}): Promise<GLTF> {
+  async loadFile(file: File, options: LoadOptions = {}): Promise<LoadedAsset> {
     if (file.size > MAX_IMPORT_BYTES) {
       throw new AssetLoadError(
         'invalid-file',
@@ -125,7 +161,7 @@ export class AssetManager {
   clearCache(): void {
     for (const [url, record] of this.cache) {
       if (this.pinned.has(url)) continue;
-      disposeObject3D(record.gltf.scene);
+      disposeObject3D(record.asset.gltf.scene);
       this.cache.delete(url);
     }
   }
@@ -137,7 +173,7 @@ export class AssetManager {
     this.ktx2.dispose();
   }
 
-  private async parseBuffer(buffer: ArrayBuffer, resourcePath: string, label: string, options: LoadOptions): Promise<GLTF> {
+  private async parseBuffer(buffer: ArrayBuffer, resourcePath: string, label: string, options: LoadOptions): Promise<LoadedAsset> {
     const check = inspectModelBuffer(buffer);
     if (!check.ok) throw new AssetLoadError('invalid-file', check.reason, label);
 
@@ -161,7 +197,9 @@ export class AssetManager {
       disposeObject3D(gltf.scene);
       throw new AssetLoadError('invalid-file', 'The file contains no visible meshes.', label);
     }
-    return gltf;
+    // Analyse before anything is modified for display (normals, materials).
+    const report = analyzeGltf(gltf, { fileName: label, fileSize: buffer.byteLength });
+    return { gltf, report };
   }
 
   private evict(): void {
@@ -171,7 +209,7 @@ export class AssetManager {
       .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
     while (this.cache.size > this.cacheSize && candidates.length) {
       const [url, record] = candidates.shift()!;
-      disposeObject3D(record.gltf.scene);
+      disposeObject3D(record.asset.gltf.scene);
       this.cache.delete(url);
     }
   }

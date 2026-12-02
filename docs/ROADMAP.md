@@ -10,11 +10,14 @@ presets, inspection bench scene, asset manager (GLB, DRACO, Meshopt, KTX2,
 progress, cache, cancellation), auto framing, touch/mouse inspection camera,
 local GLB import, typed catalog schema, responsive game UI, error states, docs.
 
-## Phase 02 — Visual rendering & asset pipeline
-- First licensed knife assets (Meshy or purchased) through the documented pipeline.
-- Real HDRI environment option (licensed, e.g. CC0) with KTX2/`.hdr` loading.
-- Asset optimisation script (gltf-transform: Meshopt, KTX2, texture resize).
-- Thumbnail generation, material validation report, optional subtle post-processing (SMAA/AO) on HIGH.
+## Phase 02 — Photorealistic rendering & asset pipeline ✅
+Four studio lighting presets driving real PMREM environments (procedural
+studios, optional/local HDRI), bench & floating presentation, baked contact
+shadows and on-demand shadow maps, non-destructive material manager with 11
+visual presets and an inspector, visual surface conditions, asset analyzer,
+6-step import wizard with IndexedDB library, camera view presets, photography
+mode with PNG export, adaptive quality, asset manifest.
+Not done (needs assets/permissions): licensed knife models and HDRI files.
 
 ## Phase 03 — Catalog & collection
 - Catalog driven from JSON, filters/search, manufacturer collections (configurable names).

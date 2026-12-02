@@ -1,15 +1,17 @@
-import { MOUSE, PerspectiveCamera, Sphere, TOUCH, Vector3 } from 'three';
+import { Box3, MOUSE, PerspectiveCamera, Sphere, Spherical, TOUCH, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { computeFramingDistance, computeZoomLimits, easeInOutCubic, orbitOffset } from './framing';
+import { computeBoxFramingDistance, computeZoomLimits, easeInOutCubic, orbitOffset, VIEW_PRESETS, type ViewPresetId } from './framing';
 
 export interface CameraHomePose {
   /** Horizontal angle around the object, radians. */
   azimuth: number;
   /** Angle from vertical, radians (π/2 = level with the object). */
   polar: number;
+  /** Distance relative to the framing distance (1 = framed). */
+  zoom?: number;
 }
 
-const DEFAULT_HOME: CameraHomePose = { azimuth: 0.55, polar: 1.12 };
+export const DEFAULT_HOME: CameraHomePose = { azimuth: 0.55, polar: 1.12, zoom: 1 };
 
 /**
  * Orbit inspection camera: one-finger/left-drag rotate, pinch/wheel zoom,
@@ -19,10 +21,16 @@ export class InspectionCameraController {
   readonly controls: OrbitControls;
 
   private readonly home = new Sphere(new Vector3(0, 0.5, 0), 1);
+  private readonly homeSize = new Vector3(2, 1, 1);
+  private framingMargin = 1.12;
+  /** Pixels of the viewport covered by sheets (bottom) / side panels (right). */
+  private inset = { bottom: 0, right: 0 };
+  private viewSize = { width: 1, height: 1 };
   private homePose: CameraHomePose = { ...DEFAULT_HOME };
+  /** Camera tweens interpolate in spherical coordinates so they orbit around, never through, the object. */
   private transition: {
-    fromPos: Vector3;
-    toPos: Vector3;
+    from: Spherical;
+    to: Spherical;
     fromTarget: Vector3;
     toTarget: Vector3;
     t: number;
@@ -33,6 +41,7 @@ export class InspectionCameraController {
   /** True once the user moved the camera away from the framed home view. */
   private userMoved = false;
   private readonly tmp = new Vector3();
+  private readonly tweenSph = new Spherical();
 
   constructor(
     readonly camera: PerspectiveCamera,
@@ -72,12 +81,59 @@ export class InspectionCameraController {
     this.reduceMotion = enabled;
   }
 
-  /** Frame a bounding sphere and make it the new home position. */
-  frame(sphere: Sphere, animate = true, pose: CameraHomePose = DEFAULT_HOME): void {
-    this.home.copy(sphere);
-    this.homePose = { ...pose };
+  /** Frame a world-space box and make it the new home position. */
+  frame(box: Box3, animate = true, pose: CameraHomePose = DEFAULT_HOME, margin = 1.12): void {
+    box.getBoundingSphere(this.home);
+    box.getSize(this.homeSize);
+    this.homePose = { zoom: 1, ...pose };
+    this.framingMargin = margin;
     this.updateLimits();
     this.goHome(animate);
+  }
+
+  /** Smoothly move to a named presentation view of the current object. */
+  goToView(view: ViewPresetId): void {
+    const v = VIEW_PRESETS[view];
+    this.moveTo({ azimuth: v.azimuth, polar: this.clampPolar(v.polar), zoom: 1 }, true);
+  }
+
+  /** Current camera pose relative to the framed object (for saving a default view). */
+  currentPose(): CameraHomePose {
+    const offset = this.tmp.copy(this.camera.position).sub(this.controls.target);
+    const distance = offset.length();
+    const polar = Math.acos(Math.min(1, Math.max(-1, offset.y / Math.max(distance, 1e-6))));
+    const azimuth = Math.atan2(offset.x, offset.z);
+    const framed = this.distanceFor(azimuth, polar);
+    return { azimuth, polar, zoom: distance / framed };
+  }
+
+  /**
+   * Keep the object centred in the part of the viewport that is not covered
+   * by a bottom sheet or side panel (phones), and frame it to fit there.
+   */
+  setViewInset(bottom: number, right: number): void {
+    const b = Math.max(0, Math.round(bottom));
+    const r = Math.max(0, Math.round(right));
+    if (b === this.inset.bottom && r === this.inset.right) return;
+    this.inset = { bottom: b, right: r };
+    this.applyViewOffset();
+    this.camera.updateProjectionMatrix();
+    this.updateLimits();
+    if (!this.userMoved) this.goHome(true);
+    this.onChange();
+  }
+
+  private applyViewOffset(): void {
+    const { width, height } = this.viewSize;
+    const { bottom, right } = this.inset;
+    if (bottom > 0 || right > 0) this.camera.setViewOffset(width, height, right / 2, bottom / 2, width, height);
+    else this.camera.clearViewOffset();
+  }
+
+  /** Limit how far below the horizon the camera may go (bench vs floating). */
+  setPolarLimit(maxPolar: number): void {
+    this.controls.maxPolarAngle = maxPolar;
+    this.onChange();
   }
 
   /** Return to the framed home view. */
@@ -87,7 +143,9 @@ export class InspectionCameraController {
 
   /** Recompute distance limits when the viewport aspect changes. */
   handleResize(width: number, height: number): void {
+    this.viewSize = { width, height };
     this.camera.aspect = width / Math.max(height, 1);
+    this.applyViewOffset();
     this.camera.updateProjectionMatrix();
     this.updateLimits();
     // Keep the object framed while the layout settles (panels, rotation),
@@ -101,11 +159,15 @@ export class InspectionCameraController {
       const tr = this.transition;
       tr.t = Math.min(tr.t + delta / tr.duration, 1);
       const k = easeInOutCubic(tr.t);
-      this.camera.position.lerpVectors(tr.fromPos, tr.toPos, k);
+      this.tweenSph.set(
+        tr.from.radius + (tr.to.radius - tr.from.radius) * k,
+        tr.from.phi + (tr.to.phi - tr.from.phi) * k,
+        tr.from.theta + (tr.to.theta - tr.from.theta) * k,
+      );
       this.controls.target.lerpVectors(tr.fromTarget, tr.toTarget, k);
+      this.camera.position.setFromSpherical(this.tweenSph).add(this.controls.target);
       if (tr.t >= 1) this.transition = null;
       this.camera.lookAt(this.controls.target);
-      // Keep OrbitControls' internal spherical state in sync.
       this.controls.update();
       return true;
     }
@@ -120,12 +182,22 @@ export class InspectionCameraController {
     this.controls.dispose();
   }
 
-  private homeDistance(): number {
-    return computeFramingDistance(this.home.radius, this.camera.fov, this.camera.aspect, 1.12);
+  private distanceFor(azimuth: number, polar: number): number {
+    // Frame into the visible (uncovered) part of the viewport.
+    const { width, height } = this.viewSize;
+    const visibleH = Math.max(height - this.inset.bottom, height * 0.25);
+    const visibleW = Math.max(width - this.inset.right, width * 0.25);
+    const vHalf = (this.camera.fov * Math.PI) / 360;
+    const fov = ((2 * Math.atan(Math.tan(vHalf) * (visibleH / Math.max(height, 1)))) * 180) / Math.PI;
+    return computeBoxFramingDistance(this.homeSize.toArray() as [number, number, number], azimuth, polar, fov, visibleW / visibleH, this.framingMargin);
+  }
+
+  private clampPolar(polar: number): number {
+    return Math.min(Math.max(polar, this.controls.minPolarAngle), this.controls.maxPolarAngle);
   }
 
   private updateLimits(): void {
-    const distance = this.homeDistance();
+    const distance = this.distanceFor(this.homePose.azimuth, this.homePose.polar);
     const limits = computeZoomLimits(this.home.radius, distance);
     this.controls.minDistance = limits.min;
     this.controls.maxDistance = limits.max;
@@ -136,26 +208,39 @@ export class InspectionCameraController {
 
   private goHome(animate: boolean): void {
     this.userMoved = false;
-    const distance = this.homeDistance();
-    const [x, y, z] = orbitOffset(distance, this.homePose.azimuth, this.homePose.polar);
-    const toPos = new Vector3(x, y, z).add(this.home.center);
+    this.moveTo(this.homePose, animate);
+  }
+
+  private moveTo(pose: CameraHomePose, animate: boolean): void {
+    const polar = this.clampPolar(pose.polar);
+    const distance = Math.min(
+      Math.max(this.distanceFor(pose.azimuth, polar) * (pose.zoom ?? 1), this.controls.minDistance),
+      this.controls.maxDistance,
+    );
     const toTarget = this.home.center.clone();
 
     if (!animate || this.reduceMotion) {
       this.transition = null;
-      this.camera.position.copy(toPos);
+      const [x, y, z] = orbitOffset(distance, pose.azimuth, polar);
+      this.camera.position.set(x, y, z).add(toTarget);
       this.controls.target.copy(toTarget);
       this.camera.lookAt(toTarget);
       this.controls.update();
     } else {
-      const travel = this.tmp.copy(this.camera.position).distanceTo(toPos);
+      const from = new Spherical().setFromVector3(this.tmp.copy(this.camera.position).sub(this.controls.target));
+      const to = new Spherical(distance, polar, pose.azimuth);
+      // Shortest way around.
+      let dTheta = to.theta - from.theta;
+      dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta));
+      to.theta = from.theta + dTheta;
+      const travel = Math.abs(dTheta) + Math.abs(to.phi - from.phi) + Math.abs(Math.log(to.radius / Math.max(from.radius, 1e-4)));
       this.transition = {
-        fromPos: this.camera.position.clone(),
-        toPos,
+        from,
+        to,
         fromTarget: this.controls.target.clone(),
         toTarget,
         t: 0,
-        duration: Math.min(0.9, 0.35 + travel * 0.08),
+        duration: Math.min(1, 0.35 + travel * 0.25),
       };
     }
     this.onChange();

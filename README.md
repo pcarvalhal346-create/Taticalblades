@@ -4,9 +4,11 @@ Browser-based 3D knife inspection and collection simulator (single-player,
 non-combat). Built with Three.js, TypeScript and Vite; runs on any static host
 and targets mid-range smartphones first.
 
-**Current state: Phase 01 — core engine & inspection system.** No licensed
-knife models ship yet; the bench shows a clearly labelled demonstration object
-and you can import your own `.glb` files. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Current state: Phase 02 — photorealistic rendering & asset pipeline.**
+Studio lighting presets, bench/floating presentation, material inspector,
+surface conditions, a 6-step GLB import wizard with a local library, and a
+photography mode. No licensed knife models or HDRIs ship yet; the bench shows
+a clearly labelled demonstration object. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -55,24 +57,25 @@ Everything can be done from a phone:
    fullscreen-like experience on iPhone (Safari has no Fullscreen API).
 5. **Import models** generated in Meshy directly from the phone (below).
 
-## Importing a GLB model
+## Importing a GLB model (e.g. from Meshy)
 
-- Tap **Import GLB** (action bar or catalog) and pick a `.glb` file, or on
-  desktop drag the file onto the viewport.
-- The model is validated, centred, scaled and framed automatically. Upright
-  models are rotated so the longest axis is horizontal (blade in profile).
-- Imports live **only for the current session** and their licence is shown as
-  *unverified*. Nothing is uploaded anywhere — parsing happens in the browser.
-- Supported: glTF 2.0 binary (`.glb`), self-contained `.gltf` (embedded data),
-  DRACO / Meshopt geometry compression, KTX2 textures.
-- Not supported for local import: `.gltf` files that reference separate
-  `.bin` / image files — export a single `.glb` instead. Limit: 150 MB
-  (a warning appears above 25 MB).
-- On iPhone, `.glb` files are picked from the Files app (Meshy downloads land
-  in *Downloads*).
+- Tap **Import** in the action bar (or *Import local GLB* in the catalog; on
+  desktop you can also drop a file on the viewport). The **import wizard**
+  guides you through *Select → Analyze → Preview → Presentation → Details →
+  Save*.
+- The model is analysed (triangles, textures, memory, warnings), centred,
+  oriented and framed automatically; you can correct orientation, scale,
+  framing, default camera angle and lighting without modifying the file.
+- **Save** stores the GLB and its details in the browser's IndexedDB on this
+  device (“My library”). Browser storage can be cleared by the browser/OS —
+  keep your originals. Nothing is uploaded anywhere.
+- Supported: glTF 2.0 binary (`.glb`), self-contained `.gltf`, DRACO /
+  Meshopt geometry, KTX2 textures. `.gltf` files with separate `.bin`/image
+  files cannot be opened from a phone — export a single `.glb`. Limit 150 MB.
 
-To add a model **permanently to the catalog**, follow
-[`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md).
+Full smartphone workflow: [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md).
+To add a model **permanently** to the deployed catalog, upload the GLB and
+edit `public/assets/manifest.json` (same document, §3).
 
 ## Controls
 
@@ -81,10 +84,16 @@ To add a model **permanently to the catalog**, follow
 | Rotate | one-finger drag | left/right drag |
 | Zoom | pinch | wheel / middle drag |
 | Reset view | double-tap or *Reset view* | double-click or *Reset view* |
-| Turntable | *Turntable* button | *Turntable* button |
+| Turntable | *Rotate* button | *Turntable* button |
+| Front / Side / Top / ¾ views | *Views* | *Views* |
+| Bench ↔ floating presentation | *Bench/Float* | *Bench mode* |
+| Photography mode (hide UI, capture PNG) | *Photo* | *Photo mode* |
+| Lighting, materials, surface, asset info | *Panel* → tabs | right panel tabs |
 
 ## Project docs
 
 - [`CLAUDE.md`](CLAUDE.md) — architecture, conventions, rules for every phase
-- [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md) — Meshy → game workflow, licensing
+- [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md) — Meshy → game workflow, manifest, licensing
+- [`docs/ASSET_QUALITY_STANDARD.md`](docs/ASSET_QUALITY_STANDARD.md) — budgets, quality and validation
+- [`docs/RENDERING_PIPELINE.md`](docs/RENDERING_PIPELINE.md) — lighting, environments, shadows, materials, presets
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — phases 01–10

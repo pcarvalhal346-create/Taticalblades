@@ -1,10 +1,11 @@
-import { Color, DirectionalLight, Group, HemisphereLight, Object3D, type Sphere } from 'three';
+import { DirectionalLight, Group, HemisphereLight, Object3D, Sphere, Vector3 } from 'three';
+import type { DirectLight, LightingPreset } from './LightingPresets';
 import type { QualityPreset } from './QualityManager';
 
 /**
- * Neutral three-point lighting rig for inspection. Directions are fixed
- * relative to the inspected object; `fitTo` re-aims and resizes the shadow
- * frustum so shadow texels are spent only where the object is.
+ * Key / fill / rim / ambient rig. Directions come from the active lighting
+ * preset and are expressed relative to the inspected object; `fitTo`
+ * re-aims the rig and tightens the shadow frustum around the object.
  */
 export class InspectionLighting {
   readonly root = new Group();
@@ -14,50 +15,69 @@ export class InspectionLighting {
   readonly ambient: HemisphereLight;
 
   private readonly target = new Object3D();
+  private readonly focus = new Sphere(new Vector3(0, 0.5, 0), 1.2);
+  private preset: LightingPreset | null = null;
+  private rimScale = 1;
 
   constructor() {
     this.root.name = 'InspectionLighting';
     this.root.add(this.target);
-
-    this.key = new DirectionalLight(new Color('#fff3e4'), 2.4);
+    this.key = new DirectionalLight('#ffffff', 2);
     this.key.name = 'KeyLight';
-    this.key.target = this.target;
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.02;
-
-    this.fill = new DirectionalLight(new Color('#dbe4f5'), 0.45);
+    this.fill = new DirectionalLight('#ffffff', 0.5);
     this.fill.name = 'FillLight';
-    this.fill.target = this.target;
-
-    this.rim = new DirectionalLight(new Color('#ffffff'), 1);
+    this.rim = new DirectionalLight('#ffffff', 1);
     this.rim.name = 'RimLight';
-    this.rim.target = this.target;
-
-    this.ambient = new HemisphereLight(new Color('#c3cad4'), new Color('#0b0b0c'), 0.22);
+    this.ambient = new HemisphereLight('#ffffff', '#000000', 0.2);
     this.ambient.name = 'Ambient';
-
+    for (const light of [this.key, this.fill, this.rim]) light.target = this.target;
     this.root.add(this.key, this.fill, this.rim, this.ambient);
-    this.fitTo({ center: { x: 0, y: 0.5, z: 0 }, radius: 1.2 } as Sphere);
+  }
+
+  applyPreset(preset: LightingPreset): void {
+    this.preset = preset;
+    const set = (light: DirectionalLight, def: DirectLight, scale = 1) => {
+      light.color.set(def.color);
+      light.intensity = def.intensity * scale;
+    };
+    set(this.key, preset.key);
+    set(this.fill, preset.fill);
+    set(this.rim, preset.rim, this.rimScale);
+    this.ambient.color.set(preset.ambient.sky);
+    this.ambient.groundColor.set(preset.ambient.ground);
+    this.ambient.intensity = preset.ambient.intensity;
+    this.fitTo(this.focus);
   }
 
   fitTo(sphere: Sphere): void {
-    const { center, radius } = sphere;
-    const r = Math.max(radius, 0.1);
-    this.target.position.set(center.x, center.y, center.z);
+    this.focus.copy(sphere);
+    const { center } = sphere;
+    const r = Math.max(sphere.radius, 0.1);
+    this.target.position.copy(center);
     this.target.updateMatrixWorld();
-
-    this.key.position.set(center.x + r * 2.2, center.y + r * 4.2, center.z + r * 2.6);
-    this.fill.position.set(center.x - r * 3.5, center.y + r * 1.5, center.z + r * 2.0);
-    this.rim.position.set(center.x - r * 1.5, center.y + r * 2.5, center.z - r * 4.0);
+    const place = (light: DirectionalLight, def: DirectLight | undefined, fallback: [number, number]) => {
+      const [az, el] = def ? [def.azimuth, def.elevation] : fallback;
+      const d = r * 5;
+      light.position.set(
+        center.x + d * Math.cos(el) * Math.sin(az),
+        center.y + d * Math.sin(el),
+        center.z + d * Math.cos(el) * Math.cos(az),
+      );
+    };
+    place(this.key, this.preset?.key, [0.7, 0.95]);
+    place(this.fill, this.preset?.fill, [-1.1, 0.35]);
+    place(this.rim, this.preset?.rim, [2.8, 0.55]);
 
     const cam = this.key.shadow.camera;
-    const extent = r * 1.6;
+    const extent = r * 1.5;
     cam.left = -extent;
     cam.right = extent;
     cam.top = extent;
     cam.bottom = -extent;
-    cam.near = r * 0.5;
-    cam.far = r * 12;
+    cam.near = r * 1.5;
+    cam.far = r * 9;
     cam.updateProjectionMatrix();
   }
 
@@ -66,11 +86,11 @@ export class InspectionLighting {
     this.key.shadow.radius = preset.shadowRadius;
     if (this.key.shadow.mapSize.x !== preset.shadowMapSize) {
       this.key.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
-      // Force re-allocation of the shadow render target at the new size.
       this.key.shadow.map?.dispose();
       this.key.shadow.map = null;
     }
-    this.rim.intensity = preset.rimIntensity;
+    this.rimScale = preset.rimIntensity;
+    if (this.preset) this.rim.intensity = this.preset.rim.intensity * this.rimScale;
   }
 
   dispose(): void {

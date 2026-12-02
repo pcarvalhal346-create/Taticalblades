@@ -2,7 +2,7 @@
   "name": "tactical-blades",
   "private": true,
   "version": "0.1.0",
-  "description": "TACTICAL BLADES \u2014 Workshop Simulator. Browser-based 3D knife inspection and collection simulator.",
+  "description": "TACTICAL BLADES — Workshop Simulator. Browser-based 3D knife inspection and collection simulator.",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/three": "0.187.0",
+    "fake-indexeddb": "6.2.8",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.2"

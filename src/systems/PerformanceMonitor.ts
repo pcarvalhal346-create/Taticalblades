@@ -19,6 +19,9 @@ const SAMPLES = 60;
 export class PerformanceMonitor {
   private readonly frameTimes = new Float32Array(SAMPLES);
   private readonly frameStamps = new Float64Array(SAMPLES);
+  /** Intervals between consecutive rendered frames (ms), for load detection. */
+  private readonly intervals = new Float32Array(SAMPLES);
+  private lastStamp = 0;
   private cursor = 0;
   private count = 0;
   private drawCalls = 0;
@@ -31,10 +34,29 @@ export class PerformanceMonitor {
     const info = this.renderer.info.render;
     this.drawCalls = info.calls;
     this.triangles = info.triangles;
+    const now = performance.now();
     this.frameTimes[this.cursor] = cpuMs;
-    this.frameStamps[this.cursor] = performance.now();
+    this.frameStamps[this.cursor] = now;
+    this.intervals[this.cursor] = this.lastStamp ? now - this.lastStamp : 0;
+    this.lastStamp = now;
     this.cursor = (this.cursor + 1) % SAMPLES;
     this.count = Math.min(this.count + 1, SAMPLES);
+  }
+
+  /**
+   * Median interval of back-to-back frames during the last `windowMs`
+   * (gaps > 400 ms are idle periods, not slowness). Null without enough data.
+   */
+  continuousFrameInterval(windowMs = 4000, minSamples = 24): number | null {
+    const now = performance.now();
+    const values: number[] = [];
+    for (let i = 0; i < this.count; i++) {
+      const interval = this.intervals[i];
+      if (now - this.frameStamps[i] <= windowMs && interval > 0 && interval < 400) values.push(interval);
+    }
+    if (values.length < minSamples) return null;
+    values.sort((a, b) => a - b);
+    return values[Math.floor(values.length / 2)];
   }
 
   snapshot(): PerformanceSnapshot {

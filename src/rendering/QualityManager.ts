@@ -21,15 +21,21 @@ export interface QualityPreset {
   environmentIntensity: number;
   /** Max anisotropic filtering applied to model textures. */
   anisotropy: number;
-  /** Rim (back) light strength, used for silhouette definition. */
+  /** Multiplier on the lighting preset's rim light. */
   rimIntensity: number;
+  /** PMREM cube size for environment reflections. */
+  environmentSize: number;
+  /** Resolution of the baked contact shadow. */
+  contactShadowSize: number;
+  /** Size of procedural detail textures. */
+  proceduralTextureSize: number;
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
   low: {
     level: 'low',
     label: 'Low',
-    description: 'Reduced resolution, baked contact shadow only. Lowest battery use.',
+    description: 'Reduced resolution, low-resolution reflections, baked contact shadow only. Lowest battery use.',
     pixelRatioCap: 1,
     renderScale: 0.85,
     antialias: false,
@@ -38,7 +44,10 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     shadowRadius: 1,
     environmentIntensity: 0.75,
     anisotropy: 1,
-    rimIntensity: 0.8,
+    rimIntensity: 0.85,
+    environmentSize: 128,
+    contactShadowSize: 256,
+    proceduralTextureSize: 256,
   },
   medium: {
     level: 'medium',
@@ -53,11 +62,14 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     environmentIntensity: 0.9,
     anisotropy: 4,
     rimIntensity: 1,
+    environmentSize: 256,
+    contactShadowSize: 512,
+    proceduralTextureSize: 512,
   },
   high: {
     level: 'high',
     label: 'High',
-    description: 'Full-resolution rendering, finer shadows, rim lighting and texture filtering.',
+    description: 'Full resolution, sharper reflections and shadows, stronger rim light, best texture filtering.',
     pixelRatioCap: 2,
     renderScale: 1,
     antialias: true,
@@ -66,7 +78,10 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     shadowRadius: 6,
     environmentIntensity: 1,
     anisotropy: 8,
-    rimIntensity: 1.5,
+    rimIntensity: 1.15,
+    environmentSize: 512,
+    contactShadowSize: 1024,
+    proceduralTextureSize: 512,
   },
 };
 

@@ -74,6 +74,9 @@ export class Renderer {
     r.toneMappingExposure = 1;
     r.shadowMap.enabled = false;
     r.shadowMap.type = PCFShadowMap;
+    // Inspection scenes are static between interactions: shadow maps are
+    // re-rendered only when a scene sets shadowMap.needsUpdate.
+    r.shadowMap.autoUpdate = false;
 
     this.canvas = r.domElement;
     this.canvas.classList.add('tb-canvas');

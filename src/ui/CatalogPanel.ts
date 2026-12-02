@@ -1,5 +1,6 @@
 import { CATEGORY_LABELS, type AssetStatus, type CatalogCategory, type CatalogEntry } from '../data/catalogTypes';
-import { el } from './dom';
+import type { StoredAssetRecord } from '../state/AssetLibrary';
+import { el, formatNumber } from './dom';
 import { ICONS } from './icons';
 
 export const STATUS_LABEL: Record<AssetStatus, string> = {
@@ -13,6 +14,7 @@ export const STATUS_LABEL: Record<AssetStatus, string> = {
 export interface CatalogPanelCallbacks {
   onSelect: (entry: CatalogEntry) => void;
   onImport: () => void;
+  onSelectLibrary: (record: StoredAssetRecord) => void;
 }
 
 /** Catalog list grouped by category; empty slots are visible but disabled. */
@@ -21,6 +23,9 @@ export class CatalogPanel {
   private readonly list: HTMLDivElement;
   private activeId: string | null = null;
   private imported: CatalogEntry | null = null;
+  private library: StoredAssetRecord[] = [];
+  private libraryState: 'loading' | 'ready' | 'unavailable' = 'loading';
+  private objectUrls: string[] = [];
 
   constructor(
     private readonly entries: readonly CatalogEntry[],
@@ -42,9 +47,15 @@ export class CatalogPanel {
     this.render();
   }
 
-  setActive(entry: CatalogEntry | null): void {
-    this.activeId = entry?.id ?? null;
-    if (entry?.assetStatus === 'user-imported') this.imported = entry;
+  setActive(entry: CatalogEntry | null, libraryId: string | null = null): void {
+    this.activeId = libraryId ?? entry?.id ?? null;
+    this.imported = entry?.id.startsWith('import-') ? entry : null;
+    this.render();
+  }
+
+  setLibrary(records: StoredAssetRecord[] | null): void {
+    this.library = records ?? [];
+    this.libraryState = records ? 'ready' : 'unavailable';
     this.render();
   }
 
@@ -57,7 +68,9 @@ export class CatalogPanel {
       groups.set(entry.category, list);
     }
 
-    const sections: HTMLElement[] = [];
+    for (const url of this.objectUrls) URL.revokeObjectURL(url);
+    this.objectUrls = [];
+    const sections: HTMLElement[] = [this.renderLibrary()];
     for (const [category, items] of groups) {
       sections.push(
         el('section', { class: 'tb-catalog__group' }, [
@@ -67,6 +80,48 @@ export class CatalogPanel {
       );
     }
     this.list.replaceChildren(...sections);
+  }
+
+  private renderLibrary(): HTMLElement {
+    const items =
+      this.libraryState === 'unavailable'
+        ? [el('li', { class: 'tb-muted tb-catalog__empty', text: 'Local storage is unavailable in this browser.' })]
+        : this.libraryState === 'loading'
+          ? [el('li', { class: 'tb-muted tb-catalog__empty', text: 'Loading…' })]
+          : this.library.length === 0
+            ? [el('li', { class: 'tb-muted tb-catalog__empty', text: 'No saved assets yet. Import a GLB and save it to the library.' })]
+            : this.library.map((record) => {
+                let thumb: HTMLElement;
+                if (record.thumbnail) {
+                  const url = URL.createObjectURL(record.thumbnail);
+                  this.objectUrls.push(url);
+                  thumb = el('img', { class: 'tb-catalog__thumb', attrs: { src: url, alt: '', loading: 'lazy' } });
+                } else {
+                  thumb = el('span', { class: 'tb-catalog__thumb', html: ICONS.cube });
+                }
+                return el('li', {}, [
+                  el(
+                    'button',
+                    {
+                      class: 'tb-catalog__item',
+                      attrs: { type: 'button', 'aria-current': this.activeId === record.id ? 'true' : undefined, 'data-status': record.entry.assetStatus },
+                      on: { click: () => this.callbacks.onSelectLibrary(record) },
+                    },
+                    [
+                      thumb,
+                      el('span', { class: 'tb-catalog__meta' }, [
+                        el('span', { class: 'tb-catalog__name', text: record.entry.displayName }),
+                        el('span', { class: 'tb-catalog__sub', text: `${formatNumber(record.stats.triangles)} tris · ${record.entry.manufacturer || 'Unspecified'}` }),
+                      ]),
+                      el('span', { class: 'tb-chip', attrs: { 'data-status': record.entry.assetStatus }, text: STATUS_LABEL[record.entry.assetStatus] }),
+                    ],
+                  ),
+                ]);
+              });
+    return el('section', { class: 'tb-catalog__group' }, [
+      el('h3', { class: 'tb-label', text: 'My library (this device)' }),
+      el('ul', { class: 'tb-catalog__items', attrs: { role: 'list' } }, items),
+    ]);
   }
 
   private renderItem(entry: CatalogEntry): HTMLLIElement {

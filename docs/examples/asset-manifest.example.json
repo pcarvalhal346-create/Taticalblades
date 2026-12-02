@@ -1,0 +1,39 @@
+{
+  "schema": "tactical-blades.asset-manifest",
+  "version": 1,
+  "assets": [
+    {
+      "id": "slot-tracker",
+      "displayName": "EXAMPLE — Tracker T-01 (fictional)",
+      "manufacturer": "Fictional Forge Co.",
+      "category": "tracker",
+      "description": "EXAMPLE ENTRY. Replace every field with real data for an asset you own or have licensed.",
+      "modelPath": "assets/models/knives/tracker-t01.glb",
+      "thumbnailPath": null,
+      "cosmeticVariants": [
+        {
+          "id": "black-edition",
+          "name": "Black Edition",
+          "swatch": "#1a1b1d",
+          "overrides": [{ "materialMatch": "*", "color": "#2a2b2d", "metalness": 0.6, "roughness": 0.5 }]
+        }
+      ],
+      "rarity": "rare",
+      "assetAuthor": "EXAMPLE — your name (generated with Meshy)",
+      "sourceURL": null,
+      "license": "EXAMPLE — the exact terms you obtained the model under",
+      "attribution": null,
+      "assetStatus": "in-review",
+      "presentation": {
+        "autoOrient": true,
+        "rotationDeg": [0, 0, 0],
+        "scale": 1,
+        "centerMode": "bounds",
+        "framingMargin": 1.12,
+        "defaultView": null,
+        "lightingPreset": "industrial",
+        "mode": "bench"
+      }
+    }
+  ]
+}
