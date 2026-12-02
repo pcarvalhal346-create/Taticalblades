@@ -1,0 +1,53 @@
+{
+  "schema": "tactical-blades.catalog-manifest",
+  "version": 1,
+  "exportedAt": "2026-12-02T00:00:00.000Z",
+  "note": "EXAMPLE DATA. Replace with real entries for assets you own or have licensed.",
+  "blades": [
+    {
+      "id": "example-tracker-t01",
+      "displayName": "EXAMPLE — Tracker T-01 (fictional)",
+      "manufacturerId": "fictional",
+      "manufacturerLabel": "Fictional Forge Co.",
+      "collectionIds": ["survival-archive"],
+      "category": "tracker",
+      "historicalPeriod": null,
+      "countryOfOrigin": null,
+      "history": null,
+      "designHeritage": { "text": "Fictional design inspired by generic tracker-style silhouettes.", "status": "unverified", "sources": [] },
+      "visualCharacteristics": "Dark coated blade, olive textured handle (digital model).",
+      "gameDescription": "A sturdy field model from a fictional workshop.",
+      "assetId": "asset-example-tracker-t01",
+      "thumbnailPath": null,
+      "variantIds": ["black-edition", "woodland-collection"],
+      "rarity": "rare",
+      "collectionValue": 420,
+      "unlock": { "kind": "none" },
+      "availability": "available",
+      "collectible": true,
+      "tags": ["tracker", "field", "example"],
+      "metadataStatus": "unverified",
+      "sources": [],
+      "addedAt": "2026-12-02T00:00:00.000Z",
+      "origin": "manifest"
+    }
+  ],
+  "assets": [
+    {
+      "id": "asset-example-tracker-t01",
+      "bladeIds": [],
+      "storage": { "kind": "bundled", "path": "assets/models/knives/example-tracker-t01.glb" },
+      "fileSize": null,
+      "stats": null,
+      "author": "EXAMPLE — your name (generated with Meshy)",
+      "sourceURL": null,
+      "license": "EXAMPLE — exact terms you obtained the model under",
+      "attribution": null,
+      "importedAt": null,
+      "validation": "in-review",
+      "licenseStatus": "unverified",
+      "presentation": { "autoOrient": true, "lightingPreset": "industrial", "mode": "bench" },
+      "revision": "example-1"
+    }
+  ]
+}

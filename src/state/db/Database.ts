@@ -15,6 +15,15 @@ export const MIGRATIONS: Migration[] = [
     db.createObjectStore('assets', { keyPath: 'id' });
     db.createObjectStore('assetBlobs', { keyPath: 'id' });
   },
+  // v2 (Phase 03): player save, inventory, local catalog, thumbnails, misc.
+  (db) => {
+    db.createObjectStore('profile', { keyPath: 'key' });
+    const inventory = db.createObjectStore('inventory', { keyPath: 'instanceId' });
+    inventory.createIndex('bladeId', 'bladeId', { unique: false });
+    db.createObjectStore('catalogLocal', { keyPath: 'id' });
+    db.createObjectStore('thumbnails', { keyPath: 'key' });
+    db.createObjectStore('kv', { keyPath: 'key' });
+  },
 ];
 
 export class StorageError extends Error {

@@ -4,11 +4,13 @@ Browser-based 3D knife inspection and collection simulator (single-player,
 non-combat). Built with Three.js, TypeScript and Vite; runs on any static host
 and targets mid-range smartphones first.
 
-**Current state: Phase 02 — photorealistic rendering & asset pipeline.**
-Studio lighting presets, bench/floating presentation, material inspector,
-surface conditions, a 6-step GLB import wizard with a local library, and a
-photography mode. No licensed knife models or HDRIs ship yet; the bench shows
-a clearly labelled demonstration object. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Current state: Phase 03 — catalog, inventory & collection system.**
+Home, searchable catalog with encyclopedia, persistent inventory of individual
+items, collections, XP/levels and achievements, local profile with backups,
+and a developer catalog manager — on top of the Phase 02 studio renderer,
+material inspector and GLB import wizard. No licensed knife models or HDRIs
+ship yet: knife entries are clearly marked *awaiting asset* and the bench
+shows a labelled demonstration object. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -74,8 +76,8 @@ Everything can be done from a phone:
   files cannot be opened from a phone — export a single `.glb`. Limit 150 MB.
 
 Full smartphone workflow: [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md).
-To add a model **permanently** to the deployed catalog, upload the GLB and
-edit `public/assets/manifest.json` (same document, §3).
+To add a model **permanently** to the deployed catalog use the developer
+catalog manager and export a manifest: [`docs/CATALOG_MANAGEMENT.md`](docs/CATALOG_MANAGEMENT.md).
 
 ## Controls
 
@@ -90,10 +92,31 @@ edit `public/assets/manifest.json` (same document, §3).
 | Photography mode (hide UI, capture PNG) | *Photo* | *Photo mode* |
 | Lighting, materials, surface, asset info | *Panel* → tabs | right panel tabs |
 
+## Game sections
+
+| Section | What it does |
+| --- | --- |
+| HOME | Level/XP, continue inspection, featured model, recent items, collection progress, achievements |
+| CATALOG | Search (name/maker/`#tag`), filters, sorting, grid/list, entry detail & encyclopedia, add to inventory |
+| INSPECT | 3D bench: lighting, materials, surface, photo mode, import |
+| INVENTORY | Owned items: rename, favourite, shelf, finish, condition, history |
+| COLLECTIONS | Progress per collection, owned vs missing, completed, recent, favourites |
+| PROFILE | Name, stats, achievements, save/export/import backup, reset |
+| SETTINGS | Graphics, inspection options, developer tools toggle |
+| DEV | Catalog manager, manifest export/import, synthetic test data (developer tools only) |
+| WORKSHOP | Locked — Phase 06 |
+
+Progress is stored in IndexedDB on this device and autosaves. Export a backup
+from PROFILE regularly; backups contain player data only (not GLB files).
+
 ## Project docs
 
 - [`CLAUDE.md`](CLAUDE.md) — architecture, conventions, rules for every phase
 - [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md) — Meshy → game workflow, manifest, licensing
 - [`docs/ASSET_QUALITY_STANDARD.md`](docs/ASSET_QUALITY_STANDARD.md) — budgets, quality and validation
 - [`docs/RENDERING_PIPELINE.md`](docs/RENDERING_PIPELINE.md) — lighting, environments, shadows, materials, presets
+- [`docs/DATA_ARCHITECTURE.md`](docs/DATA_ARCHITECTURE.md) — blades, assets, items, variants, collections, registry
+- [`docs/SAVE_SYSTEM.md`](docs/SAVE_SYSTEM.md) — persistence, migrations, backups, recovery
+- [`docs/CATALOG_MANAGEMENT.md`](docs/CATALOG_MANAGEMENT.md) — smartphone workflow to add models permanently
+- [`docs/PROGRESSION_SYSTEM.md`](docs/PROGRESSION_SYSTEM.md) — XP, levels, achievements, collection rules
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — phases 01–10

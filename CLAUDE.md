@@ -55,15 +55,23 @@ src/
                AssetAnalyzer, ModelPreparer, DemoSpecimen, dispose, validation
   scenes/      GameScene interface, InspectionScene
   systems/     InspectionController, PerformanceMonitor, AdaptiveQuality,
-               PhotoCapture, FullscreenService
-  state/       SettingsStore (localStorage), db/Database (IndexedDB),
-               AssetLibrary (imported GLBs)
-  data/        catalog types/entries/validation, presentation, assetManifest
-  ui/          Framework-free DOM components (shell, panels, wizard, photo mode)
+               PhotoCapture, ThumbnailService, FullscreenService
+  state/       SettingsStore (localStorage), db/Database (IndexedDB, migrations),
+               AssetLibrary (imported GLBs), SaveGame (schema, migrations,
+               backups), SaveSystem (autosave, local catalog, thumbnails)
+  data/        builtinCatalog (groups, collections, variants, slots), catalog
+               manifests, presentation, legacy CatalogEntry types/validation
+  game/        types (Blade/Asset/Item/Variant/Collection/Profile/SaveGame),
+               Registry, CatalogQuery, Inventory, Collections, Progression,
+               Achievements, GameSession (single owner of player state)
+  ui/          Framework-free DOM: AppShell (nav + screen host + inspection
+               layout), inspection panels, wizard, photo mode, onboarding,
+               screens/ (home, catalog, inventory, collections, profile, dev)
   styles/      main.css (design tokens + layout)
 tests/         Vitest unit tests (pure logic + fake IndexedDB; no WebGL)
 docs/          ASSET_PIPELINE, ASSET_QUALITY_STANDARD, RENDERING_PIPELINE,
-               ROADMAP, examples/
+               DATA_ARCHITECTURE, SAVE_SYSTEM, CATALOG_MANAGEMENT,
+               PROGRESSION_SYSTEM, ROADMAP, examples/
 public/assets/ Static assets + manifest.json
 ```
 
@@ -86,6 +94,20 @@ Rules:
   `{ gltf, report }`); never "fix" the user's file silently.
 - Presentation settings (`data/presentation.ts`) are display-only and must
   be sanitised when read from storage or manifests.
+- **Player state has one owner: `GameSession`.** UI and systems call its
+  methods; it emits typed events (`MODEL_INSPECTED`, `ITEM_ACQUIRED`, …,
+  `SAVE_COMPLETED`) and autosaves. Never mutate profile/inventory elsewhere.
+- **Rewards are idempotent** (`grantReward` + ledger key). Every new XP source
+  needs a stable key; achievements must be driven by real state/events.
+- **Catalog content is data, not code.** New models arrive through manifests
+  or the developer manager; no per-model UI or code paths.
+- Separate verified real-world information from fiction (`VerifiedText`);
+  "verified" requires an https source. Never write specifications, usage or
+  effectiveness content.
+- One WebGL context: thumbnails render off-screen with the shared renderer.
+- Non-inspection screens suspend the render loop.
+- Version every persisted shape (IndexedDB `MIGRATIONS`, `SAVE_VERSION` +
+  `SAVE_MIGRATIONS`, manifest/backup `version`) and add tests for migrations.
 - Keep pure logic (maths, validation, parsing) free of DOM/WebGL so it can be
   unit-tested in Node.
 
@@ -144,8 +166,8 @@ Rules:
   the current one first.
 - Extend, don't rewrite, the core (`core/`, `rendering/`, `assets/`). If a core
   change is needed, keep `GameScene` and `GameEvents` backward compatible.
-- Persistent game data (collection, economy) goes into IndexedDB behind a
-  small repository interface in `state/`; settings stay in `SettingsStore`.
+- Persistent game data goes into IndexedDB through `SaveSystem` /
+  `state/` stores; settings stay in `SettingsStore`.
 - Every phase ends with: `npm run typecheck`, `npm test`, `npm run build`,
   browser checks, an honest report separating tested vs. untested behaviour.
 
@@ -159,4 +181,6 @@ npm test           # vitest unit tests
 npm run build      # typecheck + production build to dist/
 npm run preview    # serve dist/ locally
 ```
-In dev builds `window.__tb` exposes engine/scene/controller for debugging.
+In dev builds (or with developer tools enabled) `window.__tb` exposes engine, scene,
+controller, session and registry for debugging. Developer tools: Settings →
+*Developer tools* or `?dev=1`.

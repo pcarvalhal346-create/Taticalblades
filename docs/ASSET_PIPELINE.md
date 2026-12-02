@@ -52,7 +52,13 @@ public/assets/
   content — add `-v2` so caches and saved data stay consistent.
 * Keep originals and licence proof outside `public/`.
 
-## 3. Adding a model to the deployed catalog (manifest)
+## 3. Adding a model to the deployed catalog
+
+**Recommended (Phase 03):** use the developer catalog manager and export a
+catalog manifest — see `docs/CATALOG_MANAGEMENT.md`. The simpler Phase 02
+asset manifest below still works for quick additions.
+
+### Asset manifest (Phase 02 format)
 
 Edit `public/assets/manifest.json` (from the GitHub app/website) — no code
 changes. A documented example: `docs/examples/asset-manifest.example.json`.

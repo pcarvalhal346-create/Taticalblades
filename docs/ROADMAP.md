@@ -19,9 +19,15 @@ visual presets and an inspector, visual surface conditions, asset analyzer,
 mode with PNG export, adaptive quality, asset manifest.
 Not done (needs assets/permissions): licensed knife models and HDRI files.
 
-## Phase 03 — Catalog & collection
-- Catalog driven from JSON, filters/search, manufacturer collections (configurable names).
-- Player collection persisted in IndexedDB; COLLECTION tab unlocked.
+## Phase 03 — Catalog, inventory & collection ✅
+Separated data model (blades, assets, items, variants, collections, profile,
+save game) with registry and migrations; searchable/filterable catalog with
+encyclopedia; persistent inventory of individual items; collections with
+explicit duplicate/placeholder rules; XP, levels, tiers, achievements;
+off-screen thumbnail generator; save system with autosave, backups and
+recovery; developer catalog manager with manifest export/import; onboarding.
+Not done (needs content/permissions): licensed knife models, verified
+historical texts, brand permissions; 3D exhibition room (later phase).
 
 ## Phase 04 — Advanced inspection
 - Hotspots/annotations, measurement tool, lighting presets, macro mode,

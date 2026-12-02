@@ -24,6 +24,7 @@ import {
 } from '../materials/SurfaceCondition';
 import type { AssetLibrary, StoredAssetRecord } from '../state/AssetLibrary';
 import { DISPLAY_SIZE, type InspectionScene } from '../scenes/InspectionScene';
+import { libraryCacheKey } from './ThumbnailService';
 
 export interface DisplayedModel {
   entry: CatalogEntry;
@@ -133,7 +134,7 @@ export class InspectionController {
   showLibraryAsset(record: StoredAssetRecord): Promise<void> {
     if (!this.library) return Promise.resolve();
     const library = this.library;
-    const key = `library:${record.id}:${record.updatedAt}`;
+    const key = libraryCacheKey(record.id, String(record.updatedAt));
     const entry = { ...record.entry, presentation: record.presentation };
     return this.request(() =>
       this.runLoad(entry, 'library', record.id, entry.displayName, true, async (signal, onProgress) => {

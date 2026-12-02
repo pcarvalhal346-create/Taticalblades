@@ -53,7 +53,7 @@ export function buildSettingsContent(
       ])
     : null;
 
-  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality', label: string, hint: string) => {
+  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode', label: string, hint: string) => {
     const id = `tb-setting-${key}`;
     const input = el('input', {
       attrs: { type: 'checkbox', id, role: 'switch', checked: s[key] },
@@ -91,6 +91,10 @@ export function buildSettingsContent(
       toggle('autoRotate', 'Turntable rotation', 'Slowly orbit the object when idle'),
       toggle('reduceMotion', 'Reduce motion', 'Skip animated camera transitions'),
       toggle('showStats', 'Performance overlay', 'FPS, frame time, draw calls, triangles, textures'),
+    ]),
+    el('section', { class: 'tb-settings__section' }, [
+      el('h3', { class: 'tb-label', text: 'Development' }),
+      toggle('developerMode', 'Developer tools', 'Catalog manager, manifest export/import, synthetic test data'),
     ]),
     el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'System' }),

@@ -1,7 +1,7 @@
 import { el, iconButton } from './dom';
 import { ICONS } from './icons';
 
-export type NavSection = 'inspect' | 'workshop' | 'collection' | 'settings';
+export type NavSection = 'home' | 'catalog' | 'inspect' | 'inventory' | 'collections' | 'profile' | 'workshop' | 'settings' | 'dev';
 export type InfoTab = 'info' | 'lighting' | 'materials' | 'surface';
 type Layout = 'desktop' | 'mobile';
 
@@ -16,11 +16,16 @@ export interface ShellCallbacks {
   onFullscreen: () => void;
 }
 
-const NAV: Array<{ id: NavSection; label: string; locked?: string }> = [
-  { id: 'inspect', label: 'Inspect' },
-  { id: 'workshop', label: 'Workshop', locked: 'Phase 06' },
-  { id: 'collection', label: 'Collection', locked: 'Phase 03' },
-  { id: 'settings', label: 'Settings' },
+export const NAV: Array<{ id: NavSection; label: string; icon: string; locked?: string; devOnly?: boolean }> = [
+  { id: 'home', label: 'Home', icon: ICONS.home },
+  { id: 'catalog', label: 'Catalog', icon: ICONS.grid },
+  { id: 'inspect', label: 'Inspect', icon: ICONS.views },
+  { id: 'inventory', label: 'Inventory', icon: ICONS.box },
+  { id: 'collections', label: 'Collections', icon: ICONS.trophy },
+  { id: 'profile', label: 'Profile', icon: ICONS.user },
+  { id: 'workshop', label: 'Workshop', icon: ICONS.wrench, locked: 'Phase 06' },
+  { id: 'settings', label: 'Settings', icon: ICONS.settings },
+  { id: 'dev', label: 'Dev', icon: ICONS.edit, devOnly: true },
 ];
 
 const TABS: Array<{ id: InfoTab; label: string; icon: string }> = [
@@ -34,78 +39,85 @@ const TABS: Array<{ id: InfoTab; label: string; icon: string }> = [
 const MOBILE_QUERY = '(max-width: 820px), (max-height: 500px) and (orientation: landscape)';
 
 /**
- * Fullscreen game shell: top navigation, catalog panel/drawer, viewport,
- * tabbed object panel / bottom sheet, contextual action bar and an overlay
- * slot (import wizard, photography mode).
+ * Fullscreen game shell: navigation (top bar on desktop, drawer on phones),
+ * a screen host for non-3D sections, and the inspection layout (viewport,
+ * tabbed object panel / bottom sheet, action bar, import dock).
  */
 export class AppShell {
   readonly root: HTMLDivElement;
   readonly viewport: HTMLElement;
   readonly overlays: HTMLDivElement;
-  readonly catalogBody: HTMLDivElement;
   readonly tabBodies: Record<InfoTab, HTMLDivElement>;
   readonly viewportTitle: HTMLDivElement;
   readonly autoRotateButton: HTMLButtonElement;
   readonly modeButton: HTMLButtonElement;
   readonly fullscreenButton: HTMLButtonElement;
   readonly hint: HTMLDivElement;
-  /** Floating layer for the import wizard (docked panel / bottom sheet). */
   readonly dock: HTMLDivElement;
+  /** Container for non-inspection screens (home, catalog, …). */
+  readonly screenHost: HTMLElement;
 
   private layout: Layout = 'desktop';
-  private leftOpen = { desktop: true, mobile: false };
+  private navOpen = false;
   private rightOpen = { desktop: true, mobile: false };
   private activeTab: InfoTab = 'info';
+  private section: NavSection = 'inspect';
   private readonly media = matchMedia(MOBILE_QUERY);
-  private readonly navButtons = new Map<NavSection, HTMLButtonElement>();
+  private readonly navButtons: HTMLButtonElement[] = [];
   private readonly tabButtons = new Map<InfoTab, HTMLButtonElement>();
   private readonly viewsMenu: HTMLDivElement;
+  private readonly sectionTitle: HTMLSpanElement;
+  private readonly navDrawer: HTMLElement;
   private tabListeners = new Set<(tab: InfoTab) => void>();
   private insetListener: ((bottom: number, right: number) => void) | null = null;
   private insetTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(host: HTMLElement, callbacks: ShellCallbacks) {
-    // ---- Top bar
-    const nav = el(
-      'nav',
-      { class: 'tb-nav', attrs: { 'aria-label': 'Main' } },
-      NAV.map((item) => {
-        const button = el(
-          'button',
-          {
-            class: 'tb-nav__item',
-            attrs: { type: 'button', 'data-section': item.id, 'aria-disabled': item.locked ? 'true' : undefined },
-            on: { click: () => callbacks.onNavigate(item.id) },
+    const navItem = (item: (typeof NAV)[number], variant: 'top' | 'drawer') => {
+      const button = el(
+        'button',
+        {
+          class: variant === 'top' ? 'tb-nav__item' : 'tb-navdrawer__item',
+          attrs: { type: 'button', 'data-section': item.id, 'aria-disabled': item.locked ? 'true' : undefined, hidden: item.devOnly },
+          on: {
+            click: () => {
+              this.navOpen = false;
+              this.apply();
+              callbacks.onNavigate(item.id);
+            },
           },
-          [
-            el('span', { text: item.label.toUpperCase() }),
-            item.locked ? el('span', { class: 'tb-nav__lock', html: ICONS.lock, attrs: { title: `Unavailable — ${item.locked}` } }) : null,
-          ],
-        );
-        this.navButtons.set(item.id, button);
-        return button;
-      }),
-    );
-    const catalogToggle = iconButton(ICONS.catalog, 'Catalog', { class: 'tb-btn--ghost tb-topbar__catalog', showLabel: false, onClick: () => this.toggleLeft() });
+        },
+        [
+          variant === 'drawer' ? el('span', { html: item.icon }) : null,
+          el('span', { text: variant === 'top' ? item.label.toUpperCase() : item.label }),
+          item.locked ? el('span', { class: 'tb-nav__lock', html: ICONS.lock, attrs: { title: `Unavailable — ${item.locked}` } }) : null,
+          item.locked && variant === 'drawer' ? el('small', { class: 'tb-navdrawer__note', text: item.locked }) : null,
+        ],
+      );
+      this.navButtons.push(button);
+      return button;
+    };
+
+    // ---- Top bar
+    const nav = el('nav', { class: 'tb-nav', attrs: { 'aria-label': 'Main' } }, NAV.map((i) => navItem(i, 'top')));
+    const menuButton = iconButton(ICONS.catalog, 'Menu', { class: 'tb-btn--ghost tb-topbar__catalog', showLabel: false, onClick: () => this.toggleNav() });
     this.fullscreenButton = iconButton(ICONS.fullscreen, 'Fullscreen', { class: 'tb-btn--ghost tb-topbar__icon', showLabel: false, onClick: callbacks.onFullscreen });
+    this.sectionTitle = el('span', { class: 'tb-topbar__section' });
     const topbar = el('header', { class: 'tb-topbar' }, [
-      catalogToggle,
+      menuButton,
       el('div', { class: 'tb-brand' }, [
         el('span', { class: 'tb-brand__mark', attrs: { 'aria-hidden': 'true' } }),
         el('span', { class: 'tb-brand__text' }, [el('strong', { text: 'TACTICAL BLADES' }), el('small', { text: 'WORKSHOP SIMULATOR' })]),
       ]),
       nav,
-      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE 02' }), this.fullscreenButton]),
+      this.sectionTitle,
+      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE 03' }), this.fullscreenButton]),
     ]);
 
-    // ---- Left panel (catalog)
-    this.catalogBody = el('div', { class: 'tb-panel__body' });
-    const leftPanel = el('aside', { class: 'tb-panel tb-panel--left', attrs: { 'aria-label': 'Catalog' } }, [
-      el('div', { class: 'tb-panel__header' }, [
-        el('h2', { class: 'tb-label tb-panel__title', text: 'Catalog' }),
-        iconButton(ICONS.collapseLeft, 'Hide catalog', { class: 'tb-btn--ghost tb-panel__close', showLabel: false, onClick: () => this.toggleLeft(false) }),
-      ]),
-      this.catalogBody,
+    // ---- Navigation drawer (phones)
+    this.navDrawer = el('aside', { class: 'tb-navdrawer', attrs: { 'aria-label': 'Navigation' } }, [
+      el('div', { class: 'tb-panel__header' }, [el('h2', { class: 'tb-label tb-panel__title', text: 'Tactical Blades' })]),
+      el('nav', { class: 'tb-navdrawer__list' }, NAV.map((i) => navItem(i, 'drawer'))),
     ]);
 
     // ---- Right panel (tabs)
@@ -173,12 +185,7 @@ export class AppShell {
         }),
       ),
     );
-    this.viewport = el('main', { class: 'tb-viewport', attrs: { 'aria-label': 'Inspection viewport' } }, [
-      this.overlays,
-      this.viewportTitle,
-      this.hint,
-      this.viewsMenu,
-    ]);
+    this.viewport = el('main', { class: 'tb-viewport', attrs: { 'aria-label': 'Inspection viewport' } }, [this.overlays, this.viewportTitle, this.hint, this.viewsMenu]);
 
     // ---- Action bar
     this.autoRotateButton = iconButton(ICONS.rotate, 'Turntable', { class: 'tb-action', shortLabel: 'Rotate', onClick: callbacks.onToggleAutoRotate });
@@ -188,7 +195,6 @@ export class AppShell {
     viewsButton.setAttribute('aria-haspopup', 'menu');
     const actionbar = el('footer', { class: 'tb-actionbar', attrs: { 'aria-label': 'Inspection controls' } }, [
       el('div', { class: 'tb-actionbar__group' }, [
-        iconButton(ICONS.catalog, 'Catalog', { class: 'tb-action tb-action--catalog', onClick: () => this.toggleLeft() }),
         iconButton(ICONS.reset, 'Reset view', { class: 'tb-action', shortLabel: 'Reset', onClick: callbacks.onResetView }),
         viewsButton,
         this.modeButton,
@@ -199,15 +205,14 @@ export class AppShell {
       ]),
     ]);
 
+    this.screenHost = el('section', { class: 'tb-screen-host', attrs: { hidden: true, 'aria-live': 'polite' } });
     this.dock = el('div', { class: 'tb-dock', attrs: { hidden: true } });
     const scrim = el('div', { class: 'tb-scrim', on: { click: () => this.closeDrawers() } });
-    this.root = el('div', { class: 'tb-app' }, [topbar, leftPanel, this.viewport, rightPanel, actionbar, scrim, this.dock]);
+    this.root = el('div', { class: 'tb-app' }, [topbar, this.viewport, rightPanel, actionbar, this.screenHost, this.navDrawer, scrim, this.dock]);
     host.append(this.root);
 
     document.addEventListener('pointerdown', (event) => {
-      if (!this.viewsMenu.hidden && !this.viewsMenu.contains(event.target as Node) && !viewsButton.contains(event.target as Node)) {
-        this.viewsMenu.hidden = true;
-      }
+      if (!this.viewsMenu.hidden && !this.viewsMenu.contains(event.target as Node) && !viewsButton.contains(event.target as Node)) this.viewsMenu.hidden = true;
     });
     this.root.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -228,6 +233,19 @@ export class AppShell {
     return this.activeTab;
   }
 
+  get currentSection(): NavSection {
+    return this.section;
+  }
+
+  setDevVisible(visible: boolean): void {
+    for (const b of this.navButtons) if (b.dataset.section === 'dev') b.hidden = !visible;
+  }
+
+  onTabChange(listener: (tab: InfoTab) => void): () => void {
+    this.tabListeners.add(listener);
+    return () => this.tabListeners.delete(listener);
+  }
+
   /** Report how much of the viewport sheets/panels cover (phones). */
   onViewportInset(listener: (bottom: number, right: number) => void): void {
     this.insetListener = listener;
@@ -238,33 +256,6 @@ export class AppShell {
     this.reportInset();
   }
 
-  private reportInset(): void {
-    clearTimeout(this.insetTimer);
-    // Wait for the sheet transition to settle before measuring.
-    this.insetTimer = setTimeout(() => {
-      if (!this.insetListener) return;
-      if (this.layout !== 'mobile' || this.root.dataset.photo === 'on') return this.insetListener(0, 0);
-      const view = this.viewport.getBoundingClientRect();
-      let bottom = 0;
-      let right = 0;
-      const sheets: HTMLElement[] = [];
-      if (!this.dock.hidden) sheets.push(this.dock);
-      if (this.rightOpen.mobile) sheets.push(this.root.querySelector<HTMLElement>('.tb-panel--right')!);
-      for (const sheet of sheets) {
-        const r = sheet.getBoundingClientRect();
-        const sideSheet = r.width < view.width * 0.8 && r.left > view.left + 10;
-        if (sideSheet) right = Math.max(right, view.right - r.left);
-        else bottom = Math.max(bottom, view.bottom - r.top);
-      }
-      this.insetListener(Math.max(0, bottom), Math.max(0, right));
-    }, 320);
-  }
-
-  onTabChange(listener: (tab: InfoTab) => void): () => void {
-    this.tabListeners.add(listener);
-    return () => this.tabListeners.delete(listener);
-  }
-
   showTab(tab: InfoTab, open = false): void {
     this.activeTab = tab;
     for (const [id, button] of this.tabButtons) button.setAttribute('aria-selected', String(id === tab));
@@ -273,11 +264,18 @@ export class AppShell {
     for (const listener of this.tabListeners) listener(tab);
   }
 
+  /** Switch the visible section: 'inspect' shows the 3D layout, others the screen host. */
   setActiveSection(section: NavSection): void {
-    for (const [id, button] of this.navButtons) {
-      if (id === section) button.setAttribute('aria-current', 'page');
+    this.section = section;
+    this.root.dataset.section = section;
+    this.screenHost.hidden = section === 'inspect';
+    const item = NAV.find((n) => n.id === section);
+    this.sectionTitle.textContent = item ? item.label.toUpperCase() : '';
+    for (const button of this.navButtons) {
+      if (button.dataset.section === section) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    this.reportInset();
   }
 
   setAutoRotate(enabled: boolean): void {
@@ -298,7 +296,6 @@ export class AppShell {
     this.viewportTitle.replaceChildren(el('span', { class: 'tb-label', text: status }), el('strong', { text: name }));
   }
 
-  /** Photography mode hides all interface chrome. */
   setPhotoMode(active: boolean): void {
     this.root.dataset.photo = active ? 'on' : 'off';
     this.viewsMenu.hidden = true;
@@ -309,25 +306,44 @@ export class AppShell {
     this.hint.classList.add('is-hidden');
   }
 
-  toggleLeft(force?: boolean): void {
-    const open = force ?? !this.leftOpen[this.layout];
-    this.leftOpen[this.layout] = open;
-    if (open && this.layout === 'mobile') this.rightOpen.mobile = false;
+  toggleNav(force?: boolean): void {
+    this.navOpen = force ?? !this.navOpen;
+    if (this.navOpen) this.rightOpen.mobile = false;
     this.apply();
   }
 
   toggleRight(force?: boolean): void {
     const open = force ?? !this.rightOpen[this.layout];
     this.rightOpen[this.layout] = open;
-    if (open && this.layout === 'mobile') this.leftOpen.mobile = false;
+    if (open && this.layout === 'mobile') this.navOpen = false;
     this.apply();
   }
 
   closeDrawers(): void {
-    if (this.layout !== 'mobile') return;
-    this.leftOpen.mobile = false;
-    this.rightOpen.mobile = false;
+    this.navOpen = false;
+    if (this.layout === 'mobile') this.rightOpen.mobile = false;
     this.apply();
+  }
+
+  private reportInset(): void {
+    clearTimeout(this.insetTimer);
+    this.insetTimer = setTimeout(() => {
+      if (!this.insetListener) return;
+      if (this.layout !== 'mobile' || this.root.dataset.photo === 'on') return this.insetListener(0, 0);
+      const view = this.viewport.getBoundingClientRect();
+      let bottom = 0;
+      let right = 0;
+      const sheets: HTMLElement[] = [];
+      if (!this.dock.hidden) sheets.push(this.dock);
+      if (this.rightOpen.mobile) sheets.push(this.root.querySelector<HTMLElement>('.tb-panel--right')!);
+      for (const sheet of sheets) {
+        const r = sheet.getBoundingClientRect();
+        const sideSheet = r.width < view.width * 0.8 && r.left > view.left + 10;
+        if (sideSheet) right = Math.max(right, view.right - r.left);
+        else bottom = Math.max(bottom, view.bottom - r.top);
+      }
+      this.insetListener(Math.max(0, bottom), Math.max(0, right));
+    }, 320);
   }
 
   private toggleViewsMenu(): void {
@@ -342,13 +358,11 @@ export class AppShell {
   }
 
   private apply(): void {
-    const left = this.leftOpen[this.layout];
     const right = this.rightOpen[this.layout];
-    this.root.dataset.left = left ? 'open' : 'closed';
+    this.root.dataset.nav = this.navOpen ? 'open' : 'closed';
     this.root.dataset.right = right ? 'open' : 'closed';
-    const left$ = this.root.querySelector<HTMLElement>('.tb-panel--left');
+    this.navDrawer.inert = !this.navOpen;
     const right$ = this.root.querySelector<HTMLElement>('.tb-panel--right');
-    if (left$) left$.inert = !left;
     if (right$) right$.inert = !right;
     this.reportInset();
   }

@@ -13,6 +13,8 @@ export interface Settings {
   presentationMode: PresentationMode;
   /** Automatically step quality down when rendering is persistently slow. */
   adaptiveQuality: boolean;
+  /** Shows developer catalog tools (explicit opt-in). */
+  developerMode: boolean;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -35,6 +37,7 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     lightingPreset: 'industrial',
     presentationMode: 'bench',
     adaptiveQuality: true,
+    developerMode: false,
   };
 }
 
@@ -53,6 +56,7 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
     lightingPreset: isLightingPresetId(r.lightingPreset) ? r.lightingPreset : defaults.lightingPreset,
     presentationMode: r.presentationMode === 'floating' || r.presentationMode === 'bench' ? r.presentationMode : defaults.presentationMode,
     adaptiveQuality: bool('adaptiveQuality'),
+    developerMode: bool('developerMode'),
   };
 }
 

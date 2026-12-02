@@ -42,5 +42,23 @@ export interface GameEvents {
   'presentation:changed': { presentation: AssetPresentation };
   'library:changed': undefined;
   'photo:captured': { fileName: string; method: 'download' | 'share' };
+
+  // ---- Phase 03 game systems
+  MODEL_IMPORTED: { assetId: string; bladeId: string };
+  MODEL_VALIDATED: { assetId: string; errors: number; warnings: number };
+  MODEL_INSPECTED: { bladeId: string; first: boolean };
+  ITEM_ACQUIRED: { instanceId: string; bladeId: string };
+  ITEM_REMOVED: { instanceId: string; bladeId: string };
+  FAVORITE_CHANGED: { target: 'item' | 'blade'; id: string; favorite: boolean };
+  COLLECTION_COMPLETED: { collectionId: string; name: string };
+  EXPERIENCE_GRANTED: { key: string; xp: number; total: number };
+  PLAYER_LEVEL_CHANGED: { level: number; previous: number; tier: string };
+  ACHIEVEMENT_UNLOCKED: { id: string; name: string; xp: number };
+  COSMETIC_VARIANT_CHANGED: { instanceId: string; variantId: string | null };
+  THUMBNAIL_GENERATED: { key: string; assetId: string };
+  SAVE_COMPLETED: { savedAt: string; items: number };
+  SAVE_FAILED: { message: string };
+  GAME_STATE_CHANGED: undefined;
+  REGISTRY_CHANGED: undefined;
   'ui:toast': { message: string; tone?: 'info' | 'warn' | 'error' };
 }

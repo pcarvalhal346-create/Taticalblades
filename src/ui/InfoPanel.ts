@@ -1,6 +1,6 @@
 import type { DisplayedModel } from '../systems/InspectionController';
 import { CATEGORY_LABELS } from '../data/catalogTypes';
-import { STATUS_LABEL } from './CatalogPanel';
+import { STATUS_LABEL } from './statusLabels';
 import { el, formatNumber, section } from './dom';
 import { ICONS } from './icons';
 import { issueList, reportTable, textureList } from './AssetReportView';
