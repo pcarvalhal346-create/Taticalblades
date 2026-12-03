@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T00:31:11.290Z",
+  "generatedAt": "2026-12-03T01:31:25.846Z",
   "summary": {
-    "total": 56,
-    "generated": 56,
+    "total": 64,
+    "generated": 64,
     "missing": []
   },
   "assets": [
@@ -1027,6 +1027,338 @@
         "generatedAt": "2026-12-03T00:20:09.052Z"
       },
       "prompt": "original stylized cartoon arcade racing character, small cute chaotic cartoon demon kid racer, oversized head, little horns, mischievous fanged grin, tiny bat wings, pointy tail, black hoodie, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_purple_skull",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_purple_skull.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8196,
+      "bytes": 629156,
+      "bounds": {
+        "min": [
+          -0.952,
+          -0.394,
+          -0.636
+        ],
+        "max": [
+          0.951,
+          0.4,
+          0.635
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5da-76ee-9483-4a70339515e0",
+        "refineTaskId": "01a23985-9d27-7173-bf80-d782fe4bc77b",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T01:30:26.188Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, punk rock go-kart chassis, angular purple body with a big cartoon skull emblem on the nose, metal studs, chain details, twin chrome exhaust pipes, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_blue_turbo",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_blue_turbo.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8231,
+      "bytes": 529032,
+      "bounds": {
+        "min": [
+          -0.947,
+          -0.443,
+          -0.593
+        ],
+        "max": [
+          0.949,
+          0.452,
+          0.592
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b67a-7521-9fdc-1e53f323001f",
+        "refineTaskId": "01a23985-a0a6-75bf-ab89-96d96dd007c7",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T01:30:27.337Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, sporty turbo go-kart chassis, smooth rounded bright blue body, large turbocharger and intake scoop at the back, small rear wing, racing number plate without numbers, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_red_flame",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_red_flame.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8231,
+      "bytes": 636644,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.387,
+          -0.526
+        ],
+        "max": [
+          0.95,
+          0.375,
+          0.525
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5e4-70ca-94f4-cc7fe412a219",
+        "refineTaskId": "01a23985-83ad-750b-b23e-19bc65e923f8",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T01:30:19.530Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, aggressive flame go-kart chassis, low red body with sculpted fire shaped side panels, exposed engine at the back with exhaust flames, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_orange_wrench",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_orange_wrench.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8132,
+      "bytes": 589648,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.392,
+          -0.604
+        ],
+        "max": [
+          0.952,
+          0.388,
+          0.607
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5e0-718d-ac4a-76e7caed04b8",
+        "refineTaskId": "01a23985-9d53-7150-ae78-67234df828a0",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T01:30:26.464Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, mechanic workshop go-kart chassis, boxy orange body made of bolted panels, giant wrench mounted on the side, toolbox at the back, exposed gears, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_skull_punk",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_skull_punk.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_skull_punk__walking.glb",
+        "walking_armature": "models/characters/char_skull_punk__walking_armature.glb",
+        "running": "models/characters/char_skull_punk__running.glb",
+        "running_armature": "models/characters/char_skull_punk__running_armature.glb"
+      },
+      "triangles": 9367,
+      "bytes": 637544,
+      "bounds": {
+        "min": [
+          -0.007,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.007,
+          0.01,
+          0.003
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5ea-7176-8665-fae067f72d7c",
+        "refineTaskId": "01a23985-a1f7-7495-8e13-1f4e0a0e4b2b",
+        "rigTaskId": "01a23986-1dca-70ba-a498-5f4fa68543dd",
+        "generatedAt": "2026-12-03T01:30:41.129Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, cool punk rock teen racer, oversized head, confident smirk, tall purple mohawk, black leather jacket with a cartoon skull on the back, studded wristbands, ripped jeans, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_orange_hair",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_orange_hair.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_orange_hair__walking.glb",
+        "walking_armature": "models/characters/char_orange_hair__walking_armature.glb",
+        "running": "models/characters/char_orange_hair__running.glb",
+        "running_armature": "models/characters/char_orange_hair__running_armature.glb"
+      },
+      "triangles": 9365,
+      "bytes": 724268,
+      "bounds": {
+        "min": [
+          -0.007,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.007,
+          0.01,
+          0.003
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b640-70b6-a684-cf64b0aa9b76",
+        "refineTaskId": "01a23985-9e13-71f6-b4d6-8ecfd84f8b11",
+        "rigTaskId": "01a23986-18ce-7226-8feb-cc6181ac3531",
+        "generatedAt": "2026-12-03T01:30:47.860Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, energetic young mechanic racer, oversized head, big friendly grin, messy bright orange hair, freckles, orange work overalls with rolled sleeves, tool belt, gloves, chunky work boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_teal_pigtail",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_teal_pigtail.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_teal_pigtail__walking.glb",
+        "walking_armature": "models/characters/char_teal_pigtail__walking_armature.glb",
+        "running": "models/characters/char_teal_pigtail__running.glb",
+        "running_armature": "models/characters/char_teal_pigtail__running_armature.glb"
+      },
+      "triangles": 9355,
+      "bytes": 669288,
+      "bounds": {
+        "min": [
+          -0.006,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.006,
+          0.01,
+          0.003
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5dc-73c1-a741-c2f0e9b3ca0d",
+        "refineTaskId": "01a23985-d4cf-7046-a5f7-3f2c377ca35e",
+        "rigTaskId": "01a23986-4eec-70bf-8785-3f2434c21df8",
+        "generatedAt": "2026-12-03T01:30:54.531Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, cheerful young female racer, oversized head, big bright smile, long teal hair in two pigtails, racing goggles on forehead, blue and white racing suit, fingerless gloves, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_purple_hair",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_purple_hair.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_purple_hair__walking.glb",
+        "walking_armature": "models/characters/char_purple_hair__walking_armature.glb",
+        "running": "models/characters/char_purple_hair__running.glb",
+        "running_armature": "models/characters/char_purple_hair__running_armature.glb"
+      },
+      "triangles": 9373,
+      "bytes": 581036,
+      "bounds": {
+        "min": [
+          -0.006,
+          -0.01,
+          -0.004
+        ],
+        "max": [
+          0.006,
+          0.01,
+          0.004
+        ]
+      },
+      "wheels": null,
+      "forward": null,
+      "meshy": {
+        "previewTaskId": "01a23984-b5e9-73f3-8008-719a1761bbe3",
+        "refineTaskId": "01a23985-f6d9-700c-928b-dcfcc534f571",
+        "rigTaskId": "01a23986-ad6a-74f4-a6fb-893c853db2c0",
+        "generatedAt": "2026-12-03T01:31:25.844Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, stylish daredevil racer, oversized head, sly grin, long wavy purple hair, red racing jacket with flame print, black gloves, scarf, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
       "source": "Meshy AI text-to-3D (generated for this project)"
     },
     {

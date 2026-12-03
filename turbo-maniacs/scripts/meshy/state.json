@@ -3178,13 +3178,52 @@
         },
         "rig": {
           "taskId": "01a23986-18ce-7226-8feb-cc6181ac3531",
-          "status": "PENDING",
-          "createdAt": "2026-12-03T01:30:23.906Z"
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:30:23.906Z",
+          "credits": 5,
+          "outputs": [
+            "rigged_character_glb_url",
+            "walking_glb_url",
+            "walking_armature_glb_url",
+            "running_glb_url",
+            "running_armature_glb_url"
+          ]
         }
       },
       "prompt": "original stylized cartoon arcade racing character, energetic young mechanic racer, oversized head, big friendly grin, messy bright orange hair, freckles, orange work overalls with rolled sleeves, tool belt, gloves, chunky work boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
       "texturePrompt": "light freckled skin, bright orange hair, orange overalls with grey patches, brown tool belt, yellow gloves, brown boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
-      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-9e13-71f6-b4d6-8ecfd84f8b11/output/preview.png?Expires=4949856000&Signature=fd1gkm~Dtbt5bLVl9xBEPhsjMGlQFZfHF~ddgr9Flvu8RLaLbVIm1kwBXIxfDGnpPzclw3ptlyG2Mzj57ieSQTdGw9eGBxEQDyKZNF05CunYahTStYZmC6blsXisfs-L6c0vv8-qYEMaYwjYydZZWnkTv6gkQZion5H5x3pEFWJcAWNbIK2iwFr1C13UuROXOvbrobp87dHJ6ZJqlqj7b57ynN0y7L0f-ZmzLLXQ4FMCNzT2IZG6Zr1WpQnsNzkwMwAFGghyfMPSWsaP3HofmW9Jtqi2XZCWYYjcufFrUAiE8WR5pj3KK-U2C1CpdupHUQtKE5qVuGpxHGD0t1TQrA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-9e13-71f6-b4d6-8ecfd84f8b11/output/preview.png?Expires=4949856000&Signature=fd1gkm~Dtbt5bLVl9xBEPhsjMGlQFZfHF~ddgr9Flvu8RLaLbVIm1kwBXIxfDGnpPzclw3ptlyG2Mzj57ieSQTdGw9eGBxEQDyKZNF05CunYahTStYZmC6blsXisfs-L6c0vv8-qYEMaYwjYydZZWnkTv6gkQZion5H5x3pEFWJcAWNbIK2iwFr1C13UuROXOvbrobp87dHJ6ZJqlqj7b57ynN0y7L0f-ZmzLLXQ4FMCNzT2IZG6Zr1WpQnsNzkwMwAFGghyfMPSWsaP3HofmW9Jtqi2XZCWYYjcufFrUAiE8WR5pj3KK-U2C1CpdupHUQtKE5qVuGpxHGD0t1TQrA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "output": {
+        "path": "models/characters/char_orange_hair.glb",
+        "bytes": 724268,
+        "trianglesBefore": 9365,
+        "triangles": 9365,
+        "bounds": {
+          "min": [
+            -0.007,
+            -0.01,
+            -0.003
+          ],
+          "max": [
+            0.007,
+            0.01,
+            0.003
+          ]
+        },
+        "animations": [
+          "Armature|clip0|baselayer"
+        ],
+        "skinned": true
+      },
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_orange_hair__walking.glb",
+        "walking_armature": "models/characters/char_orange_hair__walking_armature.glb",
+        "running": "models/characters/char_orange_hair__running.glb",
+        "running_armature": "models/characters/char_orange_hair__running_armature.glb"
+      },
+      "completedAt": "2026-12-03T01:30:47.860Z",
+      "status": "generated"
     },
     "char_teal_pigtail": {
       "id": "char_teal_pigtail",
@@ -3203,13 +3242,52 @@
         },
         "rig": {
           "taskId": "01a23986-4eec-70bf-8785-3f2434c21df8",
-          "status": "PENDING",
-          "createdAt": "2026-12-03T01:30:37.924Z"
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:30:37.924Z",
+          "credits": 5,
+          "outputs": [
+            "rigged_character_glb_url",
+            "walking_glb_url",
+            "walking_armature_glb_url",
+            "running_glb_url",
+            "running_armature_glb_url"
+          ]
         }
       },
       "prompt": "original stylized cartoon arcade racing character, cheerful young female racer, oversized head, big bright smile, long teal hair in two pigtails, racing goggles on forehead, blue and white racing suit, fingerless gloves, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
       "texturePrompt": "light skin, vivid teal hair, blue and white racing suit, black fingerless gloves, white sneakers, silver goggles, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
-      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-d4cf-7046-a5f7-3f2c377ca35e/output/preview.png?Expires=4949856000&Signature=k5C~x9nNvXmI4z4WtQYNd5XmMa2SRx6eLTeaE0Uc1I6HYRfEwP6ea-951C0XBfDsMVzJE1OEJzDsEXXI5FLprdW4TBJOlQcBUPF9fepMBmpSkehaW6k4LlCr44n93Wx8evI9Ja~~gaHD~ETC6rhAQdVdRZUobW-cVdfb8XFEOHWd9HyqfnCWIEQACDqbkGw73lqunqOs4RlZ4bkcr2TyCWeyx29rewQFJoI~PinsovOokwnlPfnVUhfDp8SnBs34i0QXyW2ElotaC31wcm39QCgGRjSrlQ6lmUU6a7gEngrTwIwAQI2d7BsBobFiSWslWq5Y~mconShjakKjE3uOog__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-d4cf-7046-a5f7-3f2c377ca35e/output/preview.png?Expires=4949856000&Signature=k5C~x9nNvXmI4z4WtQYNd5XmMa2SRx6eLTeaE0Uc1I6HYRfEwP6ea-951C0XBfDsMVzJE1OEJzDsEXXI5FLprdW4TBJOlQcBUPF9fepMBmpSkehaW6k4LlCr44n93Wx8evI9Ja~~gaHD~ETC6rhAQdVdRZUobW-cVdfb8XFEOHWd9HyqfnCWIEQACDqbkGw73lqunqOs4RlZ4bkcr2TyCWeyx29rewQFJoI~PinsovOokwnlPfnVUhfDp8SnBs34i0QXyW2ElotaC31wcm39QCgGRjSrlQ6lmUU6a7gEngrTwIwAQI2d7BsBobFiSWslWq5Y~mconShjakKjE3uOog__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "output": {
+        "path": "models/characters/char_teal_pigtail.glb",
+        "bytes": 669288,
+        "trianglesBefore": 9355,
+        "triangles": 9355,
+        "bounds": {
+          "min": [
+            -0.006,
+            -0.01,
+            -0.003
+          ],
+          "max": [
+            0.006,
+            0.01,
+            0.003
+          ]
+        },
+        "animations": [
+          "Armature|clip0|baselayer"
+        ],
+        "skinned": true
+      },
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_teal_pigtail__walking.glb",
+        "walking_armature": "models/characters/char_teal_pigtail__walking_armature.glb",
+        "running": "models/characters/char_teal_pigtail__running.glb",
+        "running_armature": "models/characters/char_teal_pigtail__running_armature.glb"
+      },
+      "completedAt": "2026-12-03T01:30:54.531Z",
+      "status": "generated"
     },
     "char_purple_hair": {
       "id": "char_purple_hair",
@@ -3222,12 +3300,58 @@
         },
         "refine": {
           "taskId": "01a23985-f6d9-700c-928b-dcfcc534f571",
-          "status": "PENDING",
-          "createdAt": "2026-12-03T01:30:12.893Z"
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:30:12.893Z",
+          "credits": 10
+        },
+        "rig": {
+          "taskId": "01a23986-ad6a-74f4-a6fb-893c853db2c0",
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:31:01.544Z",
+          "credits": 5,
+          "outputs": [
+            "rigged_character_glb_url",
+            "walking_glb_url",
+            "walking_armature_glb_url",
+            "running_glb_url",
+            "running_armature_glb_url"
+          ]
         }
       },
       "prompt": "original stylized cartoon arcade racing character, stylish daredevil racer, oversized head, sly grin, long wavy purple hair, red racing jacket with flame print, black gloves, scarf, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
-      "texturePrompt": "tan skin, purple hair, red jacket with yellow and orange flames, black gloves, white scarf, black boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+      "texturePrompt": "tan skin, purple hair, red jacket with yellow and orange flames, black gloves, white scarf, black boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-f6d9-700c-928b-dcfcc534f571/output/preview.png?Expires=4949856000&Signature=hnnSAgoTMK8qVifoxkbDk7VCwfrS1EaP9wW3jH6UERwQC~pZC~LGq5R5Q83Q0~LCpW7Wjm~SlY77pNce78PSO0T2GvctT3yIy9EyOvtRnb8i7WVZSjyedGwuccLr0NycZ5osli-iLjDMF3UyyttVeNMZiiObNxrbQD3npgngILSrI1CINIX0ZfU7-gLoBzdMiBdllZREiRoRQClV0nXuxNYGEee6hkvKo2fotO6VCZ~8gLz8~F3Ec8RWhamB-1Q2~5w4uMlvjU3zEIJg8yCR9pXQ1uSSPZQbWnzKxJqKTbLmDTIGWwM4vJQyyX9yuGm5adovF2wL0tbuUFnDx5zOIQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "output": {
+        "path": "models/characters/char_purple_hair.glb",
+        "bytes": 581036,
+        "trianglesBefore": 9373,
+        "triangles": 9373,
+        "bounds": {
+          "min": [
+            -0.006,
+            -0.01,
+            -0.004
+          ],
+          "max": [
+            0.006,
+            0.01,
+            0.004
+          ]
+        },
+        "animations": [
+          "Armature|clip0|baselayer"
+        ],
+        "skinned": true
+      },
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_purple_hair__walking.glb",
+        "walking_armature": "models/characters/char_purple_hair__walking_armature.glb",
+        "running": "models/characters/char_purple_hair__running.glb",
+        "running_armature": "models/characters/char_purple_hair__running_armature.glb"
+      },
+      "completedAt": "2026-12-03T01:31:25.844Z",
+      "status": "generated"
     }
   }
 }
