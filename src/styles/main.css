@@ -2829,6 +2829,14 @@ a {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+/* Soft cinematic vignette over the 3D view (CSS only: no extra render pass). */
+.tb-mission::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(4, 5, 8, 0.42) 100%);
+}
 .tb-mission__surface {
   position: absolute;
   inset: 0;

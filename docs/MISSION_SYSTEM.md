@@ -257,6 +257,27 @@ Events: `MISSION_RECORDED`, `CREDITS_CHANGED`, `ARMOURY_PURCHASED`,
 `LOADOUT_CHANGED`. The old `missionKnife` setting is gone (the loadout is now
 game data in the save).
 
+## Graphics pass (after M5)
+
+All procedural (no new asset files), tuned for the LOW preset (Low Tide on
+LOW: ~107 draw calls, ~24k triangles in the opening view, SwiftShader):
+
+- **Sky** (`scenes/mission/atmosphere.ts`): one shader on the sky dome — a
+  horizon-to-zenith gradient, a faint glow of distant lights on the horizon,
+  sparse stars, a moon disc with a halo in the moonlight's direction (so
+  shadows and the visible moon agree) and a thin, slowly drifting cloud layer
+  (frozen with *Reduce motion*). Below the horizon it becomes the fog colour.
+- **Lamps**: an additive light cone under each lamp head (fades with the
+  scene fog and near the camera) and a small halo sprite. No bloom pass.
+- **Figures** (`NpcFigure`): jointed mannequins with knees and elbows (knees
+  bend in the walk cycle and when falling), tapered limbs, boots, hands;
+  guards with a vest, pouches, radio and helmet; the target in an open coat.
+  Each body segment is one merged, vertex-coloured mesh, so the draw-call
+  count is unchanged. Heads stay grey: these are placeholders, not people.
+- **First-person hand** (`Viewmodel`): a gloved hand with four fingers
+  wrapped around the handle, thumb, knuckles, wrist and cuff, for both grips.
+- **Vignette**: CSS only, over the 3D view.
+
 ## Adding a level
 
 1. Create `src/data/missions/<id>.ts` with a `LevelDefinition`. Use `box()`

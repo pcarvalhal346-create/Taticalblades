@@ -48,7 +48,7 @@ export class Viewmodel {
     this.scene.name = 'Viewmodel';
     const shape = knife.shape;
     this.idle = IDLE_POSE[shape.grip];
-    const glove = this.mat(new MeshStandardMaterial({ name: 'vm_glove', color: '#262725', roughness: 0.85 }));
+    const glove = this.mat(new MeshStandardMaterial({ name: 'vm_glove', color: '#2d2c29', roughness: 0.78 }));
     const sleeve = this.mat(new MeshStandardMaterial({ name: 'vm_sleeve', color: '#3c4037', roughness: 0.9 }));
     const handle = this.mat(new MeshStandardMaterial({ name: 'vm_handle', color: shape.handleColor, roughness: 0.65 }));
     const accent = this.mat(new MeshStandardMaterial({ name: 'vm_accent', color: shape.accentColor, metalness: 0.3, roughness: 0.5 }));
@@ -61,11 +61,21 @@ export class Viewmodel {
       }
     }
 
-    const fist = new Mesh(this.geo(new RoundedBoxGeometry(0.085, 0.1, 0.1, 3, 0.025)), glove);
-    const forearmGeo = this.geo(new CapsuleGeometry(0.042, 0.3, 4, 10));
+    const cuffMat = this.mat(new MeshStandardMaterial({ name: 'vm_cuff', color: '#1a1b1a', roughness: 0.7 }));
+    // Forearm: tapered sleeve from the wrist back toward the camera, with a glove cuff.
+    const forearmGeo = this.geo(new CylinderGeometry(0.036, 0.047, 0.34, 14, 1, true));
     forearmGeo.rotateX(Math.PI / 2 - 0.35);
     const forearm = new Mesh(forearmGeo, sleeve);
-    forearm.position.set(0.012, -0.06, 0.2);
+    forearm.position.set(0.022, -0.068, 0.205);
+    const cuffGeo = this.geo(new CylinderGeometry(0.037, 0.035, 0.05, 14));
+    cuffGeo.rotateX(Math.PI / 2 - 0.35);
+    const cuff = new Mesh(cuffGeo, cuffMat);
+    cuff.position.set(0.016, -0.032, 0.06);
+    const wristGeo = this.geo(new CapsuleGeometry(0.03, 0.04, 4, 12));
+    wristGeo.scale(1.15, 1, 0.9);
+    wristGeo.rotateX(Math.PI / 2 - 0.35);
+    const wrist = new Mesh(wristGeo, glove);
+    wrist.position.set(0.016, -0.022, 0.03);
 
     // Knife space: handle along Z (pommel +Z), blade forward along −Z, edge down.
     const half = shape.handleLength / 2;
@@ -92,6 +102,45 @@ export class Viewmodel {
     const knifeGroup = new Group();
     knifeGroup.name = `vm_knife:${knife.id}`;
     knifeGroup.add(handleMesh, bandMesh, guardMesh, blade);
+
+    // Gloved hand wrapped around the handle (knife space, so it follows both grips):
+    // four curled fingers under the handle, the back of the hand on the outside, the thumb on top.
+    const r = shape.handleRadius;
+    const gripLength = Math.min(shape.handleLength - 0.01, 0.092);
+    const fingerGap = gripLength / 4;
+    for (let i = 0; i < 4; i++) {
+      const tube = 0.0108 - i * 0.0007;
+      const fingerGeo = this.geo(new TorusGeometry(r + tube * 0.95, tube, 7, 14, 3.7));
+      // Arc from the outside (+X), under the handle (edge side, −Y), to the inside.
+      fingerGeo.rotateZ(-3.55);
+      const finger = new Mesh(fingerGeo, glove);
+      finger.position.z = -half + 0.008 + fingerGap * (i + 0.5);
+      finger.scale.z = 0.92;
+      knifeGroup.add(finger);
+    }
+    const backGeo = this.geo(new RoundedBoxGeometry(0.024, r * 2 + 0.026, gripLength + 0.004, 3, 0.0105));
+    const back = new Mesh(backGeo, glove);
+    back.position.set(r + 0.01, 0.006, -half + 0.008 + gripLength / 2);
+    back.rotation.z = 0.08;
+    const knuckleGeo = this.geo(new CapsuleGeometry(0.0075, gripLength - 0.01, 3, 8));
+    knuckleGeo.rotateX(Math.PI / 2);
+    const knuckles = new Mesh(knuckleGeo, glove);
+    knuckles.position.set(r + 0.022, -r - 0.004, -half + 0.008 + gripLength / 2);
+    const palmGeo = this.geo(new RoundedBoxGeometry(0.026, r * 2 + 0.018, 0.04, 3, 0.011));
+    const palm = new Mesh(palmGeo, glove);
+    palm.position.set(r * 0.4 + 0.012, 0.002, half - 0.012);
+    const thumbGeo = this.geo(new CapsuleGeometry(0.0105, 0.042, 4, 10));
+    thumbGeo.rotateX(Math.PI / 2);
+    const thumb = new Mesh(thumbGeo, glove);
+    thumb.position.set(-r * 0.35, r + 0.009, -half + 0.03);
+    thumb.rotation.y = -0.22;
+    // In the reverse grip the camera sees the back of the fist face-on: a slimmer back keeps the fingers readable.
+    if (shape.grip === 'reverse') {
+      back.scale.set(0.7, 0.82, 0.9);
+      back.position.x = r + 0.006;
+      palm.visible = false;
+    }
+    knifeGroup.add(back, knuckles, palm, thumb);
     if (shape.ring) {
       // Finger ring at the pommel, in the plane of the blade.
       const ringGeo = this.geo(new TorusGeometry(0.014, 0.0038, 8, 20));
@@ -111,7 +160,7 @@ export class Viewmodel {
     // Reverse grip: blade out of the bottom of the fist, edge facing forward.
     if (shape.grip === 'reverse') knifeGroup.rotation.set(-1.15, 0.6, Math.PI);
     else knifeGroup.rotation.x = 0.18;
-    this.hand.add(fist, forearm, knifeGroup);
+    this.hand.add(forearm, cuff, wrist, knifeGroup);
     this.rig.add(this.hand);
     this.scene.add(this.rig);
 

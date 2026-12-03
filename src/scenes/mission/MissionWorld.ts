@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  BackSide,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -20,21 +19,28 @@ import {
   PlaneGeometry,
   PointLight,
   RepeatWrapping,
-  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
   type Material,
   type Scene,
+  type ShaderMaterial,
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInRect, type Rect, type Solid } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
+import { createBeamGeometry, createBeamMaterial, createSky } from './atmosphere';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
 /** Muted container paints (rust, olive, slate). */
 const CONTAINER_TINTS = ['#6a3d2e', '#46563f', '#3f4b5a'];
-const SKY_ZENITH = new Color('#0b0f16');
-const SKY_HORIZON = new Color('#3b4250');
+const SKY_ZENITH = new Color('#070a11');
+const SKY_HORIZON = new Color('#323a48');
 export const FOG_COLOR = new Color('#262b33');
+const FOG_DENSITY = 0.024;
+/** Toward the moon: the moonlight comes from here, and the sky draws the moon here. */
+const MOON_DIRECTION = new Vector3(-24, 25, -15).normalize();
 
 /**
  * Box with world-space UVs (texture density independent of size) and a
@@ -126,6 +132,7 @@ export class MissionWorld {
   private readonly intel: IntelVisual[] = [];
   private readonly routineMarkers = new Map<string, Group>();
   private waterNormal: Texture | null = null;
+  private skyMaterial: ShaderMaterial | null = null;
   private keypadLocked!: Material;
   private keypadOpen!: Material;
 
@@ -137,7 +144,7 @@ export class MissionWorld {
       this.ownedTextures.push(t);
     }
     scene.background = SKY_HORIZON.clone().lerp(FOG_COLOR, 0.5);
-    scene.fog = new FogExp2(FOG_COLOR.getHex(), 0.024);
+    scene.fog = new FogExp2(FOG_COLOR.getHex(), FOG_DENSITY);
 
     this.buildGround();
     this.buildObstacles();
@@ -155,6 +162,7 @@ export class MissionWorld {
    * true while a door is still moving.
    */
   update(dt: number, time: number, state: WorldState, reduceMotion: boolean): boolean {
+    if (this.skyMaterial && !reduceMotion) this.skyMaterial.uniforms.uTime.value = time;
     if (this.waterNormal && dt > 0) {
       this.waterNormal.offset.x = (this.waterNormal.offset.x + dt * 0.012) % 1;
       this.waterNormal.offset.y = (this.waterNormal.offset.y + dt * 0.007) % 1;
@@ -334,7 +342,7 @@ export class MissionWorld {
       list.push(g);
       groups.set(key, list);
     };
-    const glowSpots: Array<{ x: number; z: number }> = [];
+    const glowSpots: Array<{ x: number; y: number; z: number }> = [];
     this.level.obstacles.forEach((o, index) => {
       const cx = (o.minX + o.maxX) / 2;
       const cz = (o.minZ + o.maxZ) / 2;
@@ -530,7 +538,7 @@ export class MissionWorld {
           add('metal', worldBox(cx, o.height / 2, cz, 0.14, o.height, 0.14, 2));
           add('metal', worldBox(cx, o.height - 0.05, cz + 0.45, 0.1, 0.1, 0.9, 2));
           add('lampHead', worldBox(cx, o.height - 0.16, cz + 0.85, 0.36, 0.1, 0.22, 2));
-          glowSpots.push({ x: cx, z: cz + 0.85 });
+          glowSpots.push({ x: cx, y: o.height - 0.22, z: cz + 0.85 });
           break;
       }
     });
@@ -589,30 +597,40 @@ export class MissionWorld {
     const glowMat = new MeshBasicMaterial({ name: 'lampGlow', map: glowTex, color: '#ffb066', transparent: true, opacity: 0.32, blending: AdditiveBlending, depthWrite: false, fog: true });
     const glowGeo = new PlaneGeometry(9, 9);
     glowGeo.rotateX(-Math.PI / 2);
+    // Soft beams under the lamp heads and a small halo on each head (subtle; no bloom pass).
+    const beamMat = createBeamMaterial('#ffb36b', 0.065, FOG_DENSITY);
+    const haloMat = new SpriteMaterial({ name: 'lampHalo', map: glowTex, color: '#ffc58a', transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, fog: true });
+    this.extraMaterials.push(haloMat);
     for (const s of glowSpots) {
       const glow = new Mesh(glowGeo, glowMat);
       glow.position.set(s.x, 0.02, s.z);
       glow.renderOrder = 1;
       this.root.add(glow);
+      const beam = new Mesh(createBeamGeometry(s.y), beamMat);
+      beam.position.set(s.x, s.y, s.z);
+      beam.renderOrder = 3;
+      beam.name = 'lampBeam';
+      this.root.add(beam);
+      const halo = new Sprite(haloMat);
+      halo.position.set(s.x, s.y + 0.02, s.z);
+      halo.scale.setScalar(1.3);
+      halo.renderOrder = 3;
+      this.root.add(halo);
     }
   }
 
   private buildSky(): void {
-    const g = new SphereGeometry(220, 24, 12);
-    const pos = g.attributes.position as BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const c = new Color();
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, pos.getY(i) / 220);
-      c.copy(SKY_HORIZON).lerp(SKY_ZENITH, Math.pow(t, 0.6));
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    g.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    const sky = new Mesh(g, new MeshBasicMaterial({ name: 'sky', vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
-    sky.name = 'Sky';
-    sky.renderOrder = -1;
-    sky.frustumCulled = false;
-    this.root.add(sky);
+    const { mesh, material } = createSky({
+      zenith: SKY_ZENITH,
+      horizon: SKY_HORIZON,
+      ground: FOG_COLOR,
+      glow: '#2a2622',
+      moonColor: '#e4e8ee',
+      moonDirection: MOON_DIRECTION,
+      radius: 220,
+    });
+    this.skyMaterial = material;
+    this.root.add(mesh);
   }
 
   private buildLights(): WorldLights {
@@ -623,7 +641,7 @@ export class MissionWorld {
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
     const half = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 4;
-    moon.position.set(cx - 22, 34, cz - 14);
+    moon.position.set(cx + MOON_DIRECTION.x * 44, MOON_DIRECTION.y * 44, cz + MOON_DIRECTION.z * 44);
     moon.target.position.set(cx, 0, cz);
     moon.castShadow = true;
     const cam = moon.shadow.camera;
