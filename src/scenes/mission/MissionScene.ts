@@ -72,7 +72,7 @@ const NO_MOVES: readonly ResolvedMove[] = [];
 const FOCUS_ZOOM = 0.86;
 
 /**
- * First-person stealth mission scene (Phases M1–M2). Owns a MissionSimulation and
+ * First-person stealth mission scene (Phases M1–M3). Owns a MissionSimulation and
  * presents it: grey-box world, NPC figures and view cones, the first-person
  * viewmodel, effects and camera. Gameplay rules live in the simulation.
  */

@@ -2760,7 +2760,7 @@ a {
 }
 
 /* ==========================================================================
-   Operations (Phases M1–M2): missions list, loadout, fullscreen mission and HUD
+   Operations (Phases M1–M3): missions list, loadout, fullscreen mission and HUD
    ========================================================================== */
 .tb-mission-grid {
   display: grid;

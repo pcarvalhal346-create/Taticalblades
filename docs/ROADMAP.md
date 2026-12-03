@@ -20,7 +20,7 @@ from behind (eliminate / neutralise) with stylised choreography, optional
 blood effects, results and ranks. See `docs/MISSION_SYSTEM.md`.
 Not done: real character/knife assets, audio, combat after detection (fail).
 
-## Phase M2 — Knife system ✅ (this build)
+## Phase M2 — Knife system ✅
 Four knives as data (karambit, tanto, tracker, trench knife) with their own
 tempo, reach, impact noise and 2–4 moves each; moves pick a game zone
 (high / low / weapon), an outcome (eliminate / neutralise / disarm) and a
@@ -33,9 +33,14 @@ baton); knife loadout on the Operations screen and in the briefing.
 Not done: real knife/character assets, audio, saving the loadout to the
 profile/inventory (M5).
 
-## Phase M3 — Stealth AI
-- Light/shadow visibility, distractions (thrown objects), radio check-ins,
-  hiding bodies, alert phases and a counter window when detected.
+## Phase M3 — Stealth AI ✅ (this build)
+Light/shadow visibility from the level's lamps (IN SHADOW / LIT tag), thrown
+bolts as distractions, carrying and hiding bodies in hide spots, radio
+check-ins that downed guards miss, alert phases (normal / caution / alert)
+with wary guards and hunting, and a slowed counter window when spotted —
+detection no longer ends the mission; being caught during the alert does.
+Not done: audio, open combat, guards reacting to each other's radio calls,
+real assets.
 
 ## Phase M4 — First authored mission
 - Art pass with licensed/Meshy assets, target routines, intel, multiple routes.

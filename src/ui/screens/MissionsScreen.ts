@@ -56,8 +56,8 @@ export class MissionsScreen implements Screen {
       this.loadout(knife),
       el('div', { class: 'tb-mission-grid' }, [
         ...cards,
-        locked('Stealth AI', 'Phase M3', 'Light and shadow, distractions, hiding bodies, alert phases and a counter window when detected.'),
         locked('Story missions', 'Phase M4', 'Authored maps with targets, routines and multiple routes.'),
+        locked('Armoury link', 'Phase M5', 'Loadout from your inventory, mission rewards and saved results.'),
       ]),
     );
   }
