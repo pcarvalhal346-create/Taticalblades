@@ -102,6 +102,7 @@ export const LOW_TIDE: LevelDefinition = {
   summary: 'Night at a freight depot. Learn HERON’s routine, slip past the escort and choose your way in: the lit yard, a locked warehouse, or the fenced passage by the water.',
   briefing:
     'A freight depot on the estuary, 02:40. The target, code name HERON, keeps a tight routine between the site office, the container yard, the pier and the quay, with an escort never far behind. A shift roster in the yard lists the routine; the gate booth keeps the code for the warehouse’s north service door; a ledger is somewhere in the warehouse. The west passage is fenced, but a pipe rack crosses the only gap. Eliminate HERON, then leave by the breach point or the launch at the end of the pier.',
+  reward: { xp: 200, credits: 300 },
   bounds: { minX: -40, minZ: -30, maxX: 40, maxZ: 30 },
   playerSpawn: { x: -34.5, z: -27, yaw: S },
   obstacles,

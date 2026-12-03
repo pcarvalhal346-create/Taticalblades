@@ -11,7 +11,7 @@ import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
 import { ThrowEffects } from './ThrowEffects';
 import { MissionWorld } from './MissionWorld';
-import { Viewmodel } from './Viewmodel';
+import { Viewmodel, type ViewmodelFinish } from './Viewmodel';
 import { VisionCone } from './VisionCone';
 
 export interface MissionVisualSettings {
@@ -26,6 +26,8 @@ export interface MissionSceneOptions {
   textureSize: number;
   /** Equipped knife (moveset and viewmodel). */
   knife: KnifeDefinition;
+  /** Phase M5: finish applied to the viewmodel knife. */
+  finish?: ViewmodelFinish | null;
   visual: () => MissionVisualSettings;
   onEvent: (event: MissionEvent) => void;
   /** Called before each simulation step (input sampling). */
@@ -141,7 +143,7 @@ export class MissionScene implements GameScene {
   ) {
     this.scene.name = `Mission:${level.id}`;
     this.sim = new MissionSimulation(level, options.knife);
-    this.viewmodel = new Viewmodel(options.knife);
+    this.viewmodel = new Viewmodel(options.knife, options.finish ?? null);
     this.look = { yaw: level.playerSpawn.yaw, pitch: -0.04 };
     this.control = { moveX: 0, moveY: 0, run: false, crouch: false, yaw: this.look.yaw };
     this.camera.rotation.order = 'YXZ';

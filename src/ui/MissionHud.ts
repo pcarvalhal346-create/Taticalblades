@@ -3,6 +3,8 @@ import type { MissionStats } from '../game/mission/MissionSimulation';
 import { formatMissionTime, RANK_LABEL, type MissionRating } from '../game/mission/rating';
 import { OUTCOME_LABEL, ZONE_LABEL, type KnifeDefinition, type MoveContext } from '../game/mission/knives';
 import type { MissionHudState } from '../scenes/mission/MissionScene';
+import type { MissionResultSummary } from '../game/GameSession';
+import type { MissionRecord } from '../game/types';
 import { el, rangeField } from './dom';
 import { ICONS } from './icons';
 
@@ -10,6 +12,13 @@ export interface MissionHudSettings {
   bloodEffects: boolean;
   visionCones: boolean;
   lookSensitivity: number;
+}
+
+/** Phase M5: what the player carries in (names only) and the saved record before this run. */
+export interface MissionGear {
+  finish: string | null;
+  item: string | null;
+  record: MissionRecord | null;
 }
 
 export interface MissionHudCallbacks {
@@ -70,7 +79,13 @@ export class MissionHud {
   private readonly clearanceTag: HTMLSpanElement;
   private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1, phase: '', radio: '', light: '', carry: '', throw: '', activity: '', intel: '', clearance: false };
 
-  constructor(host: HTMLElement, private readonly level: LevelDefinition, private readonly knife: KnifeDefinition, private readonly cb: MissionHudCallbacks) {
+  constructor(
+    host: HTMLElement,
+    private readonly level: LevelDefinition,
+    private readonly knife: KnifeDefinition,
+    private readonly gear: MissionGear,
+    private readonly cb: MissionHudCallbacks,
+  ) {
     const touch = TOUCH();
     this.surface = el('div', { class: 'tb-mission__surface', attrs: { 'aria-hidden': 'true' } });
     this.joystickKnob = el('div', { class: 'tb-joystick__knob' });
@@ -313,8 +328,12 @@ export class MissionHud {
       el('div', { class: 'tb-mission__loadout' }, [
         el('span', { class: 'tb-label', text: `Knife · ${k.type}` }),
         el('strong', { text: k.name }),
+        this.gear.item || this.gear.finish
+          ? el('small', { class: 'tb-mission__gear', text: [this.gear.item ? `Carried from your collection: ${this.gear.item}` : null, this.gear.finish ? `Finish: ${this.gear.finish}` : null].filter(Boolean).join(' · ') })
+          : null,
         el('ul', { class: 'tb-mission__moves' }, k.moves.map((m) => el('li', { attrs: { 'data-outcome': m.outcome } }, [el('span', { text: m.name }), el('small', { text: `${ZONE_LABEL[m.zone]} · ${OUTCOME_LABEL[m.outcome]} · ${ctxLabel[m.context]}` })]))),
       ]),
+      this.recordLine(),
       el('dl', { class: 'tb-kv tb-kv--compact' }, controls.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
       el('p', { class: 'tb-muted', text: 'Grey-box prototype: figures and knife models are placeholders. Full detection gives you a short counter window; miss it and the alarm sends everyone hunting. Get caught during the alert and the mission fails. Shadows make you harder to see at range.' }),
       touch ? el('p', { class: 'tb-muted tb-mission__rotate', text: 'Landscape orientation recommended.' }) : null,
@@ -358,8 +377,8 @@ export class MissionHud {
     ]);
   }
 
-  showResults(outcome: { completed: boolean; reason: string; rating: MissionRating; stats: MissionStats }): void {
-    const { rating, stats } = outcome;
+  showResults(outcome: { completed: boolean; reason: string; rating: MissionRating; stats: MissionStats; summary?: MissionResultSummary }): void {
+    const { rating, stats, summary } = outcome;
     const rows: Array<[string, string]> = [
       ['Time', formatMissionTime(stats.time)],
       ['Eliminated', String(stats.eliminated)],
@@ -382,10 +401,42 @@ export class MissionHud {
       outcome.completed ? null : el('p', { text: outcome.reason }),
       el('dl', { class: 'tb-kv tb-kv--compact tb-mission__stats' }, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { class: 'tb-mono', text: v })])),
       rating.notes.length && outcome.completed ? el('p', { class: 'tb-muted', text: rating.notes.join(' · ') }) : null,
+      summary ? this.rewardsBlock(summary, outcome.completed) : null,
       el('div', { class: 'tb-actions' }, [
         el('button', { class: 'tb-btn tb-btn--primary', attrs: { type: 'button' }, text: outcome.completed ? 'Play again' : 'Retry', on: { click: () => this.cb.onRestart() } }),
         el('button', { class: 'tb-btn tb-btn--secondary', attrs: { type: 'button' }, text: 'Exit to missions', on: { click: () => this.cb.onExit() } }),
       ]),
+    ]);
+  }
+
+  /** Saved best result before this deployment (briefing). */
+  private recordLine(): HTMLElement | null {
+    const r = this.gear.record;
+    if (!r || (!r.completions && !r.failures)) return null;
+    const parts = [
+      r.bestRank ? `Best ${RANK_LABEL[r.bestRank]}` : 'Not completed yet',
+      r.completions ? `score ${r.bestScore}` : null,
+      r.bestTime !== null ? `fastest ${formatMissionTime(r.bestTime)}` : null,
+      this.level.intel?.length ? `intel ${r.intelFound.length}/${this.level.intel.length}` : null,
+    ].filter(Boolean);
+    return el('p', { class: 'tb-mission__record tb-mono', text: `Record · ${parts.join(' · ')}` });
+  }
+
+  private rewardsBlock(summary: MissionResultSummary, completed: boolean): HTMLElement {
+    const flags = [
+      summary.firstCompletion ? 'First completion' : null,
+      !summary.firstCompletion && summary.newBestRank ? 'New best rank' : null,
+      !summary.firstCompletion && summary.newBestScore ? 'New best score' : null,
+      !summary.firstCompletion && summary.newBestTime ? 'New fastest time' : null,
+    ].filter((f): f is string => !!f);
+    const lines = summary.granted.map((g) =>
+      el('li', {}, [el('span', { text: g.label }), el('small', { class: 'tb-mono', text: [g.xp ? `+${g.xp} XP` : null, g.credits ? `+${g.credits} cr` : null].filter(Boolean).join(' · ') })]),
+    );
+    return el('section', { class: 'tb-mission__rewards', attrs: { 'aria-label': 'Rewards' } }, [
+      el('h3', { class: 'tb-label', text: completed ? `Rewards · +${summary.xp} XP · +${summary.credits} credits` : 'No rewards for a failed run' }),
+      flags.length ? el('p', { class: 'tb-mission__flags', text: flags.join(' · ') }) : null,
+      lines.length ? el('ul', { class: 'tb-mission__reward-list' }, lines) : null,
+      el('p', { class: 'tb-muted', text: 'Result saved. Credits are a fictional game currency — spend them in the Operations armoury.' }),
     ]);
   }
 

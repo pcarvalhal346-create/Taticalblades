@@ -12,6 +12,8 @@ export const KNIVES: readonly KnifeDefinition[] = [
     name: 'Karambit',
     type: 'Curved blade · reverse grip',
     summary: 'Fastest sequences and the quietest moves. Short reach. Can take a guard’s weapon from the front.',
+    price: 0,
+    workshopCategories: ['karambit'],
     tempo: 0.8,
     reach: 1.6,
     shape: {
@@ -46,6 +48,8 @@ export const KNIVES: readonly KnifeDefinition[] = [
     name: 'Tanto',
     type: 'Angular point · forward grip',
     summary: 'Direct and reliable from behind, with average reach. No disarm: avoid being seen from the front.',
+    price: 250,
+    workshopCategories: ['tactical-fixed-blade', 'modern-tactical'],
     tempo: 1,
     reach: 1.8,
     shape: {
@@ -75,6 +79,8 @@ export const KNIVES: readonly KnifeDefinition[] = [
     name: 'Tracker',
     type: 'Heavy utility blade · forward grip',
     summary: 'Longest reach, but slow and loud: impacts can be heard by nearby guards.',
+    price: 350,
+    workshopCategories: ['tracker', 'survival'],
     tempo: 1.15,
     reach: 2,
     shape: {
@@ -110,6 +116,8 @@ export const KNIVES: readonly KnifeDefinition[] = [
     name: 'Trench knife',
     type: 'Knuckle-guard dagger · forward grip',
     summary: 'The most options: two non-lethal moves, a disarm and an elimination.',
+    price: 450,
+    workshopCategories: ['military-historical'],
     tempo: 0.95,
     reach: 1.7,
     shape: {

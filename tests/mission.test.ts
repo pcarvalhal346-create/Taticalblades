@@ -847,9 +847,7 @@ describe('mission settings', () => {
     expect(s.lookSensitivity).toBe(1);
     expect(sanitizeSettings({ ...legacy, lookSensitivity: 99, bloodEffects: false }, defaults)).toMatchObject({ lookSensitivity: 2.5, bloodEffects: false });
     expect(sanitizeSettings({ lookSensitivity: Number.NaN }, defaults).lookSensitivity).toBe(1);
-    expect(s.missionKnife).toBe('karambit');
-    expect(sanitizeSettings({ missionKnife: 'tracker' }, defaults).missionKnife).toBe('tracker');
-    expect(sanitizeSettings({ missionKnife: '<b>x</b>' }, defaults).missionKnife).toBe('karambit');
-    expect(sanitizeSettings({ missionKnife: 42 }, defaults).missionKnife).toBe('karambit');
+    // Phase M5: the loadout moved to the save game (armoury); the old setting is dropped.
+    expect('missionKnife' in sanitizeSettings({ missionKnife: 'tracker' }, defaults)).toBe(false);
   });
 });

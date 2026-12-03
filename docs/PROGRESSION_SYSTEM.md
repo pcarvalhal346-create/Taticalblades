@@ -13,8 +13,10 @@ content and on events that actually happened.
 | Saving a valid imported asset through the import workflow | 50 | `import:<assetId>` |
 | Completing a collection | per collection (250–1000) | `collection:<id>` |
 | Unlocking an achievement | per achievement (25–300) | `achievement:<id>` |
+| Missions (Phase M5): first completion, first Shadow/Ghost, each extracted intel, per-run field pay | see `docs/MISSION_SYSTEM.md` | `mission:<id>:…` |
 
-Every grant goes through `grantReward(profile, key, xp)`, which records the key
+Every grant goes through `grantReward(profile, key, xp, credits = 0)` (credits
+are the fictional mission currency, Phase M5), which records the key
 in `profile.rewardLedger`. Reloads, rapid clicks, backup restores and retries
 can never grant the same reward twice. Unavailable/synthetic entries grant
 nothing.
@@ -38,6 +40,10 @@ Thresholds: 0, 100, 250, 500, 900, 1500, 2400, 3600, 5200, 7500, 10500,
 | master-of-details | Inspect in both bench and floating modes |
 | photo-archive | Capture and save a photo |
 | museum-curator | Complete three collections |
+| first-operation | Complete any mission |
+| unseen | Finish a mission with the Ghost rank |
+| full-dossier | Extract with every intel item of a mission (over any runs) |
+| quartermaster | Requisition every mission knife |
 
 Evaluated after every state change; unlock timestamps persist; duplicates are
 impossible (already-unlocked ids are skipped). Notifications are small,

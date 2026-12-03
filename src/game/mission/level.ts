@@ -100,6 +100,8 @@ export interface LevelDefinition {
   briefing: string;
   /** One-line pitch for the mission card (defaults to the briefing). */
   summary?: string;
+  /** Phase M5: first-completion reward (XP and fictional credits); defaults apply when absent. */
+  reward?: { xp: number; credits: number };
   /** Playable ground area (inside the perimeter). */
   bounds: Rect;
   playerSpawn: { x: number; z: number; yaw: number };
@@ -153,6 +155,9 @@ export function validateLevel(level: LevelDefinition): string[] {
   const doorBlocked = (x: number, z: number, margin: number) => (level.doors ?? []).some((d) => pointInRect(x, z, d, margin));
   const inBounds = (x: number, z: number) => pointInRect(x, z, level.bounds);
   if (!level.id) problems.push('Level has no id.');
+  if (level.reward && !(Number.isInteger(level.reward.xp) && Number.isInteger(level.reward.credits) && level.reward.xp >= 0 && level.reward.credits >= 0 && level.reward.xp <= 5000 && level.reward.credits <= 5000)) {
+    problems.push('Reward must be whole XP and credits in 0–5000.');
+  }
   if (!inBounds(level.playerSpawn.x, level.playerSpawn.z)) problems.push('Player spawn is outside the bounds.');
   if (blocked(level.playerSpawn.x, level.playerSpawn.z, NPC_CLEARANCE)) problems.push('Player spawn overlaps an obstacle.');
   for (const o of level.obstacles) {

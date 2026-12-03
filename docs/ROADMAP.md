@@ -42,7 +42,7 @@ detection no longer ends the mission; being caught during the alert does.
 Not done: audio, open combat, guards reacting to each other's radio calls,
 real assets.
 
-## Phase M4 — First authored mission ✅ (this build)
+## Phase M4 — First authored mission ✅
 **Low Tide**: a fictional harbour depot (80 × 60 m) with a target routine
 (four labelled stops) and an escort, three collectible intel items (routine,
 a door code, a bonus ledger), a locked service door, three routes (lit yard,
@@ -54,9 +54,18 @@ fences, pipe rack, moored launch, freighter on the horizon.
 Not done: licensed/Meshy art — no licensed mission assets exist yet (moved
 to M6), audio.
 
-## Phase M5 — Link to the workshop
-- Loadout from the inventory, mission rewards (idempotent ledger keys),
-  purchases, cosmetic customisation carried into missions, saved results.
+## Phase M5 — Link to the workshop ✅ (this build)
+Armoury in the Operations screen: the karambit is issued, the other knives
+are requisitioned with fictional credits or issued by an owned inventory item
+of a linked catalog category (carried with its name and finish). Workshop
+finishes become mission finishes (bought, or carried over from owned items)
+and tint the first-person knife. Mission rewards (XP + credits) through
+idempotent ledger keys: first completion, first Shadow/Ghost, each extracted
+intel, per-run field pay. Saved mission records (attempts, best rank, score,
+fastest time, intel) on the cards, briefing, results and profile; four new
+achievements; save v3 with migration.
+Not done: imported GLBs as first-person models, economy tuning from real
+play, audio.
 
 ## Phase M6 — Content & device optimisation
 - More knives, enemy types and missions; licensed/Meshy art for missions;

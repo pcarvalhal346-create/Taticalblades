@@ -1,4 +1,4 @@
-# Mission system (Operations, Phases M1–M4)
+# Mission system (Operations, Phases M1–M5)
 
 The stealth game runs on the same `Engine`/renderer as the inspection bench.
 Gameplay rules are pure TypeScript; the 3D scene only presents them.
@@ -27,8 +27,13 @@ scenes/mission/       MissionScene (GameScene), MissionWorld (grey-box),
                       NpcFigure, VisionCone, Viewmodel, ImpactEffects,
                       ThrowEffects (water, doors, intel markers in MissionWorld)
 input/MissionInput    Touch joystick/look, keyboard, pointer lock
-ui/MissionHud         HUD, briefing, pause, results
-systems/MissionRunner Lifecycle: start, pause, restart, exit, bus events
+ui/MissionHud         HUD, briefing, pause, results (+ rewards, record)
+systems/MissionRunner Lifecycle: start, pause, restart, exit, bus events;
+                      reads the loadout and saves results via GameSession
+game/Armoury.ts       Phase M5: knife/finish ownership, workshop links,
+                      loadout resolution, mission rewards, record folding
+ui/screens/MissionsScreen  Armoury (knives, finishes, credits) + mission
+                      cards with saved records and rewards
 ```
 
 ## Rules
@@ -143,9 +148,10 @@ rear eliminate (the target must be eliminated); ranges are bounded.
 | Tracker | forward | 1.15 | 2.0 m | Heavy chop (eliminate), Flat-side strike (neutralise), Blade bind — loud impacts (3–4 m) |
 | Trench knife | forward, knuckle guard | 0.95 | 1.7 m | Guard strike, Low sweep (neutralise), Guard trap (disarm), Thrust (eliminate) |
 
-To add a knife: append a `KnifeDefinition` to `KNIVES` and run `npm test`
-(the knife test validates every entry). The loadout picker and the briefing
-list it automatically.
+To add a knife: append a `KnifeDefinition` to `KNIVES` (with its `price` in
+credits and the `workshopCategories` that issue it) and run `npm test` (the
+knife test validates every entry). The armoury and the briefing list it
+automatically.
 
 ## Takedowns and focus
 
@@ -196,6 +202,61 @@ Three routes reach the target: the lit north yard; the warehouse, through the
 north service door (code in the gate booth) and its dark aisles; and the
 dark west passage, crawling under the pipe rack in the fence.
 
+## Armoury and saved results (Phase M5)
+
+Player state still has one owner, `GameSession`; the pure rules live in
+`game/Armoury.ts`. Everything is saved in the profile (save v3, see
+`docs/SAVE_SYSTEM.md`).
+
+**Knives.** The karambit is issued to everyone (`price: 0`). The others are
+requisitioned with credits (tanto 250, tracker 350, trench knife 450) — or
+issued by the workshop: owning an inventory item whose catalog category is
+in the knife's `workshopCategories` makes that knife available and lets the
+player *carry* the item (its custom name and cosmetic finish go into the
+mission). Links: karambit ← Karambit; tanto ← Tactical Fixed Blade / Modern
+Tactical; tracker ← Tracker-style / Survival; trench knife ← Military
+Historical. The mission still uses the placeholder knife model; only the
+name and finish come with the item. The inventory item detail has an
+*Operations* section with **Carry into missions**.
+
+**Finishes.** Whole-object workshop cosmetic variants (`*` overrides, any
+asset, available) become mission finishes (`missionFinishes()`), priced by
+rarity (100 / 200 / 350 / 600). A finish is unlocked by buying it (then it
+works on every knife) or by owning any inventory item in that finish. The
+finish tints the viewmodel blade and accents (colour, metalness, roughness —
+visual only). A carried item's finish wins over the knife's armoury finish.
+
+**Credits** are a fictional in-game currency, earned only by playing; there
+are no real-money purchases. Purchases never go below zero
+(`ArmouryError`). Developer tools add a labelled *+500 credits* button.
+
+**Rewards** (all through `grantReward(profile, key, xp, credits)` and the
+reward ledger, so each key pays once):
+
+| Reward | XP | Credits | Ledger key |
+| --- | --- | --- | --- |
+| First completion | level `reward` (Low Tide 200, Test Compound 100; default 100) | Low Tide 300, Test Compound 150 (default 100) | `mission:<id>:complete` |
+| First Shadow rank or better | 75 | 100 | `mission:<id>:rank:shadow` |
+| First Ghost rank | 125 | 150 | `mission:<id>:rank:ghost` |
+| Each intel item extracted (first time) | 25 | 50 | `mission:<id>:intel:<intelId>` |
+| Field pay, every completed run | 0 | 50 / 75 / 100 (Professional / Shadow / Ghost) | `mission:<id>:run:<runId>` |
+
+Failed runs pay nothing. Intel only counts when the player extracts. Ranks
+are cumulative (a first Ghost also pays the Shadow reward). `runId` is
+generated per deployment, so a repeated result event cannot pay twice.
+
+**Records** (`MissionRecord`, one per mission): attempts (Deploy pressed),
+completions, failures, best rank, best score, fastest time, intel ever
+extracted and the last result. They appear on the mission card, in the
+briefing, on the results panel (first completion / new bests, rewards paid)
+and on the Profile screen. New achievements: First Operation, Unseen (Ghost),
+Full Dossier (all intel of a mission extracted, over any runs),
+Quartermaster (every knife requisitioned).
+
+Events: `MISSION_RECORDED`, `CREDITS_CHANGED`, `ARMOURY_PURCHASED`,
+`LOADOUT_CHANGED`. The old `missionKnife` setting is gone (the loadout is now
+game data in the save).
+
 ## Adding a level
 
 1. Create `src/data/missions/<id>.ts` with a `LevelDefinition`. Use `box()`
@@ -214,7 +275,7 @@ mouse to look (pointer lock), C to crouch, E for focus, 1–4 to choose a
 move, F to carry or drop a body, G to throw a bolt, Esc to close focus
 (or pause), P to pause.
 
-## Known limits (M4)
+## Known limits (M5)
 
 Procedural art (no licensed or Meshy models yet) with placeholder figures
 and knife models. No audio, so radio check-ins, alarms and thrown bolts are
@@ -224,5 +285,7 @@ discovery. Light is a fixed
 model of the level's lamps (no dynamic lights, no shadows from figures).
 There is no open combat: after a missed counter the only answer is to hide
 until the alert ends. Guards do not carry bodies or call reinforcements.
-The loadout is a setting, not tied to the inventory, and mission results are
-not saved (M5). Performance has not been measured on real phones.
+Carried inventory items keep the placeholder knife model (imported GLBs are not
+used as first-person models). The economy (prices, payouts) is a first pass
+and has not been balanced through real play. Performance has not been
+measured on real phones.

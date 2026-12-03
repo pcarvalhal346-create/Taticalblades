@@ -76,7 +76,8 @@ src/
                manifests, presentation, legacy CatalogEntry types/validation
   game/        types (Blade/Asset/Item/Variant/Collection/Profile/SaveGame),
                Registry, CatalogQuery, Inventory, Collections, Progression,
-               Achievements, GameSession (single owner of player state),
+               Achievements, Armoury (mission loadout/rewards/records, pure),
+               GameSession (single owner of player state),
                mission/ (pure stealth simulation: geometry, navigation,
                perception, Npc, knives, takedowns, MissionSimulation, rating)
   ui/          Framework-free DOM: AppShell (nav + screen host + inspection

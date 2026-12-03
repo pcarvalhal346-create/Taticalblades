@@ -6,6 +6,8 @@
  * choreography. None of this describes real-world technique.
  */
 
+import { BLADE_CATEGORIES, type BladeCategory } from '../types';
+
 export type MoveOutcome = 'eliminate' | 'neutralize' | 'disarm';
 /** Abstract game zones: upper body, footing, or the guard's weapon. */
 export type MoveZone = 'high' | 'low' | 'weapon';
@@ -65,6 +67,13 @@ export interface KnifeDefinition {
   reach: number;
   shape: KnifeShape;
   moves: KnifeMove[];
+  /** Phase M5: requisition price in credits (0 = issued to every player). */
+  price: number;
+  /**
+   * Phase M5: workshop catalog categories whose owned items issue this knife
+   * type and carry their name and finish into missions.
+   */
+  workshopCategories: readonly BladeCategory[];
 }
 
 /** Template keys in normalised time (0…1); the knife's idle pose is added at both ends. */
@@ -248,5 +257,7 @@ export function validateKnife(k: KnifeDefinition): string[] {
   for (const [x, y] of s.profile) if (!(Math.abs(x) <= 0.3 && Math.abs(y) <= 0.1)) out.push(`${k.id}: blade profile point out of bounds`);
   if (!(s.handleLength > 0.05 && s.handleLength < 0.2) || !(s.handleRadius > 0.008 && s.handleRadius < 0.03)) out.push(`${k.id}: handle size out of range`);
   for (const c of [s.handleColor, s.accentColor, s.bladeColor]) if (!COLOR_RE.test(c)) out.push(`${k.id}: invalid colour ${c}`);
+  if (!(Number.isInteger(k.price) && k.price >= 0 && k.price <= 10_000)) out.push(`${k.id}: price must be an integer 0–10000`);
+  for (const c of k.workshopCategories) if (!(BLADE_CATEGORIES as readonly string[]).includes(c)) out.push(`${k.id}: unknown workshop category ${c}`);
   return out;
 }

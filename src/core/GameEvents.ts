@@ -68,5 +68,11 @@ export interface GameEvents {
   MISSION_PHASE_CHANGED: { missionId: string; phase: 'normal' | 'caution' | 'alert' };
   /** Phase M4: a piece of intel was collected (stable id per level). */
   MISSION_INTEL_FOUND: { missionId: string; intelId: string };
+  /** Phase M5: a finished run was saved to the mission record. */
+  MISSION_RECORDED: { missionId: string; outcome: 'complete' | 'failed'; rank: string; score: number; newBestScore: boolean; newBestRank: boolean };
+  /** Phase M5: fictional credits changed (rewards or purchases). */
+  CREDITS_CHANGED: { credits: number; delta: number; reason: string };
+  ARMOURY_PURCHASED: { kind: 'knife' | 'finish'; id: string; cost: number };
+  LOADOUT_CHANGED: { knifeId: string; finishId: string | null; instanceId: string | null };
   TAKEDOWN_PERFORMED: { missionId: string; npcId: string; kind: 'eliminate' | 'neutralize' | 'disarm'; knifeId: string; moveId: string; target: boolean };
 }

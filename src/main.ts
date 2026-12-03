@@ -55,9 +55,10 @@ import { openBladeDetail, openItemDetail } from './ui/screens/details';
 import { MissionsScreen } from './ui/screens/MissionsScreen';
 import { MissionRunner } from './systems/MissionRunner';
 import { MISSIONS, missionById } from './data/missions';
-import { KNIVES, knifeById } from './data/knives';
+import { KNIVES } from './data/knives';
+import { missionFinishes } from './game/Armoury';
 
-const VERSION = `v${__APP_VERSION__} · Phase M4`;
+const VERSION = `v${__APP_VERSION__} · Phase M5`;
 const SCREEN_SECTIONS: NavSection[] = ['home', 'missions', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
 
 /** IndexedDB must never block start-up: give up after a few seconds. */
@@ -176,7 +177,11 @@ async function boot(): Promise<void> {
     toasts.show('Saved progress could not be read; playing without saving.', 'error');
   }
   if (loaded.recoveredFrom) toasts.show(`Saved data was unreadable and a new profile was started. ${loaded.recoveredFrom}`, 'error', 9000);
-  const session = new GameSession(registry, loaded.save, bus, saves);
+  const session = new GameSession(registry, loaded.save, bus, saves, {
+    knives: KNIVES,
+    finishes: missionFinishes(VARIANTS),
+    missions: MISSIONS.map((m) => ({ id: m.id, name: m.name, intel: m.intel?.length ?? 0 })),
+  });
   const rebuild = async () => {
     registry = await buildRegistry();
     session.setRegistry(registry);
@@ -240,6 +245,7 @@ async function boot(): Promise<void> {
     engine,
     bus,
     settings,
+    session,
     quality,
     fullscreen,
     host: shell.root,
@@ -257,10 +263,10 @@ async function boot(): Promise<void> {
     home: new HomeScreen(ctx),
     missions: new MissionsScreen({
       missions: MISSIONS,
-      knives: KNIVES,
-      selectedKnife: () => knifeById(settings.get().missionKnife).id,
-      selectKnife: (id) => settings.update({ missionKnife: id }),
+      session,
       play: playMission,
+      toast: (message, tone) => toasts.show(message, tone),
+      isDeveloper: () => settings.get().developerMode,
     }),
     catalog: new CatalogScreen(ctx),
     inventory: new InventoryScreen(ctx),

@@ -1,3 +1,4 @@
+import { KNIVES } from '../data/knives';
 import type { ItemInstance, PlayerProfile } from './types';
 
 export interface AchievementState {
@@ -6,6 +7,8 @@ export interface AchievementState {
   /** Number of available (non-synthetic) catalog entries the player discovered. */
   discoveredAvailable: number;
   completedCollections: number;
+  /** Phase M5: missions whose every intel item has been extracted. */
+  fullDossiers: number;
 }
 
 export interface AchievementDefinition {
@@ -42,6 +45,18 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   },
   { id: 'photo-archive', name: 'Photo Archive', description: 'Capture and save an in-game photograph.', xp: 50, hidden: false, isUnlocked: (s) => s.profile.photosCaptured >= 1 },
   { id: 'museum-curator', name: 'Museum Curator', description: 'Complete three collections.', xp: 300, hidden: false, isUnlocked: (s) => s.completedCollections >= 3 },
+  // Phase M5: Operations, driven by saved mission records and the armoury.
+  { id: 'first-operation', name: 'First Operation', description: 'Complete any mission.', xp: 50, hidden: false, isUnlocked: (s) => s.profile.missions.some((m) => m.completions > 0) },
+  { id: 'unseen', name: 'Unseen', description: 'Finish a mission with the Ghost rank.', xp: 100, hidden: false, isUnlocked: (s) => s.profile.missions.some((m) => m.bestRank === 'ghost') },
+  {
+    id: 'full-dossier',
+    name: 'Full Dossier',
+    description: 'Extract with every piece of intel in a mission (over one or more runs).',
+    xp: 75,
+    hidden: false,
+    isUnlocked: (s) => s.fullDossiers >= 1,
+  },
+  { id: 'quartermaster', name: 'Quartermaster', description: 'Requisition every mission knife.', xp: 100, hidden: false, isUnlocked: (s) => KNIVES.every((k) => k.price === 0 || s.profile.armoury.ownedKnifeIds.includes(k.id)) },
 ];
 
 /** Ids that are satisfied now but not yet recorded as unlocked. */

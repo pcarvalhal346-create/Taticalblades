@@ -5,7 +5,7 @@ import type { LevelDefinition } from '../game/mission/level';
 import type { MissionEvent } from '../game/mission/MissionSimulation';
 import { rateMission } from '../game/mission/rating';
 import type { KnifeDefinition } from '../game/mission/knives';
-import { knifeById } from '../data/knives';
+import type { GameSession } from '../game/GameSession';
 import { MissionInput } from '../input/MissionInput';
 import type { QualityManager } from '../rendering/QualityManager';
 import type { GameScene } from '../scenes/GameScene';
@@ -18,6 +18,8 @@ export interface MissionRunnerDeps {
   engine: Engine;
   bus: EventBus<GameEvents>;
   settings: SettingsStore;
+  /** Phase M5: loadout, mission records and rewards. */
+  session: GameSession;
   quality: QualityManager;
   fullscreen: FullscreenService;
   /** Element the HUD is mounted in (the app root). */
@@ -43,6 +45,8 @@ export class MissionRunner {
   private knife: KnifeDefinition | null = null;
   private started = false;
   private ended = false;
+  /** Unique per deployment: the per-run reward key. */
+  private runId = '';
   private enteredFullscreen = false;
   private resultTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -91,12 +95,15 @@ export class MissionRunner {
     const { engine, settings, quality } = this.deps;
     this.started = false;
     this.ended = false;
-    // The loadout is read at each launch (the Missions screen changes it).
-    const knife = knifeById(settings.get().missionKnife);
+    // The loadout is read at each launch (the Operations armoury changes it).
+    const loadout = this.deps.session.loadout();
+    const knife = loadout.knife;
     this.knife = knife;
+    this.runId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff).toString(36)}`;
     const scene: MissionScene = new MissionScene(engine.renderer.three, level, {
       textureSize: quality.preset.proceduralTextureSize,
       knife,
+      finish: loadout.finish,
       visual: () => settings.get(),
       onEvent: (e) => this.onEvent(e),
       beforeUpdate: () => this.input?.read(scene.control),
@@ -105,7 +112,8 @@ export class MissionRunner {
     this.scene = scene;
     engine.setScene(scene, { disposePrevious: replacingMission });
 
-    const hud = new MissionHud(this.deps.host, level, knife, {
+    const gear = { finish: loadout.finish?.name ?? null, item: loadout.itemName, record: this.deps.session.missionRecord(level.id) ?? null };
+    const hud = new MissionHud(this.deps.host, level, knife, gear, {
       onStart: () => this.begin(),
       onResume: () => this.resume(),
       onRestart: () => this.restart(),
@@ -157,6 +165,7 @@ export class MissionRunner {
       });
     }
     this.started = true;
+    this.deps.session.recordMissionStart(this.level.id);
     this.deps.bus.emit('MISSION_STARTED', { missionId: this.level.id, knifeId: this.knife?.id ?? '' });
     this.resume();
   }
@@ -252,8 +261,20 @@ export class MissionRunner {
         const rating = rateMission(scene.sim.stats, completed, scene.sim.targets.length, level.intel?.length ?? 0);
         const stats = { ...scene.sim.stats };
         this.deps.bus.emit('MISSION_ENDED', { missionId: level.id, outcome: completed ? 'complete' : 'failed', rank: rating.rank, time: stats.time });
+        // Saved results and rewards (idempotent ledger keys; failed runs pay nothing).
+        const summary = this.deps.session.recordMissionResult({
+          missionId: level.id,
+          completed,
+          rank: rating.rank,
+          score: rating.score,
+          time: stats.time,
+          intelIds: [...scene.sim.intelFound],
+          knifeId: this.knife?.id ?? '',
+          runId: this.runId,
+          completion: level.reward,
+        });
         clearTimeout(this.resultTimer);
-        this.resultTimer = setTimeout(() => this.hud?.showResults({ completed, reason: e.type === 'failed' ? e.reason : '', rating, stats }), completed ? 400 : 900);
+        this.resultTimer = setTimeout(() => this.hud?.showResults({ completed, reason: e.type === 'failed' ? e.reason : '', rating, stats, summary }), completed ? 400 : 900);
         break;
       }
       default:

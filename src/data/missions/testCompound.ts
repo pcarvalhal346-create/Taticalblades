@@ -61,6 +61,7 @@ export const TEST_COMPOUND: LevelDefinition = {
   label: 'Training · grey-box',
   briefing:
     'Grey-box training compound. Reach the target, code name ORCA, without raising the alarm, then exfiltrate at the north-west corner. Guards can be eliminated or neutralised; the target must be eliminated. Stay in the shadows, use bolts to draw guards away, and hide bodies in the bins — but downed guards still miss their radio check-ins.',
+  reward: { xp: 100, credits: 150 },
   bounds: { minX: -30, minZ: -30, maxX: 30, maxZ: 30 },
   playerSpawn: { x: -25, z: 26, yaw: N },
   obstacles,

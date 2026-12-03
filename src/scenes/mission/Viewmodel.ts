@@ -18,6 +18,13 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ViewmodelKey } from '../../game/mission/knives';
 
+/** Visual-only finish (from a workshop cosmetic variant). */
+export interface ViewmodelFinish {
+  color: string | null;
+  metalness: number | null;
+  roughness: number | null;
+}
+
 /**
  * First-person hand and the equipped knife, built from the knife's shape data
  * (a generic, non-branded placeholder silhouette, labelled as such in the UI).
@@ -36,7 +43,8 @@ export class Viewmodel {
   private ready = 0;
   private readonly idle: ViewmodelKey;
 
-  constructor(knife: KnifeDefinition) {
+  /** @param finish Phase M5: visual finish carried from the armoury/workshop (blade and accents). */
+  constructor(knife: KnifeDefinition, finish: ViewmodelFinish | null = null) {
     this.scene.name = 'Viewmodel';
     const shape = knife.shape;
     this.idle = IDLE_POSE[shape.grip];
@@ -45,6 +53,13 @@ export class Viewmodel {
     const handle = this.mat(new MeshStandardMaterial({ name: 'vm_handle', color: shape.handleColor, roughness: 0.65 }));
     const accent = this.mat(new MeshStandardMaterial({ name: 'vm_accent', color: shape.accentColor, metalness: 0.3, roughness: 0.5 }));
     const steel = this.mat(new MeshStandardMaterial({ name: 'vm_blade', color: shape.bladeColor, metalness: 0.95, roughness: 0.32 }));
+    if (finish) {
+      for (const m of [steel, accent]) {
+        if (finish.color) m.color.set(finish.color);
+        if (finish.metalness !== null) m.metalness = finish.metalness;
+        if (finish.roughness !== null) m.roughness = finish.roughness;
+      }
+    }
 
     const fist = new Mesh(this.geo(new RoundedBoxGeometry(0.085, 0.1, 0.1, 3, 0.025)), glove);
     const forearmGeo = this.geo(new CapsuleGeometry(0.042, 0.3, 4, 10));

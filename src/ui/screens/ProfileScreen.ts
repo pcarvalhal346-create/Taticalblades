@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS } from '../../game/Achievements';
 import { levelProgress, LEVEL_THRESHOLDS, TIERS, tierForLevel } from '../../game/Progression';
 import { el, formatBytes, section } from '../dom';
+import { formatMissionTime, RANK_LABEL } from '../../game/mission/rating';
 import { formatDuration, progressBar, relativeTime, screenHeader, type Screen, type ScreenContext } from './common';
 
 export interface SaveActions {
@@ -71,6 +72,7 @@ export class ProfileScreen implements Screen {
             ] as Array<[string, string]>).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
           ]),
         ]),
+        this.operations(),
         section('Achievements', [
           el(
             'ul',
@@ -115,6 +117,25 @@ export class ProfileScreen implements Screen {
         ]),
       ]),
     );
+  }
+
+  /** Phase M5: saved mission results and the armoury. */
+  private operations(): HTMLElement {
+    const session = this.ctx.session;
+    const p = session.profile;
+    const runs = p.missions.reduce((a, r) => ({ completed: a.completed + r.completions, failed: a.failed + r.failures }), { completed: 0, failed: 0 });
+    const owned = session.knives.filter((k) => session.knifeOwnership(k).owned).length;
+    const rows: Array<[string, string]> = [
+      ['Credits (fictional)', String(p.armoury.credits)],
+      ['Knives available', `${owned} / ${session.knives.length}`],
+      ['Finishes bought', String(p.armoury.ownedFinishIds.length)],
+      ['Missions completed', String(runs.completed)],
+      ['Missions failed', String(runs.failed)],
+      ...p.missions
+        .filter((r) => r.completions > 0)
+        .map((r): [string, string] => [session.missionName(r.missionId), `${r.bestRank ? RANK_LABEL[r.bestRank] : '—'} · ${r.bestScore} pts${r.bestTime !== null ? ` · ${formatMissionTime(r.bestTime)}` : ''}`]),
+    ];
+    return section('Operations', [el('dl', { class: 'tb-kv' }, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { class: 'tb-mono', text: v })]))]);
   }
 
   private confirmReset(): void {

@@ -5,7 +5,13 @@ with a workshop/collection hub for inspecting and customising them. Built
 with Three.js, TypeScript and Vite; runs on any static host and targets
 mid-range smartphones first.
 
-**Current state: Operations Phase M4 — first authored mission.**
+**Current state: Operations Phase M5 — link to the workshop.**
+The *Operations* tab now has an **armoury**: earn fictional credits and XP
+from missions (first completion, Shadow/Ghost ranks, extracted intel, field
+pay — each reward paid once), requisition knives and finishes, or carry an
+owned inventory item of a linked category into a mission with its name and
+finish. Mission results (best rank, score, fastest time, intel) are saved.
+
 *Operations* tab: **Low Tide**, a night mission at a harbour depot — learn the
 target's routine from intel, get past its escort, and choose a route (the lit
 yard, a locked warehouse, or crawling under a pipe rack). Also the grey-box
@@ -114,7 +120,7 @@ catalog manager and export a manifest: [`docs/CATALOG_MANAGEMENT.md`](docs/CATAL
 
 | Section | What it does |
 | --- | --- |
-| OPERATIONS | Knife loadout and stealth missions (Phases M1–M4) |
+| OPERATIONS | Armoury, saved results and stealth missions (Phases M1–M5) |
 | HOME | Level/XP, continue inspection, featured model, recent items, collection progress, achievements |
 | CATALOG | Search (name/maker/`#tag`), filters, sorting, grid/list, entry detail & encyclopedia, add to inventory |
 | INSPECT | 3D bench: lighting, materials, surface, photo mode, import |
