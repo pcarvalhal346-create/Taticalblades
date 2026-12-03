@@ -126,7 +126,7 @@ export class TrackBuilder {
 
   // ───────────────────────────── road ─────────────────────────────
 
-  private buildRoad(path: TrackPath, isMain: boolean, surface: SurfaceType, width: number, gap?: { fromS: number; toS: number }): void {
+  private buildRoad(path: TrackPath, isMain: boolean, surface: SurfaceType, _width: number, gap?: { fromS: number; toS: number }): void {
     const L = this.layout;
     const n = path.count;
     const segs = isMain ? n : n - 1;
@@ -168,7 +168,7 @@ export class TrackBuilder {
     for (let i = 0; i < segs; i++) {
       const j = (i + 1) % n;
       const s = (i + 0.5) * path.spacing;
-      if (inGap(s)) continue;
+      if (inGap(s) || (isMain && L.inCrumble(s))) continue;
       const a = i * 2, b = i * 2 + 1, c = j * 2, d = j * 2 + 1;
       const target = isBridge(s) ? roadIdxBridge : roadIdxRoad;
       target.push(a, b, c, b, d, c);

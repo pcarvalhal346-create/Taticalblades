@@ -73,6 +73,18 @@ export class TrackLayout {
     return this.def.tunnels.some((r) => this.inRange(s, r));
   }
 
+  /** Bridge sections handled by the crumble hazard (built as separate tiles). */
+  inCrumble(s: number): boolean {
+    const x = mod(s, this.path.length);
+    for (const h of this.def.hazards) {
+      if (h.kind !== 'crumble') continue;
+      const a = this.path.cpToS(h.at);
+      const b = a + (h.span ?? 60);
+      if ((x >= a && x <= b) || (b > this.path.length && x <= b - this.path.length)) return true;
+    }
+    return false;
+  }
+
   inGap(s: number, pad: number): boolean {
     const x = mod(s, this.path.length);
     return this.gaps.some((g) => x >= g.fromS - pad && x <= g.toS + pad);

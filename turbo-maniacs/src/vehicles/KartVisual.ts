@@ -76,7 +76,9 @@ export class KartVisual {
   private readonly shield: Mesh;
   private readonly blob: Mesh;
   private readonly materials: Material[] = [];
+  private readonly bodyMaterials: MeshStandardMaterial[] = [];
   private ghostOn = false;
+  private shockOn = false;
   readonly exhaust: Vector3[] = [];
   readonly rearWheels: Vector3[] = [];
   private readonly upNow = new Vector3(0, 1, 0);
@@ -94,6 +96,15 @@ export class KartVisual {
       if (!m.isMesh) return;
       m.material = Array.isArray(m.material) ? m.material.map((x) => this.own(x)) : this.own(m.material);
       m.castShadow = true;
+      if (!o.name.startsWith('wheel_') && !(o.parent?.name ?? '').startsWith('wheel_')) {
+        for (const mm of Array.isArray(m.material) ? m.material : [m.material]) {
+          const std = mm as MeshStandardMaterial;
+          if (std.isMeshStandardMaterial) {
+            std.userData.baseColor = std.color.clone();
+            this.bodyMaterials.push(std);
+          }
+        }
+      }
     });
     this.tilt.add(this.body);
     this.body.updateMatrixWorld(true);
@@ -162,6 +173,15 @@ export class KartVisual {
     return c;
   }
 
+  /** Garage paint job: tints the chassis (null restores the Meshy texture colours). */
+  setPaint(tint: string | null): void {
+    const c = new Color(tint ?? '#ffffff');
+    for (const m of this.bodyMaterials) {
+      const base = m.userData.baseColor as Color | undefined;
+      if (base) m.color.copy(base).multiply(c);
+    }
+  }
+
   /** Snap interpolation state (after placing/respawning). */
   snap(k: KartPhysics): void {
     this.prev = { x: k.x, y: k.y, z: k.z, h: k.heading };
@@ -224,12 +244,18 @@ export class KartVisual {
     }
     const blink = k.invulnTime > 0 && k.spinTime <= 0 && k.shieldTime <= 0 && !ghost;
     this.tilt.visible = !blink || Math.floor(time * 16) % 2 === 0;
-    // electric shock tint
-    for (const m of this.materials) {
-      const std = m as MeshStandardMaterial;
-      if (!std.isMeshStandardMaterial) continue;
-      const shocked = k.shockTime > 0;
-      std.emissive.setRGB(shocked ? 0.35 : 0, shocked ? 0.35 : 0, shocked ? 0.05 : 0);
+    // electric shock tint (only touched on state changes)
+    const shocked = k.shockTime > 0;
+    if (shocked !== this.shockOn) {
+      this.shockOn = shocked;
+      for (const m of this.materials) {
+        const std = m as MeshStandardMaterial;
+        if (!std.isMeshStandardMaterial) continue;
+        if (shocked) {
+          std.userData.emissiveBase ??= std.emissive.clone();
+          std.emissive.setRGB(0.4, 0.4, 0.05);
+        } else if (std.userData.emissiveBase) std.emissive.copy(std.userData.emissiveBase as Color);
+      }
     }
     this.blob.visible = k.grounded || y - k.y < 3;
   }

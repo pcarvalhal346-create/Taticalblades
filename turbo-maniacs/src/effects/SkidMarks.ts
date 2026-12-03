@@ -5,14 +5,12 @@ import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Me
 export class SkidMarks {
   readonly mesh: Mesh;
   private readonly pos: Float32Array;
-  private readonly alpha: Float32Array;
   private cursor = 0;
   /** Last point per emitter id (wheel) to connect segments. */
   private readonly last = new Map<number, { x: number; y: number; z: number; ax: number; az: number }>();
 
   constructor(private readonly capacity: number) {
     this.pos = new Float32Array(capacity * 4 * 3);
-    this.alpha = new Float32Array(capacity * 4);
     const idx = new Uint32Array(capacity * 6);
     for (let i = 0; i < capacity; i++) {
       const b = i * 4;
