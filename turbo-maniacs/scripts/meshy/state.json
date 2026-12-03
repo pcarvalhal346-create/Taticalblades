@@ -2920,6 +2920,102 @@
       "animations": {},
       "completedAt": "2026-12-03T00:26:50.834Z",
       "status": "generated"
+    },
+    "kart_purple_skull": {
+      "id": "kart_purple_skull",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5da-76ee-9483-4a70339515e0",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.176Z"
+        }
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, punk rock go-kart chassis, angular purple body with a big cartoon skull emblem on the nose, metal studs, chain details, twin chrome exhaust pipes, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "texturePrompt": "deep purple glossy paint, bone white cartoon skull emblem, black studded trims, chrome exhausts, black seat, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "kart_blue_turbo": {
+      "id": "kart_blue_turbo",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b67a-7521-9fdc-1e53f323001f",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.682Z"
+        }
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, sporty turbo go-kart chassis, smooth rounded bright blue body, large turbocharger and intake scoop at the back, small rear wing, racing number plate without numbers, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "texturePrompt": "bright blue glossy paint with white racing stripes, silver turbo, teal accents, dark grey seat, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "kart_red_flame": {
+      "id": "kart_red_flame",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5e4-70ca-94f4-cc7fe412a219",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.863Z"
+        }
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, aggressive flame go-kart chassis, low red body with sculpted fire shaped side panels, exposed engine at the back with exhaust flames, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "texturePrompt": "glossy red paint with yellow and orange painted flames, black engine parts, chrome pipes, black seat, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "kart_orange_wrench": {
+      "id": "kart_orange_wrench",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5e0-718d-ac4a-76e7caed04b8",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.230Z"
+        }
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, mechanic workshop go-kart chassis, boxy orange body made of bolted panels, giant wrench mounted on the side, toolbox at the back, exposed gears, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "texturePrompt": "bright orange worn paint, steel grey bolts and wrench, dark gears, brown toolbox, black seat, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "char_skull_punk": {
+      "id": "char_skull_punk",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5ea-7176-8665-fae067f72d7c",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:51.352Z"
+        }
+      },
+      "prompt": "original stylized cartoon arcade racing character, cool punk rock teen racer, oversized head, confident smirk, tall purple mohawk, black leather jacket with a cartoon skull on the back, studded wristbands, ripped jeans, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "texturePrompt": "pale skin, purple mohawk, black leather jacket with white skull print, silver studs, dark blue jeans, black boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "char_orange_hair": {
+      "id": "char_orange_hair",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b640-70b6-a684-cf64b0aa9b76",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.260Z"
+        }
+      },
+      "prompt": "original stylized cartoon arcade racing character, energetic young mechanic racer, oversized head, big friendly grin, messy bright orange hair, freckles, orange work overalls with rolled sleeves, tool belt, gloves, chunky work boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "texturePrompt": "light freckled skin, bright orange hair, orange overalls with grey patches, brown tool belt, yellow gloves, brown boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "char_teal_pigtail": {
+      "id": "char_teal_pigtail",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5dc-73c1-a741-c2f0e9b3ca0d",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:50.193Z"
+        }
+      },
+      "prompt": "original stylized cartoon arcade racing character, cheerful young female racer, oversized head, big bright smile, long teal hair in two pigtails, racing goggles on forehead, blue and white racing suit, fingerless gloves, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "texturePrompt": "light skin, vivid teal hair, blue and white racing suit, black fingerless gloves, white sneakers, silver goggles, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+    },
+    "char_purple_hair": {
+      "id": "char_purple_hair",
+      "stages": {
+        "preview": {
+          "taskId": "01a23984-b5e9-73f3-8008-719a1761bbe3",
+          "status": "PENDING",
+          "createdAt": "2026-12-03T01:28:51.750Z"
+        }
+      },
+      "prompt": "original stylized cartoon arcade racing character, stylish daredevil racer, oversized head, sly grin, long wavy purple hair, red racing jacket with flame print, black gloves, scarf, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "texturePrompt": "tan skin, purple hair, red jacket with yellow and orange flames, black gloves, white scarf, black boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
     }
   }
 }

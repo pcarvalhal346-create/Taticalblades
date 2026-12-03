@@ -86,6 +86,34 @@ export const ASSET_SPECS = [
     'small cute chaotic cartoon demon kid racer, oversized head, little horns, mischievous fanged grin, tiny bat wings, pointy tail, black hoodie, sneakers',
     'crimson red skin, black horns, black hoodie with red trims, red and black sneakers'),
 
+  // ─────── Owner's roster (recreated from the names of the owner's earlier Meshy assets) ───────
+  // The originals were image-to-3D tasks whose downloads had expired; only their names were
+  // recoverable, so these are new text-to-3D interpretations, not copies of those models.
+  kart('kart_purple_skull', 3,
+    'punk rock go-kart chassis, angular purple body with a big cartoon skull emblem on the nose, metal studs, chain details, twin chrome exhaust pipes, open cockpit with bucket seat and small steering wheel',
+    'deep purple glossy paint, bone white cartoon skull emblem, black studded trims, chrome exhausts, black seat'),
+  kart('kart_blue_turbo', 3,
+    'sporty turbo go-kart chassis, smooth rounded bright blue body, large turbocharger and intake scoop at the back, small rear wing, racing number plate without numbers, open cockpit with bucket seat and small steering wheel',
+    'bright blue glossy paint with white racing stripes, silver turbo, teal accents, dark grey seat'),
+  kart('kart_red_flame', 3,
+    'aggressive flame go-kart chassis, low red body with sculpted fire shaped side panels, exposed engine at the back with exhaust flames, open cockpit with bucket seat and small steering wheel',
+    'glossy red paint with yellow and orange painted flames, black engine parts, chrome pipes, black seat'),
+  kart('kart_orange_wrench', 3,
+    'mechanic workshop go-kart chassis, boxy orange body made of bolted panels, giant wrench mounted on the side, toolbox at the back, exposed gears, open cockpit with bucket seat and small steering wheel',
+    'bright orange worn paint, steel grey bolts and wrench, dark gears, brown toolbox, black seat'),
+  character('char_skull_punk', 3,
+    'cool punk rock teen racer, oversized head, confident smirk, tall purple mohawk, black leather jacket with a cartoon skull on the back, studded wristbands, ripped jeans, chunky boots',
+    'pale skin, purple mohawk, black leather jacket with white skull print, silver studs, dark blue jeans, black boots'),
+  character('char_orange_hair', 3,
+    'energetic young mechanic racer, oversized head, big friendly grin, messy bright orange hair, freckles, orange work overalls with rolled sleeves, tool belt, gloves, chunky work boots',
+    'light freckled skin, bright orange hair, orange overalls with grey patches, brown tool belt, yellow gloves, brown boots'),
+  character('char_teal_pigtail', 3,
+    'cheerful young female racer, oversized head, big bright smile, long teal hair in two pigtails, racing goggles on forehead, blue and white racing suit, fingerless gloves, sneakers',
+    'light skin, vivid teal hair, blue and white racing suit, black fingerless gloves, white sneakers, silver goggles'),
+  character('char_purple_hair', 3,
+    'stylish daredevil racer, oversized head, sly grin, long wavy purple hair, red racing jacket with flame print, black gloves, scarf, chunky boots',
+    'tan skin, purple hair, red jacket with yellow and orange flames, black gloves, white scarf, black boots'),
+
   // ───────────────────────── Items / weapons / pickups ─────────────────────────
   item('item_box', 1, 'mystery power-up crate, rounded glowing cube box with a big question mark shape embossed on each side, metal corner caps',
     'bright magenta and gold panels, glowing yellow question mark shapes, silver corners', 1.4),
