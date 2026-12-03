@@ -15,6 +15,12 @@ export interface Settings {
   adaptiveQuality: boolean;
   /** Shows developer catalog tools (explicit opt-in). */
   developerMode: boolean;
+  /** Missions: stylised blood particles on eliminations. */
+  bloodEffects: boolean;
+  /** Missions: draw guard view cones on the ground. */
+  visionCones: boolean;
+  /** Missions: look speed multiplier (0.4–2.5). */
+  lookSensitivity: number;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -38,6 +44,9 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     presentationMode: 'bench',
     adaptiveQuality: true,
     developerMode: false,
+    bloodEffects: true,
+    visionCones: true,
+    lookSensitivity: 1,
   };
 }
 
@@ -57,6 +66,12 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
     presentationMode: r.presentationMode === 'floating' || r.presentationMode === 'bench' ? r.presentationMode : defaults.presentationMode,
     adaptiveQuality: bool('adaptiveQuality'),
     developerMode: bool('developerMode'),
+    bloodEffects: bool('bloodEffects'),
+    visionCones: bool('visionCones'),
+    lookSensitivity:
+      typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
+        ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))
+        : defaults.lookSensitivity,
   };
 }
 

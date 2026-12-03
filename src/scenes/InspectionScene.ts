@@ -164,6 +164,13 @@ export class InspectionScene implements GameScene {
     this.cameraController.goToView(view);
   }
 
+  /** Hosted again (e.g. after a mission): restore renderer-global state. */
+  activate(): void {
+    const preset = LIGHTING_PRESETS[this.lightingState.preset];
+    this.renderer.toneMappingExposure = preset.exposure * Math.pow(2, this.lightingState.exposureEv);
+    this.markStaticDirty();
+  }
+
   update(delta: number): boolean {
     if (this.staticDirty) {
       this.staticDirty = false;

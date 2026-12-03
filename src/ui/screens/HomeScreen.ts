@@ -37,6 +37,10 @@ export class HomeScreen implements Screen {
         ]),
       ]),
       el('div', { class: 'tb-tiles' }, [
+        tile('Operations', [
+          el('p', { class: 'tb-muted', text: 'First-person stealth prototype: reach the target unseen and extract.' }),
+          el('button', { class: 'tb-btn tb-btn--primary', attrs: { type: 'button' }, text: 'Open operations', on: { click: () => ctx.navigate('missions') } }),
+        ]),
         tile('Continue inspection', [
           lastRecent
             ? el('button', { class: 'tb-feature', attrs: { type: 'button' }, on: { click: () => ctx.inspect(lastRecent.id, null) } }, [bladeThumb(ctx, lastRecent, 'md'), el('span', {}, [el('strong', { text: lastRecent.displayName }), el('small', { text: `Inspected ${relativeTime(profile.recent[0]?.at ?? null)}` })])])

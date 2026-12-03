@@ -1,8 +1,8 @@
 {
   "name": "tactical-blades",
   "private": true,
-  "version": "0.3.0",
-  "description": "TACTICAL BLADES — Workshop Simulator. Browser-based 3D knife inspection and collection simulator.",
+  "version": "0.4.0",
+  "description": "TACTICAL BLADES — first-person stealth prototype with a knife workshop and collection hub, in the browser.",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"

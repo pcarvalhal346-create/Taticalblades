@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, Scene } from 'three';
+import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { QualityPreset } from '../rendering/QualityManager';
 
 /**
@@ -16,4 +16,14 @@ export interface GameScene {
   /** Rebuild GPU-only resources (e.g. PMREM targets) after context restore. */
   onContextRestored(): void;
   dispose(): void;
+  /**
+   * Optional: called each time the Engine starts hosting the scene, so it can
+   * re-apply renderer-global state (tone-mapping exposure, shadow refresh).
+   */
+  activate?(): void;
+  /**
+   * Optional custom frame render (e.g. a first-person viewmodel pass drawn
+   * over the world). Without it the Engine renders `scene` with `camera`.
+   */
+  renderFrame?(renderer: WebGLRenderer): void;
 }

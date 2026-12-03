@@ -1,0 +1,295 @@
+import { describe, expect, it } from 'vitest';
+import { angleDiff, castRay, forwardX, forwardZ, hasLineOfSight, moveCircle, wrapAngle, yawTowards, type Solid } from '../src/game/mission/geometry';
+import { box, validateLevel, type LevelDefinition } from '../src/game/mission/level';
+import { NavGrid } from '../src/game/mission/navigation';
+import { noiseRadius, visibility, GUARD_PERCEPTION } from '../src/game/mission/perception';
+import { TAKEDOWNS, sampleViewmodel, takedownAnchor, takedownOptions } from '../src/game/mission/takedowns';
+import { MissionSimulation, type PlayerControl } from '../src/game/mission/MissionSimulation';
+import { rateMission, formatMissionTime } from '../src/game/mission/rating';
+import { MISSIONS, TEST_COMPOUND } from '../src/data/missions/testCompound';
+
+const wall: Solid = { minX: -1, maxX: 1, minZ: -5, maxZ: -4, height: 3 };
+const crate: Solid = { minX: -1, maxX: 1, minZ: -5, maxZ: -4, height: 1 };
+
+describe('mission geometry', () => {
+  it('uses the three.js yaw convention', () => {
+    expect(forwardX(0)).toBeCloseTo(0);
+    expect(forwardZ(0)).toBeCloseTo(-1);
+    expect(yawTowards(1, 0)).toBeCloseTo(-Math.PI / 2);
+    expect(forwardX(yawTowards(1, 0))).toBeCloseTo(1);
+    expect(wrapAngle(3 * Math.PI)).toBeCloseTo(Math.PI);
+    expect(angleDiff(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo(0.2);
+  });
+
+  it('stops a moving circle at a wall and lets it slide', () => {
+    const p = { x: 0, z: 0 };
+    moveCircle(p, 0, -10, 0.35, [wall]);
+    expect(p.z).toBeGreaterThanOrEqual(-4 + 0.35 - 1e-6);
+    const q = { x: 0.5, z: -3.6 };
+    moveCircle(q, 3, -1, 0.35, [wall]);
+    expect(q.x).toBeGreaterThan(3);
+  });
+
+  it('does not tunnel through thin walls at high speed', () => {
+    const thin: Solid = { minX: -5, maxX: 5, minZ: -0.05, maxZ: 0.05, height: 3 };
+    const p = { x: 0, z: 2 };
+    moveCircle(p, 0, -6, 0.35, [thin]);
+    expect(p.z).toBeGreaterThan(0);
+  });
+
+  it('casts rays and respects cover height for line of sight', () => {
+    expect(castRay(0, 0, 0, -10, [wall])).toBeCloseTo(0.4);
+    expect(castRay(0, 0, 0, -10, [crate], 1.2)).toBe(1);
+    // Guard eye 1.6 m at z = −10; target crouched (0.75 m) right behind the crate.
+    expect(hasLineOfSight(0, -10, 1.6, 0, -3.5, 0.75, [crate])).toBe(false);
+    // Standing (1.3 m) over the same crate is visible.
+    expect(hasLineOfSight(0, -10, 1.6, 0, -3.5, 1.3, [crate])).toBe(true);
+    expect(hasLineOfSight(0, -10, 1.6, 0, -3.5, 1.3, [wall])).toBe(false);
+  });
+});
+
+describe('perception', () => {
+  const guard = { x: 0, z: 0, yaw: 0 }; // facing −Z
+  it('sees in front, not behind, and less when crouched at range', () => {
+    const front = visibility(guard, { x: 0, z: -6, stance: 'stand', gait: 'walk' }, [], GUARD_PERCEPTION);
+    const behind = visibility(guard, { x: 0, z: 6, stance: 'stand', gait: 'walk' }, [], GUARD_PERCEPTION);
+    const crouched = visibility(guard, { x: 0, z: -6, stance: 'crouch', gait: 'walk' }, [], GUARD_PERCEPTION);
+    const far = visibility(guard, { x: 0, z: -20, stance: 'stand', gait: 'walk' }, [], GUARD_PERCEPTION);
+    expect(front).toBeGreaterThan(0.3);
+    expect(behind).toBe(0);
+    expect(crouched).toBeLessThan(front);
+    expect(far).toBe(0);
+  });
+
+  it('has short-range peripheral vision only', () => {
+    const side = { stance: 'stand' as const, gait: 'walk' as const };
+    expect(visibility(guard, { x: 3, z: -1, ...side }, [], GUARD_PERCEPTION)).toBeGreaterThan(0);
+    expect(visibility(guard, { x: 8, z: -1, ...side }, [], GUARD_PERCEPTION)).toBe(0);
+  });
+
+  it('makes crouched movement silent and running loud', () => {
+    expect(noiseRadius('crouch', 'walk')).toBe(0);
+    expect(noiseRadius('stand', 'run')).toBeGreaterThan(noiseRadius('stand', 'walk'));
+    expect(noiseRadius('stand', 'idle')).toBe(0);
+  });
+});
+
+describe('navigation', () => {
+  const bounds = { minX: -10, minZ: -10, maxX: 10, maxZ: 10 };
+  it('paths around a wall and ends at the goal', () => {
+    const grid = new NavGrid(bounds, [{ minX: -6, maxX: 6, minZ: -0.5, maxZ: 0.5, height: 3 }]);
+    const path = grid.findPath(0, 5, 0, -5)!;
+    expect(path).not.toBeNull();
+    expect(path.length).toBeGreaterThan(1);
+    expect(path.at(-1)!.x).toBeCloseTo(0);
+    expect(path.at(-1)!.z).toBeCloseTo(-5);
+    let prev = { x: 0, z: 5 };
+    for (const p of path) {
+      expect(grid.clearLine(prev.x, prev.z, p.x, p.z)).toBe(true);
+      prev = p;
+    }
+  });
+
+  it('returns a direct path when the line is clear and null when sealed off', () => {
+    const open = new NavGrid(bounds, []);
+    expect(open.findPath(-5, -5, 5, 5)).toEqual([{ x: 5, z: 5 }]);
+    const sealed = new NavGrid(bounds, [{ minX: -10, maxX: 10, minZ: -0.5, maxZ: 0.5, height: 3 }]);
+    expect(sealed.findPath(0, 5, 0, -5)).toBeNull();
+  });
+
+  it('ignores low decals but treats crates as blocking', () => {
+    const grid = new NavGrid(bounds, [{ minX: -1, maxX: 1, minZ: -1, maxZ: 1, height: 0.2 }, { minX: 4, maxX: 5, minZ: 4, maxZ: 5, height: 1 }]);
+    expect(grid.isWalkable(0, 0)).toBe(true);
+    expect(grid.isWalkable(4.5, 4.5)).toBe(false);
+  });
+});
+
+describe('takedowns', () => {
+  const npc = { x: 0, z: 0, yaw: 0, role: 'guard' as const, available: true }; // facing −Z
+  it('allows takedowns from behind only', () => {
+    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc }, [])).toEqual(['eliminate', 'neutralize']);
+    expect(takedownOptions({ player: { x: 0, z: -1.2, yaw: Math.PI }, npc }, [])).toEqual([]);
+    expect(takedownOptions({ player: { x: 0, z: 3, yaw: 0 }, npc }, [])).toEqual([]);
+    // Behind but looking away.
+    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: Math.PI }, npc }, [])).toEqual([]);
+  });
+
+  it('offers only elimination on targets and nothing on unavailable NPCs', () => {
+    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc: { ...npc, role: 'target' } }, [])).toEqual(['eliminate']);
+    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc: { ...npc, available: false } }, [])).toEqual([]);
+  });
+
+  it('anchors behind the NPC and samples choreography within its keys', () => {
+    const a = takedownAnchor({ x: 0, z: 0, yaw: 0 });
+    expect(a.z).toBeGreaterThan(0);
+    for (const c of Object.values(TAKEDOWNS)) {
+      expect(c.approach).toBeLessThan(c.impact);
+      expect(c.impact).toBeLessThan(c.duration);
+      expect(c.keys.at(-1)!.t).toBeCloseTo(c.duration);
+      const out = { pos: [0, 0, 0], rot: [0, 0, 0] };
+      sampleViewmodel(c.keys, c.duration + 1, out);
+      expect(out.pos).toEqual(c.keys[0].pos);
+    }
+  });
+});
+
+describe('level data', () => {
+  it('built-in missions are valid and every patrol leg is reachable', () => {
+    for (const level of MISSIONS) {
+      expect(validateLevel(level)).toEqual([]);
+      const sim = new MissionSimulation(level);
+      for (const npc of level.npcs) {
+        for (let i = 0; i < npc.patrol.length; i++) {
+          const a = npc.patrol[i];
+          const b = npc.patrol[(i + 1) % npc.patrol.length];
+          expect(sim.nav.findPath(a.x, a.z, b.x, b.z), `${npc.id} leg ${i}`).not.toBeNull();
+        }
+      }
+      const e = level.extraction;
+      expect(sim.nav.findPath(level.playerSpawn.x, level.playerSpawn.z, (e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2)).not.toBeNull();
+    }
+  });
+
+  it('reports broken level data', () => {
+    const broken: LevelDefinition = {
+      ...TEST_COMPOUND,
+      playerSpawn: { x: 0, z: 0, yaw: 0 },
+      obstacles: [box('building', 0, 0, 4, 4, 3)],
+      npcs: [{ id: 'a', role: 'guard', name: 'G', patrol: [{ x: 1, z: 1, wait: 1 }] }],
+    };
+    const problems = validateLevel(broken);
+    expect(problems.some((p) => p.includes('spawn'))).toBe(true);
+    expect(problems.some((p) => p.includes('overlaps'))).toBe(true);
+    expect(problems.some((p) => p.includes('no target'))).toBe(true);
+  });
+});
+
+// ---- Simulation scenarios on a small open level
+const idle = (yaw: number): PlayerControl => ({ moveX: 0, moveY: 0, run: false, crouch: false, yaw });
+
+function arena(overrides: Partial<LevelDefinition> = {}): LevelDefinition {
+  return {
+    id: 'arena',
+    name: 'Arena',
+    briefing: '',
+    bounds: { minX: -20, minZ: -20, maxX: 20, maxZ: 20 },
+    playerSpawn: { x: 0, z: 10, yaw: 0 },
+    obstacles: [],
+    npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] }],
+    extraction: { minX: -2, minZ: 15, maxX: 2, maxZ: 19 },
+    lamps: [],
+    ...overrides,
+  };
+}
+
+function run(sim: MissionSimulation, seconds: number, control: PlayerControl | ((s: MissionSimulation) => PlayerControl), dt = 1 / 30): void {
+  for (let t = 0; t < seconds && !sim.finished; t += dt) sim.step(dt, typeof control === 'function' ? control(sim) : control);
+}
+
+describe('mission simulation', () => {
+  it('completes: sneak up, eliminate the target, extract', () => {
+    const sim = new MissionSimulation(arena());
+    // Crouch-walk toward the target's back (it faces −Z, we approach from +Z).
+    run(sim, 8, (s) => (s.takedownCandidate() ? idle(0) : { moveX: 0, moveY: 1, run: false, crouch: true, yaw: 0 }));
+    const c = sim.takedownCandidate();
+    expect(c?.npc.id).toBe('t');
+    expect(c?.kinds).toEqual(['eliminate']);
+    expect(sim.beginTakedown('neutralize')).toBe(false);
+    expect(sim.beginTakedown('eliminate')).toBe(true);
+    run(sim, TAKEDOWNS.eliminate.duration + 0.1, idle(0));
+    expect(sim.status).toBe('playing');
+    expect(sim.targetDown).toBe(true);
+    expect(sim.stats.eliminated).toBe(1);
+    const events = sim.drainEvents().map((e) => e.type);
+    expect(events).toEqual(expect.arrayContaining(['takedown-start', 'takedown-impact', 'objective', 'takedown-end']));
+    // Walk back to extraction (turn around).
+    run(sim, 15, { moveX: 0, moveY: 1, run: true, crouch: false, yaw: Math.PI });
+    expect(sim.status).toBe('complete');
+    const rating = rateMission(sim.stats, true, 1);
+    expect(rating.rank).toBe('ghost');
+  });
+
+  it('fails when a guard sees the player long enough', () => {
+    const sim = new MissionSimulation(
+      arena({ npcs: [...arena().npcs, { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: 16, wait: 0, look: Math.PI }] }] }),
+    );
+    // The guard at z = 16 faces +Z (yaw π); stand right in front of it.
+    sim.player.z = 19;
+    run(sim, 6, idle(0));
+    expect(sim.status).toBe('failed');
+    expect(sim.stats.spotted).toBeGreaterThan(0);
+    expect(rateMission(sim.stats, false, 1).rank).toBe('compromised');
+  });
+
+  it('guards hear running, become suspicious and investigate', () => {
+    const sim = new MissionSimulation(arena({ npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] }] }));
+    sim.player.z = 5; // behind the target (it faces −Z)
+    run(sim, 0.5, { moveX: 1, moveY: 0, run: true, crouch: false, yaw: 0 });
+    const t = sim.npc('t')!;
+    expect(sim.stats.heard).toBeGreaterThan(0);
+    expect(t.state).toBe('suspicious');
+  });
+
+  it('a guard that finds a body becomes alarmed and investigates', () => {
+    const level = arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -8, wait: 0, look: Math.PI }] },
+      ],
+    });
+    const sim = new MissionSimulation(level);
+    sim.npc('t')!.takeDown('neutralize', 0);
+    sim.player.x = 15; // out of sight
+    sim.player.z = -15;
+    run(sim, 0.2, idle(0));
+    const g = sim.npc('g')!;
+    expect(sim.stats.bodiesFound).toBe(1);
+    expect(g.alarmed).toBe(true);
+    run(sim, 3, idle(0));
+    expect(['investigate', 'search']).toContain(g.state);
+  });
+
+  it('patrolling NPCs move along their route', () => {
+    const level = arena({
+      npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: -10, z: -10, wait: 0 }, { x: 10, z: -10, wait: 0 }] }],
+    });
+    const sim = new MissionSimulation(level);
+    sim.player.z = 19;
+    run(sim, 3, idle(Math.PI));
+    expect(sim.npc('t')!.x).toBeGreaterThan(-10);
+    expect(sim.npc('t')!.speed).toBeGreaterThan(0);
+  });
+
+  it('the player collides with NPCs', () => {
+    const sim = new MissionSimulation(arena());
+    sim.player.z = 1.5;
+    run(sim, 1, { moveX: 0, moveY: 1, run: false, crouch: true, yaw: 0 });
+    expect(Math.hypot(sim.player.x, sim.player.z)).toBeGreaterThan(0.6);
+  });
+});
+
+describe('rating', () => {
+  const base = { time: 100, eliminated: 1, neutralized: 0, spotted: 0, bodiesFound: 0, heard: 0 };
+  it('ranks by stealth', () => {
+    expect(rateMission(base, true, 1).rank).toBe('ghost');
+    expect(rateMission({ ...base, eliminated: 2 }, true, 1).rank).toBe('shadow');
+    expect(rateMission({ ...base, neutralized: 3 }, true, 1).rank).toBe('ghost');
+    expect(rateMission({ ...base, spotted: 1 }, true, 1).rank).toBe('professional');
+    expect(rateMission({ ...base, spotted: 1 }, true, 1).score).toBeLessThan(rateMission(base, true, 1).score);
+    expect(formatMissionTime(125.7)).toBe('02:05');
+  });
+});
+
+describe('mission settings', () => {
+  it('older saved settings get mission defaults; values are clamped', async () => {
+    const { createDefaultSettings, sanitizeSettings } = await import('../src/state/SettingsStore');
+    const defaults = createDefaultSettings('low');
+    const legacy = { version: 1, quality: 'high', autoRotate: true };
+    const s = sanitizeSettings(legacy, defaults);
+    expect(s.bloodEffects).toBe(true);
+    expect(s.visionCones).toBe(true);
+    expect(s.lookSensitivity).toBe(1);
+    expect(sanitizeSettings({ ...legacy, lookSensitivity: 99, bloodEffects: false }, defaults)).toMatchObject({ lookSensitivity: 2.5, bloodEffects: false });
+    expect(sanitizeSettings({ lookSensitivity: Number.NaN }, defaults).lookSensitivity).toBe(1);
+  });
+});

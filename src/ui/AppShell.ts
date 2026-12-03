@@ -1,7 +1,7 @@
 import { el, iconButton } from './dom';
 import { ICONS } from './icons';
 
-export type NavSection = 'home' | 'catalog' | 'inspect' | 'inventory' | 'collections' | 'profile' | 'workshop' | 'settings' | 'dev';
+export type NavSection = 'home' | 'missions' | 'play' | 'catalog' | 'inspect' | 'inventory' | 'collections' | 'profile' | 'workshop' | 'settings' | 'dev';
 export type InfoTab = 'info' | 'lighting' | 'materials' | 'surface';
 type Layout = 'desktop' | 'mobile';
 
@@ -18,6 +18,7 @@ export interface ShellCallbacks {
 
 export const NAV: Array<{ id: NavSection; label: string; icon: string; locked?: string; devOnly?: boolean }> = [
   { id: 'home', label: 'Home', icon: ICONS.home },
+  { id: 'missions', label: 'Operations', icon: ICONS.target },
   { id: 'catalog', label: 'Catalog', icon: ICONS.grid },
   { id: 'inspect', label: 'Inspect', icon: ICONS.views },
   { id: 'inventory', label: 'Inventory', icon: ICONS.box },
@@ -107,11 +108,11 @@ export class AppShell {
       menuButton,
       el('div', { class: 'tb-brand' }, [
         el('span', { class: 'tb-brand__mark', attrs: { 'aria-hidden': 'true' } }),
-        el('span', { class: 'tb-brand__text' }, [el('strong', { text: 'TACTICAL BLADES' }), el('small', { text: 'WORKSHOP SIMULATOR' })]),
+        el('span', { class: 'tb-brand__text' }, [el('strong', { text: 'TACTICAL BLADES' }), el('small', { text: 'OPERATIONS · WORKSHOP' })]),
       ]),
       nav,
       this.sectionTitle,
-      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE 03' }), this.fullscreenButton]),
+      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE M1' }), this.fullscreenButton]),
     ]);
 
     // ---- Navigation drawer (phones)
@@ -264,11 +265,15 @@ export class AppShell {
     for (const listener of this.tabListeners) listener(tab);
   }
 
-  /** Switch the visible section: 'inspect' shows the 3D layout, others the screen host. */
+  /**
+   * Switch the visible section: 'inspect' shows the 3D layout, 'play' the
+   * fullscreen mission viewport, others the screen host.
+   */
   setActiveSection(section: NavSection): void {
     this.section = section;
     this.root.dataset.section = section;
-    this.screenHost.hidden = section === 'inspect';
+    this.screenHost.hidden = section === 'inspect' || section === 'play';
+    if (section === 'play') this.closeDrawers();
     const item = NAV.find((n) => n.id === section);
     this.sectionTitle.textContent = item ? item.label.toUpperCase() : '';
     for (const button of this.navButtons) {

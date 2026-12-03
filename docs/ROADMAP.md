@@ -4,6 +4,42 @@ Phases are delivered one at a time; a phase starts only after the previous one
 is reviewed. "Done" always means: typecheck, tests and build pass, browser
 checks performed, and an honest report of what still needs real-device testing.
 
+The project has two tracks. **Operations (M1–M6)** is the first-person stealth
+game; the **Workshop (01–10)** track is the hub where knives are inspected,
+collected and customised, and later becomes the armoury between missions.
+
+# Operations track
+
+## Phase M1 — Playable prototype ✅ (this build)
+Fullscreen mission mode on the shared engine (the bench stays alive), touch
+joystick/look and keyboard/mouse controls, grey-box test compound from level
+data, deterministic simulation (movement + collision, NPC patrols on a nav
+grid, view cones with height-aware line of sight, detection meter, noise,
+suspicion/investigate/search states, body discovery), contextual takedowns
+from behind (eliminate / neutralise) with stylised choreography, optional
+blood effects, results and ranks. See `docs/MISSION_SYSTEM.md`.
+Not done: real character/knife assets, audio, combat after detection (fail).
+
+## Phase M2 — Knife system
+- Movesets per knife type as data (karambit, tracker, tanto, …), focus mode to
+  pick the zone (disarm / take down / neutralise / eliminate), disarm sequences.
+
+## Phase M3 — Stealth AI
+- Light/shadow visibility, distractions (thrown objects), radio check-ins,
+  hiding bodies, alert phases and a counter window when detected.
+
+## Phase M4 — First authored mission
+- Art pass with licensed/Meshy assets, target routines, intel, multiple routes.
+
+## Phase M5 — Link to the workshop
+- Loadout from the inventory, mission rewards (idempotent ledger keys),
+  purchases, cosmetic customisation carried into missions, saved results.
+
+## Phase M6 — Content & device optimisation
+- More knives, enemy types and missions; real-device performance work.
+
+# Workshop track
+
 ## Phase 01 — Core engine ✅ (this build)
 Reusable renderer and loop (render-on-demand, context-loss recovery), quality
 presets, inspection bench scene, asset manager (GLB, DRACO, Meshopt, KTX2,

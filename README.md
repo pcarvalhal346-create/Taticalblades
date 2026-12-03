@@ -1,10 +1,18 @@
-# TACTICAL BLADES — Workshop Simulator
+# TACTICAL BLADES
 
-Browser-based 3D knife inspection and collection simulator (single-player,
-non-combat). Built with Three.js, TypeScript and Vite; runs on any static host
-and targets mid-range smartphones first.
+Browser-based, single-player first-person stealth game built around knives,
+with a workshop/collection hub for inspecting and customising them. Built
+with Three.js, TypeScript and Vite; runs on any static host and targets
+mid-range smartphones first.
 
-**Current state: Phase 03 — catalog, inventory & collection system.**
+**Current state: Operations Phase M1 — playable stealth prototype.**
+*Operations* tab: a grey-box test compound with patrolling guards, view
+cones, detection, noise, body discovery and a target; touch joystick and
+look controls (keyboard/mouse on desktop); stylised *eliminate* and
+*neutralise* takedowns from behind; ranks and results. Figures and the
+training blade are placeholders. See [`docs/MISSION_SYSTEM.md`](docs/MISSION_SYSTEM.md).
+
+Workshop track — Phase 03: catalog, inventory & collection system.
 Home, searchable catalog with encyclopedia, persistent inventory of individual
 items, collections, XP/levels and achievements, local profile with backups,
 and a developer catalog manager — on top of the Phase 02 studio renderer,

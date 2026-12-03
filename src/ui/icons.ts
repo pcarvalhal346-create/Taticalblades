@@ -41,5 +41,7 @@ export const ICONS = {
   search: svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>'),
   filter: svg('<path d="M4 6h16M7 12h10M10 18h4"/>'),
   book: svg('<path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5Z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>'),
+  pause: svg('<path d="M9 6v12M15 6v12"/>'),
+  target: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>'),
   share: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v8h14v-8"/>'),
 } as const;

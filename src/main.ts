@@ -52,9 +52,12 @@ import { CollectionsScreen } from './ui/screens/CollectionsScreen';
 import { ProfileScreen } from './ui/screens/ProfileScreen';
 import { DevCatalogScreen } from './ui/screens/DevCatalogScreen';
 import { openBladeDetail, openItemDetail } from './ui/screens/details';
+import { MissionsScreen } from './ui/screens/MissionsScreen';
+import { MissionRunner } from './systems/MissionRunner';
+import { MISSIONS, missionById } from './data/missions/testCompound';
 
-const VERSION = `v${__APP_VERSION__} · Phase 03`;
-const SCREEN_SECTIONS: NavSection[] = ['home', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
+const VERSION = `v${__APP_VERSION__} · Phase M1`;
+const SCREEN_SECTIONS: NavSection[] = ['home', 'missions', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
 
 /** IndexedDB must never block start-up: give up after a few seconds. */
 async function openDatabase(): Promise<Database | null> {
@@ -231,8 +234,27 @@ async function boot(): Promise<void> {
     isDeveloper: () => settings.get().developerMode,
   };
 
+  // ---- Operations (missions share the engine; the bench stays alive meanwhile)
+  const missions = new MissionRunner({
+    engine,
+    bus,
+    settings,
+    quality,
+    fullscreen,
+    host: shell.root,
+    restoreScene: () => inspection,
+    onExit: () => navigate('missions'),
+  });
+  const playMission = (id: string) => {
+    const level = missionById(id);
+    if (!level) return toasts.show('This mission is not available.', 'error');
+    navigate('play');
+    missions.start(level);
+  };
+
   const screens: Partial<Record<NavSection, Screen>> = {
     home: new HomeScreen(ctx),
+    missions: new MissionsScreen({ missions: MISSIONS, play: playMission }),
     catalog: new CatalogScreen(ctx),
     inventory: new InventoryScreen(ctx),
     collections: new CollectionsScreen(ctx),
@@ -368,8 +390,9 @@ async function boot(): Promise<void> {
       });
     }
     if (section === 'dev' && !settings.get().developerMode) section = 'home';
+    if (section !== 'play' && missions.active) missions.stop();
     shell.setActiveSection(section);
-    if (section === 'inspect') {
+    if (section === 'inspect' || section === 'play') {
       engine.loop.resume('screen');
       recordIfVisible();
     } else engine.loop.suspend('screen');
@@ -389,7 +412,8 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('popstate', () => {
     const section = location.hash.replace('#/', '') as NavSection;
-    navigate([...SCREEN_SECTIONS, 'inspect'].includes(section) ? section : 'home', false);
+    // A mission is never resumed from history: '#/play' leads to the list.
+    navigate(section === 'play' ? 'missions' : [...SCREEN_SECTIONS, 'inspect'].includes(section) ? section : 'home', false);
   });
 
   // ---- Inspection panels (Phase 02)
@@ -723,12 +747,12 @@ async function boot(): Promise<void> {
 
   // ---- Start
   const initial = location.hash.replace('#/', '') as NavSection;
-  navigate([...SCREEN_SECTIONS, 'inspect'].includes(initial) ? initial : 'home', false);
+  navigate(initial === 'play' ? 'missions' : [...SCREEN_SECTIONS, 'inspect'].includes(initial) ? initial : 'home', false);
   await ctl.showDemo();
   if (!session.profile.onboardingDone) runOnboarding(ctx, () => navigate('inspect'));
 
   if (import.meta.env.DEV || settings.get().developerMode) {
-    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
+    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, missions, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
   }
 }
 

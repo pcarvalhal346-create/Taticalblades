@@ -1,6 +1,6 @@
 import { QUALITY_PRESETS, type QualityLevel, type QualityManager } from '../rendering/QualityManager';
 import type { SettingsStore } from '../state/SettingsStore';
-import { el, formatBytes } from './dom';
+import { el, formatBytes, rangeField } from './dom';
 
 export interface SettingsEnvironmentInfo {
   version: string;
@@ -53,7 +53,7 @@ export function buildSettingsContent(
       ])
     : null;
 
-  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode', label: string, hint: string) => {
+  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode' | 'bloodEffects' | 'visionCones', label: string, hint: string) => {
     const id = `tb-setting-${key}`;
     const input = el('input', {
       attrs: { type: 'checkbox', id, role: 'switch', checked: s[key] },
@@ -91,6 +91,12 @@ export function buildSettingsContent(
       toggle('autoRotate', 'Turntable rotation', 'Slowly orbit the object when idle'),
       toggle('reduceMotion', 'Reduce motion', 'Skip animated camera transitions'),
       toggle('showStats', 'Performance overlay', 'FPS, frame time, draw calls, triangles, textures'),
+    ]),
+    el('section', { class: 'tb-settings__section' }, [
+      el('h3', { class: 'tb-label', text: 'Operations' }),
+      toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations (off: neutral impact flash only)'),
+      toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
+      rangeField({ label: 'Look sensitivity', min: 0.4, max: 2.5, step: 0.1, value: s.lookSensitivity, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => settings.update({ lookSensitivity: v }) }),
     ]),
     el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'Development' }),
