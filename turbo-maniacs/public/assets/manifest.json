@@ -1,0 +1,2107 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-03T00:27:55.398Z",
+  "summary": {
+    "total": 56,
+    "generated": 56,
+    "missing": []
+  },
+  "assets": [
+    {
+      "id": "kart_nitro_jack",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_nitro_jack.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 7963,
+      "bytes": 640600,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.407,
+          -0.61
+        ],
+        "max": [
+          0.952,
+          0.406,
+          0.612
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e38a-7403-8a93-d3cd71359c77",
+        "refineTaskId": "01a23941-0213-75f4-b440-f982cba0050e",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:15:30.427Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, exaggerated hot rod go-kart chassis, glossy candy red painted metal body, big exposed chrome V8 engine at the back, two huge chrome exhaust pipes, flame details, low open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_luna_volt",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_luna_volt.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 7882,
+      "bytes": 428260,
+      "bounds": {
+        "min": [
+          -0.952,
+          -0.476,
+          -0.489
+        ],
+        "max": [
+          0.95,
+          0.475,
+          0.492
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e3a2-76db-995e-21a1154e9024",
+        "refineTaskId": "01a23940-e725-773c-9236-96a814cd8641",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:15:30.529Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, sleek futuristic electric go-kart chassis, rounded aerodynamic electric blue body, glowing cyan light strips, battery pods, small rear spoiler, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_rocco",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_rocco.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8159,
+      "bytes": 620520,
+      "bounds": {
+        "min": [
+          -0.965,
+          -0.507,
+          -0.498
+        ],
+        "max": [
+          0.951,
+          0.508,
+          0.497
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-9c6e-7426-942a-345a92a58490",
+        "refineTaskId": "01a23942-9e9a-73ff-9602-330794d28af1",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:22.268Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, massive heavy monster go-kart chassis, bulky yellow armored body with steel roll cage, big front bull bar bumper, riveted plates, open cockpit with wide seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_gizmo",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_gizmo.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8120,
+      "bytes": 514916,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.616,
+          -0.606
+        ],
+        "max": [
+          0.951,
+          0.617,
+          0.606
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-9eaa-7569-856f-9a6653d593d4",
+        "refineTaskId": "01a23942-bed3-7339-afd3-35ab4b8dc2f0",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:31.005Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, compact cute high-tech robot go-kart chassis, rounded white and teal body, antenna, small satellite dish, digital panel lights, open cockpit with small seat and steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_captain_fang",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_captain_fang.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8072,
+      "bytes": 429836,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.523,
+          -0.546
+        ],
+        "max": [
+          0.95,
+          0.519,
+          0.547
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-ecb5-706b-b8b5-5cc7aff19c78",
+        "refineTaskId": "01a23942-d3c7-7120-bdc9-80edd43a1d4e",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:36.100Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, pirate ship go-kart chassis, wooden hull shaped like a small pirate ship bow with carved shark figurehead, tiny mast with tattered sail, cannon on the side, open cockpit with wooden seat and ship wheel steering, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_vex",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_vex.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8201,
+      "bytes": 393564,
+      "bounds": {
+        "min": [
+          -0.952,
+          -0.784,
+          -0.944
+        ],
+        "max": [
+          0.951,
+          0.781,
+          0.941
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-ed2f-736b-8bd2-99d9cfd99315",
+        "refineTaskId": "01a23942-9c66-71bf-b1b3-fff4ae8bf731",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:21.731Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, alien flying saucer style go-kart chassis, round lime green spaceship body with glass bubble dome behind the seat, small fins, glowing purple vents, open cockpit with seat and steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_blaze",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_blaze.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 7879,
+      "bytes": 646404,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.578,
+          -0.636
+        ],
+        "max": [
+          0.951,
+          0.58,
+          0.635
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-ee65-75bc-ad10-189788f9a6f7",
+        "refineTaskId": "01a23943-2896-71c8-bc84-df0c9275f606",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:50.773Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, rugged off-road racing buggy go-kart chassis, orange tubular frame, skid plates, roof light bar, spare parts, open cockpit with racing seat and steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "kart_doom_kid",
+      "category": "karts",
+      "kind": "kart-body",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/kart_doom_kid.glb",
+      "fit": {
+        "axis": "length",
+        "size": 2.3
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 8281,
+      "bytes": 459436,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.399,
+          -0.478
+        ],
+        "max": [
+          0.922,
+          0.397,
+          0.479
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23942-53ba-711a-92d0-d7b481b32a77",
+        "refineTaskId": "01a23943-1e45-7255-8117-1268b0806837",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:48.183Z"
+      },
+      "prompt": "original stylized cartoon racing go-kart body only, menacing cartoon demon go-kart chassis, glossy black body with red spikes and small horns at the front, two dragon head shaped exhaust pipes at the back, open cockpit with seat and steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "wheel_standard",
+      "category": "karts",
+      "kind": "wheel",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/wheel_standard.glb",
+      "fit": {
+        "axis": "max",
+        "size": 0.62
+      },
+      "collider": "none",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2052,
+      "bytes": 130900,
+      "bounds": {
+        "min": [
+          -0.945,
+          -0.951,
+          -0.535
+        ],
+        "max": [
+          0.948,
+          0.95,
+          0.535
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393a-01c2-7300-b3c9-02fe849f3f5c",
+        "refineTaskId": "01a2393b-06b7-76aa-8814-0a7f6096a450",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:13:38.568Z"
+      },
+      "prompt": "single chunky go-kart wheel, wide black rubber tire with deep tread blocks, shiny five spoke rim, seen as a single isolated wheel, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "wheel_monster",
+      "category": "karts",
+      "kind": "wheel",
+      "theme": null,
+      "status": "generated",
+      "path": "models/karts/wheel_monster.glb",
+      "fit": {
+        "axis": "max",
+        "size": 0.8
+      },
+      "collider": "none",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2005,
+      "bytes": 123136,
+      "bounds": {
+        "min": [
+          -0.949,
+          -0.951,
+          -0.546
+        ],
+        "max": [
+          0.948,
+          0.948,
+          0.547
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23942-e09f-770a-a1c9-e2d8948cccc4",
+        "refineTaskId": "01a23944-0007-7020-919b-148743726da7",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:18:52.983Z"
+      },
+      "prompt": "single oversized monster truck style kart wheel, very wide knobby black off-road tire, yellow steel rim with bolts, single isolated wheel, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_nitro_jack",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_nitro_jack.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_nitro_jack__walking_armature.glb",
+        "running": "models/characters/char_nitro_jack__running_armature.glb"
+      },
+      "triangles": 9355,
+      "bytes": 659708,
+      "bounds": {
+        "min": [
+          -0.007,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.007,
+          0.01,
+          0.003
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e2b9-7272-b557-c3df9f2cd7d1",
+        "refineTaskId": "01a23940-e59c-74cf-8d26-614432ca6e95",
+        "rigTaskId": "01a23941-98c5-74ad-869b-4d5db0ec67a3",
+        "generatedAt": "2026-12-03T00:15:51.413Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, mischievous young adult human racer, oversized head, cocky grin, spiky brown hair, aviator goggles on forehead, red racing jacket, black gloves, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_luna_volt",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_luna_volt.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_luna_volt__walking_armature.glb",
+        "running": "models/characters/char_luna_volt__running_armature.glb"
+      },
+      "triangles": 9350,
+      "bytes": 735836,
+      "bounds": {
+        "min": [
+          -0.005,
+          -0.01,
+          -0.004
+        ],
+        "max": [
+          0.005,
+          0.01,
+          0.004
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e2c1-749d-9a83-3531e1c038ed",
+        "refineTaskId": "01a23941-0102-7624-99a6-e89461e8c4fb",
+        "rigTaskId": "01a23941-9934-7532-b3a9-ac4b07a39031",
+        "generatedAt": "2026-12-03T00:15:51.041Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, young female inventor racer, oversized head, big confident smile, long purple hair in a high ponytail, futuristic visor, blue tech jumpsuit with glowing panels, tool belt, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_rocco",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_rocco.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_rocco__walking_armature.glb",
+        "running": "models/characters/char_rocco__running_armature.glb"
+      },
+      "triangles": 8771,
+      "bytes": 687448,
+      "bounds": {
+        "min": [
+          -0.008,
+          -0.01,
+          -0.007
+        ],
+        "max": [
+          0.008,
+          0.01,
+          0.007
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-1a80-7591-945b-07b88091b2f3",
+        "refineTaskId": "01a23944-8ceb-74d5-b7d7-000dd0dc3168",
+        "rigTaskId": "01a23945-41f0-76c7-9e92-5d72b813f45c",
+        "generatedAt": "2026-12-03T00:19:57.852Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, huge muscular cartoon gorilla racer standing upright, oversized head, goofy competitive grin, tiny racing helmet, yellow tank top, big hands, short legs, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_gizmo",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_gizmo.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_gizmo__walking_armature.glb",
+        "running": "models/characters/char_gizmo__running_armature.glb"
+      },
+      "triangles": 9357,
+      "bytes": 695860,
+      "bounds": {
+        "min": [
+          -0.007,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.007,
+          0.01,
+          0.003
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-4e03-7263-8558-25bd81ffb08e",
+        "refineTaskId": "01a23944-8be5-72c5-9cd8-f0495d262710",
+        "rigTaskId": "01a23945-5cf2-75f6-962a-c3f15cf8dab5",
+        "generatedAt": "2026-12-03T00:19:57.690Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, small cute bipedal robot racer, oversized boxy head with a digital screen face showing sarcastic eyes, short stubby arms and legs, antenna, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_captain_fang",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_captain_fang.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_captain_fang__walking_armature.glb",
+        "running": "models/characters/char_captain_fang__running_armature.glb"
+      },
+      "triangles": 9304,
+      "bytes": 597676,
+      "bounds": {
+        "min": [
+          -0.007,
+          -0.01,
+          -0.005
+        ],
+        "max": [
+          0.007,
+          0.01,
+          0.005
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-5045-7747-aa21-1b399f79e81f",
+        "refineTaskId": "01a23944-6e2f-7723-99bd-8bdcb36b61ca",
+        "rigTaskId": "01a23945-207a-7207-90e2-66bfc90e4839",
+        "generatedAt": "2026-12-03T00:19:49.263Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, cartoon shark pirate captain racer standing upright on two legs, oversized head, huge toothy grin, giant exaggerated tricorn pirate hat, long captain coat, belt with buckle, boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_vex",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_vex.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_vex__walking_armature.glb",
+        "running": "models/characters/char_vex__running_armature.glb"
+      },
+      "triangles": 9358,
+      "bytes": 544020,
+      "bounds": {
+        "min": [
+          -0.005,
+          -0.01,
+          -0.003
+        ],
+        "max": [
+          0.005,
+          0.01,
+          0.003
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-7247-751a-ac84-f673f05bc5b8",
+        "refineTaskId": "01a23944-585a-728f-8165-98d47b1d4eea",
+        "rigTaskId": "01a23945-0859-74ce-8e8c-b9d37fe77eac",
+        "generatedAt": "2026-12-03T00:19:36.160Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, cartoon green alien racer with three big eyes, oversized round head, small antennae, slim body, silver space suit, gloves, boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_blaze",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_blaze.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_blaze__walking_armature.glb",
+        "running": "models/characters/char_blaze__running_armature.glb"
+      },
+      "triangles": 8972,
+      "bytes": 601068,
+      "bounds": {
+        "min": [
+          -0.006,
+          -0.01,
+          -0.005
+        ],
+        "max": [
+          0.006,
+          0.01,
+          0.005
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-862a-7299-a607-c8cc3ea60ce6",
+        "refineTaskId": "01a23944-dc73-74fc-b9f7-f6353b3a96ee",
+        "rigTaskId": "01a23945-8ead-70b5-a478-9f4bdad56783",
+        "generatedAt": "2026-12-03T00:20:10.596Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, adventurous cartoon fox racer standing upright, oversized head, big fluffy tail, cheeky smile, open-face racing helmet, orange bomber jacket, scarf, boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "char_doom_kid",
+      "category": "characters",
+      "kind": "character",
+      "theme": null,
+      "status": "generated",
+      "path": "models/characters/char_doom_kid.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1.35
+      },
+      "collider": "none",
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_doom_kid__walking_armature.glb",
+        "running": "models/characters/char_doom_kid__running_armature.glb"
+      },
+      "triangles": 9362,
+      "bytes": 663132,
+      "bounds": {
+        "min": [
+          -0.01,
+          -0.01,
+          -0.005
+        ],
+        "max": [
+          0.01,
+          0.01,
+          0.005
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-b624-7118-9664-bd2a924982d4",
+        "refineTaskId": "01a23944-b905-7154-906c-e8b564ee869a",
+        "rigTaskId": "01a23945-86a7-7741-a87e-68b3d7776348",
+        "generatedAt": "2026-12-03T00:20:09.052Z"
+      },
+      "prompt": "original stylized cartoon arcade racing character, small cute chaotic cartoon demon kid racer, oversized head, little horns, mischievous fanged grin, tiny bat wings, pointy tail, black hoodie, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_box",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_box.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1.4
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2460,
+      "bytes": 77672,
+      "bounds": {
+        "min": [
+          -0.939,
+          -0.916,
+          -0.938
+        ],
+        "max": [
+          0.935,
+          0.912,
+          0.935
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e318-778c-9410-ef2840012644",
+        "refineTaskId": "01a23940-93a1-736b-9468-aa862d796ba7",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:15:30.428Z"
+      },
+      "prompt": "mystery power-up crate, rounded glowing cube box with a big question mark shape embossed on each side, metal corner caps, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_nitro_capsule",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_nitro_capsule.glb",
+      "fit": {
+        "axis": "max",
+        "size": 0.9
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2540,
+      "bytes": 52504,
+      "bounds": {
+        "min": [
+          -0.618,
+          -0.951,
+          -0.468
+        ],
+        "max": [
+          0.359,
+          0.947,
+          0.464
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e2b8-7134-9573-27318bde6ee0",
+        "refineTaskId": "01a23940-7607-70fb-a9ff-825e300a2e58",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:14:46.722Z"
+      },
+      "prompt": "small glowing nitro energy capsule, glass cylinder with metal caps, glowing liquid inside, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_rocket_punch",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_rocket_punch.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1.1
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2606,
+      "bytes": 63136,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.782,
+          -0.868
+        ],
+        "max": [
+          0.947,
+          0.836,
+          0.865
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23943-bf79-73bc-b9e9-eae3bf24fc50",
+        "refineTaskId": "01a23944-6e9f-77d9-aff5-f8a5129f4fa1",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:19:14.003Z"
+      },
+      "prompt": "cartoon rocket powered boxing glove projectile, big red boxing glove with small rocket thrusters at the back, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_slime_trap",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_slime_trap.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1.6
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2528,
+      "bytes": 37756,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.399,
+          -0.916
+        ],
+        "max": [
+          0.944,
+          0.398,
+          0.911
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23944-b269-722a-9361-da245187091b",
+        "refineTaskId": "01a23945-0e2e-7773-94ad-159c2f44832d",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:20:09.339Z"
+      },
+      "prompt": "gooey green slime trap blob puddle with bubbles, low flat cartoon slime splat, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_chaos_bomb",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_chaos_bomb.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2534,
+      "bytes": 57788,
+      "bounds": {
+        "min": [
+          -0.783,
+          -0.897,
+          -0.795
+        ],
+        "max": [
+          0.778,
+          0.893,
+          0.792
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-0555-7368-a856-e13bdbe45f15",
+        "refineTaskId": "01a23945-7e31-77b8-985d-c14590116777",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:20:30.591Z"
+      },
+      "prompt": "round cartoon bomb with lit fuse, spiky metal bands, skull-free, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "item_oil_barrel",
+      "category": "weapons",
+      "kind": "item",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/item_oil_barrel.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2528,
+      "bytes": 54872,
+      "bounds": {
+        "min": [
+          -0.906,
+          -0.951,
+          -0.833
+        ],
+        "max": [
+          0.902,
+          0.948,
+          0.83
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-bb18-722e-9adf-523d89c86b7e",
+        "refineTaskId": "01a2394a-4f86-70fc-9226-84d45c65ab79",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:25:46.862Z"
+      },
+      "prompt": "small dented oil barrel with leaking black oil, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "trophy_cup",
+      "category": "weapons",
+      "kind": "trophy",
+      "theme": null,
+      "status": "generated",
+      "path": "models/weapons/trophy_cup.glb",
+      "fit": {
+        "axis": "height",
+        "size": 1
+      },
+      "collider": "none",
+      "rigged": false,
+      "animations": {},
+      "triangles": 4127,
+      "bytes": 88256,
+      "bounds": {
+        "min": [
+          -0.898,
+          -0.951,
+          -0.481
+        ],
+        "max": [
+          0.895,
+          0.946,
+          0.477
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-5b23-73ff-93f7-486fd0212bc7",
+        "refineTaskId": "01a23946-2672-7048-966c-4f240c2fcd4a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:21:56.427Z"
+      },
+      "prompt": "large cartoon racing championship trophy cup, two big curved handles, checkered flag motif, star on top, stepped pedestal, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "prop_tire_stack",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "any",
+      "status": "generated",
+      "path": "models/environment/prop_tire_stack.glb",
+      "fit": {
+        "axis": "max",
+        "size": 1
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3612,
+      "bytes": 124160,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.637,
+          -0.951
+        ],
+        "max": [
+          0.95,
+          0.648,
+          0.95
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393c-52b2-77ed-a0da-b4dfa81fc92f",
+        "refineTaskId": "01a2393d-5855-74a8-99ac-0e2a05842006",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:13:38.455Z"
+      },
+      "prompt": "stack of three old racing tires used as track barrier, red and white painted, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "prop_traffic_cone",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "any",
+      "status": "generated",
+      "path": "models/environment/prop_traffic_cone.glb",
+      "fit": {
+        "axis": "max",
+        "size": 0.8
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3376,
+      "bytes": 57900,
+      "bounds": {
+        "min": [
+          -0.57,
+          -0.951,
+          -0.57
+        ],
+        "max": [
+          0.566,
+          0.947,
+          0.566
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-c5bb-7313-9ff2-5504fea95fb6",
+        "refineTaskId": "01a2394a-3c76-703f-8047-de60ed99ccd3",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:25:34.913Z"
+      },
+      "prompt": "cartoon traffic cone, chunky, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_palm_tree",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_palm_tree.glb",
+      "fit": {
+        "axis": "max",
+        "size": 9
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3350,
+      "bytes": 91540,
+      "bounds": {
+        "min": [
+          -0.562,
+          -0.951,
+          -0.596
+        ],
+        "max": [
+          0.553,
+          0.915,
+          0.565
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e683-75c1-aa93-f5895af50487",
+        "refineTaskId": "01a23940-9517-7694-a6ec-b3ae679de3bb",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:15:31.118Z"
+      },
+      "prompt": "tropical palm tree, exaggerated curved trunk, chunky bright green fronds, coconuts, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_tropical_bush",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_tropical_bush.glb",
+      "fit": {
+        "axis": "max",
+        "size": 2.2
+      },
+      "collider": "none",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2978,
+      "bytes": 95388,
+      "bounds": {
+        "min": [
+          -0.948,
+          -0.666,
+          -0.946
+        ],
+        "max": [
+          0.913,
+          0.663,
+          0.937
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393f-e6fd-76a1-9257-e4da8ef27d97",
+        "refineTaskId": "01a23940-cc31-7232-a548-ed72e65ff26e",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:15:51.515Z"
+      },
+      "prompt": "lush tropical bush with big glossy leaves and pink hibiscus flowers, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_beach_rock",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_beach_rock.glb",
+      "fit": {
+        "axis": "max",
+        "size": 4
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3642,
+      "bytes": 62816,
+      "bounds": {
+        "min": [
+          -0.787,
+          -0.574,
+          -0.952
+        ],
+        "max": [
+          0.78,
+          0.568,
+          0.945
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23940-f069-70be-986b-6cd969b4335a",
+        "refineTaskId": "01a23941-a116-7680-94a8-8328d62ed5fd",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:16:17.673Z"
+      },
+      "prompt": "large smooth beach boulder cluster, rounded rocks, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_shipwreck",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_shipwreck.glb",
+      "fit": {
+        "axis": "max",
+        "size": 18
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 6010,
+      "bytes": 118352,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.548,
+          -0.397
+        ],
+        "max": [
+          0.946,
+          0.541,
+          0.397
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-9b3d-73b3-8b49-9bb303af1318",
+        "refineTaskId": "01a23942-2e93-76fc-be40-43b238d55d0e",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:17:08.351Z"
+      },
+      "prompt": "abandoned wrecked wooden pirate ship hull lying on its side, broken mast, holes in planks, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_tiki_hut",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_tiki_hut.glb",
+      "fit": {
+        "axis": "max",
+        "size": 7
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2614,
+      "bytes": 71704,
+      "bounds": {
+        "min": [
+          -0.906,
+          -0.951,
+          -0.735
+        ],
+        "max": [
+          0.905,
+          0.824,
+          0.733
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-8e67-7406-a95d-ce5d9862efd8",
+        "refineTaskId": "01a23947-044a-7234-8e43-e6b1b375a1d4",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:29.335Z"
+      },
+      "prompt": "tropical tiki beach hut on stilts with straw thatched roof, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_tiki_totem",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_tiki_totem.glb",
+      "fit": {
+        "axis": "max",
+        "size": 4
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3627,
+      "bytes": 89596,
+      "bounds": {
+        "min": [
+          -0.407,
+          -0.95,
+          -0.323
+        ],
+        "max": [
+          0.403,
+          0.946,
+          0.321
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-b018-74c7-8b62-0c679c22376c",
+        "refineTaskId": "01a23946-b1ea-772b-905f-ecfe25dc6257",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:22:47.453Z"
+      },
+      "prompt": "carved wooden tiki totem pole with funny faces, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_crab",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_crab.glb",
+      "fit": {
+        "axis": "max",
+        "size": 2.4
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3655,
+      "bytes": 82284,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.682,
+          -0.832
+        ],
+        "max": [
+          0.945,
+          0.671,
+          0.892
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23941-9bfa-7367-a9cd-585b7e714600",
+        "refineTaskId": "01a23942-2f5e-7023-842b-896dc3b65813",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:16:53.631Z"
+      },
+      "prompt": "giant cartoon red crab with big claws raised, standing pose, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_crates",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "tropical",
+      "status": "generated",
+      "path": "models/environment/env_crates.glb",
+      "fit": {
+        "axis": "max",
+        "size": 2.5
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3083,
+      "bytes": 69284,
+      "bounds": {
+        "min": [
+          -0.775,
+          -0.951,
+          -0.524
+        ],
+        "max": [
+          0.783,
+          0.947,
+          0.521
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2393e-5962-749c-82e8-9cefafa0119b",
+        "refineTaskId": "01a2393e-d324-71b1-bf4b-6fc649ee3e5a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:19:58.782Z"
+      },
+      "prompt": "stack of wooden cargo crates and a barrel, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_neon_tower",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "neon",
+      "status": "generated",
+      "path": "models/environment/env_neon_tower.glb",
+      "fit": {
+        "axis": "max",
+        "size": 40
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 5671,
+      "bytes": 108792,
+      "bounds": {
+        "min": [
+          -0.27,
+          -0.952,
+          -0.269
+        ],
+        "max": [
+          0.265,
+          0.901,
+          0.265
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-b36f-777a-b1d5-c9bd179b522d",
+        "refineTaskId": "01a23946-d16e-76ac-b0b8-ce6735a21c0a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:22:47.475Z"
+      },
+      "prompt": "futuristic skyscraper tower with glowing neon window strips and antenna, simple blocky silhouette, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_neon_block",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "neon",
+      "status": "generated",
+      "path": "models/environment/env_neon_block.glb",
+      "fit": {
+        "axis": "max",
+        "size": 22
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2821,
+      "bytes": 73840,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.904,
+          -0.828
+        ],
+        "max": [
+          0.937,
+          0.856,
+          0.821
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-db96-7430-bebc-6561ef2e3c47",
+        "refineTaskId": "01a23946-fa90-768a-8572-0e30b3d7941b",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:12.503Z"
+      },
+      "prompt": "futuristic city apartment building block with balconies and glowing signs without letters, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_hover_car",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "neon",
+      "status": "generated",
+      "path": "models/environment/env_hover_car.glb",
+      "fit": {
+        "axis": "max",
+        "size": 3.6
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3518,
+      "bytes": 90692,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.544,
+          -0.629
+        ],
+        "max": [
+          0.946,
+          0.54,
+          0.626
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-dd96-7722-92a2-2f61eea5673a",
+        "refineTaskId": "01a23946-fdf8-71b1-b44f-645cedba6249",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:12.765Z"
+      },
+      "prompt": "retro futuristic hover taxi car without wheels, rounded body, glowing underside, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_street_lamp",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "neon",
+      "status": "generated",
+      "path": "models/environment/env_street_lamp.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3593,
+      "bytes": 82068,
+      "bounds": {
+        "min": [
+          -0.29,
+          -0.951,
+          -0.29
+        ],
+        "max": [
+          0.286,
+          0.945,
+          0.287
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-d2e0-7498-b822-7cc59415181a",
+        "refineTaskId": "01a2394a-4a51-770c-935f-d9d5bf8bf396",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:25:37.926Z"
+      },
+      "prompt": "futuristic street lamp post with glowing ring light, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_dinosaur",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "jurassic",
+      "status": "generated",
+      "path": "models/environment/env_dinosaur.glb",
+      "fit": {
+        "axis": "max",
+        "size": 9
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3650,
+      "bytes": 80072,
+      "bounds": {
+        "min": [
+          -0.327,
+          -0.697,
+          -0.951
+        ],
+        "max": [
+          0.315,
+          0.692,
+          0.948
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23945-e25c-76c0-bcd8-05f297543ec7",
+        "refineTaskId": "01a23947-1f12-717f-a81f-96b6b80b105a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:28.881Z"
+      },
+      "prompt": "friendly cartoon long-neck sauropod dinosaur standing, chunky legs, small head, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_giant_fern",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "jurassic",
+      "status": "generated",
+      "path": "models/environment/env_giant_fern.glb",
+      "fit": {
+        "axis": "max",
+        "size": 5
+      },
+      "collider": "none",
+      "rigged": false,
+      "animations": {},
+      "triangles": 2999,
+      "bytes": 121244,
+      "bounds": {
+        "min": [
+          -0.926,
+          -0.672,
+          -0.893
+        ],
+        "max": [
+          0.936,
+          0.676,
+          0.911
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23946-2fd2-715e-abcd-096b95cb3c1e",
+        "refineTaskId": "01a23947-4d82-7303-abbd-c2a5ec7ff0f9",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:33.679Z"
+      },
+      "prompt": "giant prehistoric fern plant with big curling fronds, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_ruin_pillar",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "jurassic",
+      "status": "generated",
+      "path": "models/environment/env_ruin_pillar.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3492,
+      "bytes": 65124,
+      "bounds": {
+        "min": [
+          -0.319,
+          -0.95,
+          -0.347
+        ],
+        "max": [
+          0.361,
+          0.928,
+          0.341
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23947-7ff7-72a6-8c32-be82e8bc4e9d",
+        "refineTaskId": "01a23947-f738-70c5-9b5d-d96ab452c951",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:41.446Z"
+      },
+      "prompt": "ancient broken stone temple pillar with carvings and vines, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_giant_mushroom",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "jurassic",
+      "status": "generated",
+      "path": "models/environment/env_giant_mushroom.glb",
+      "fit": {
+        "axis": "max",
+        "size": 5
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3620,
+      "bytes": 92204,
+      "bounds": {
+        "min": [
+          -0.942,
+          -0.89,
+          -0.95
+        ],
+        "max": [
+          0.936,
+          0.884,
+          0.946
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-db8c-74ee-ade7-08cfe6127fae",
+        "refineTaskId": "01a2394a-6f37-72e6-8cec-9ef53e9b80ca",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:26:01.975Z"
+      },
+      "prompt": "giant prehistoric mushroom with spotted cap, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_volcanic_rock",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "volcano",
+      "status": "generated",
+      "path": "models/environment/env_volcanic_rock.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3551,
+      "bytes": 90764,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.586,
+          -0.946
+        ],
+        "max": [
+          0.947,
+          0.574,
+          0.938
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-4727-77f6-a29d-0aeee67c749c",
+        "refineTaskId": "01a23949-2f6f-76c3-8833-8b029a4ad6c4",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:25.596Z"
+      },
+      "prompt": "jagged volcanic rock formation with glowing lava cracks, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_dead_tree",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "volcano",
+      "status": "generated",
+      "path": "models/environment/env_dead_tree.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3531,
+      "bytes": 66716,
+      "bounds": {
+        "min": [
+          -0.639,
+          -0.949,
+          -0.561
+        ],
+        "max": [
+          0.635,
+          0.941,
+          0.433
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-473c-7204-a3da-6bc982caa1c5",
+        "refineTaskId": "01a23948-f844-75c9-8707-d82967d998d3",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:23:57.422Z"
+      },
+      "prompt": "charred twisted dead tree with bare branches, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_obsidian_crystal",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "volcano",
+      "status": "generated",
+      "path": "models/environment/env_obsidian_crystal.glb",
+      "fit": {
+        "axis": "max",
+        "size": 3
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3469,
+      "bytes": 62848,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.733,
+          -0.915
+        ],
+        "max": [
+          0.946,
+          0.732,
+          0.911
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2394a-1689-7735-af07-6a61905909c4",
+        "refineTaskId": "01a2394a-fee0-71aa-9d7a-bf4e00c78ac1",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:26:24.858Z"
+      },
+      "prompt": "cluster of sharp obsidian crystals, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_lava_vent",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "volcano",
+      "status": "generated",
+      "path": "models/environment/env_lava_vent.glb",
+      "fit": {
+        "axis": "max",
+        "size": 3
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3636,
+      "bytes": 65792,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.494,
+          -0.918
+        ],
+        "max": [
+          0.946,
+          0.491,
+          0.912
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-a8b8-74e0-80c6-29b09087c0df",
+        "refineTaskId": "01a23949-3cc7-73bd-926d-0d6b7fd9040a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:22.823Z"
+      },
+      "prompt": "small volcanic lava vent cone, crater top, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_lollipop_tree",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "candy",
+      "status": "generated",
+      "path": "models/environment/env_lollipop_tree.glb",
+      "fit": {
+        "axis": "max",
+        "size": 7
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3562,
+      "bytes": 81028,
+      "bounds": {
+        "min": [
+          -0.435,
+          -0.951,
+          -0.118
+        ],
+        "max": [
+          0.431,
+          0.947,
+          0.115
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-a976-71d9-a689-86834e92c800",
+        "refineTaskId": "01a23949-58d5-7295-a41b-2f46cfc01be3",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:28.974Z"
+      },
+      "prompt": "giant swirl lollipop on a striped candy stick, tree sized, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_ice_cream",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "candy",
+      "status": "generated",
+      "path": "models/environment/env_ice_cream.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3650,
+      "bytes": 91288,
+      "bounds": {
+        "min": [
+          -0.424,
+          -0.95,
+          -0.432
+        ],
+        "max": [
+          0.418,
+          0.945,
+          0.429
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-e8ed-71d1-8adf-50c5e5ba5b68",
+        "refineTaskId": "01a23949-600b-73d8-b921-a3b028b3e073",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:31.195Z"
+      },
+      "prompt": "giant ice cream cone with three scoops and cherry on top, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_gumdrop",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "candy",
+      "status": "generated",
+      "path": "models/environment/env_gumdrop.glb",
+      "fit": {
+        "axis": "max",
+        "size": 2.2
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3581,
+      "bytes": 69284,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.683,
+          -0.462
+        ],
+        "max": [
+          0.947,
+          0.681,
+          0.456
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-e9f1-74c1-a3fd-e765fd2a7069",
+        "refineTaskId": "01a23949-99c5-7533-93fe-ab03a462cc16",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:46.293Z"
+      },
+      "prompt": "giant sugar coated gumdrop candy, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_cookie",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "candy",
+      "status": "generated",
+      "path": "models/environment/env_cookie.glb",
+      "fit": {
+        "axis": "max",
+        "size": 4
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3622,
+      "bytes": 82124,
+      "bounds": {
+        "min": [
+          -0.769,
+          -0.951,
+          -0.586
+        ],
+        "max": [
+          0.77,
+          0.947,
+          0.583
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2394a-22d6-72cc-a2d0-970b98e4e493",
+        "refineTaskId": "01a2394a-f069-7627-b0fc-12f912196d4e",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:26:13.177Z"
+      },
+      "prompt": "giant chocolate chip cookie standing on its edge, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_candy_cane",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "candy",
+      "status": "generated",
+      "path": "models/environment/env_candy_cane.glb",
+      "fit": {
+        "axis": "max",
+        "size": 6
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3636,
+      "bytes": 83628,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.951,
+          -0.316
+        ],
+        "max": [
+          0.946,
+          0.947,
+          0.313
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2394a-6ca2-75e5-ae76-3d8197f8364c",
+        "refineTaskId": "01a2394b-1db0-75c7-b4c9-854c7adee30a",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:26:31.961Z"
+      },
+      "prompt": "giant candy cane, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_snow_pine",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "frozen",
+      "status": "generated",
+      "path": "models/environment/env_snow_pine.glb",
+      "fit": {
+        "axis": "max",
+        "size": 8
+      },
+      "collider": "cylinder",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3418,
+      "bytes": 110788,
+      "bounds": {
+        "min": [
+          -0.608,
+          -0.95,
+          -0.629
+        ],
+        "max": [
+          0.616,
+          0.923,
+          0.629
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23948-fae2-7718-9ce7-5a2c1e8489d4",
+        "refineTaskId": "01a23949-a9e7-731e-a70a-beec03b29d5d",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:24:49.435Z"
+      },
+      "prompt": "snowy pine tree with chunky layered branches covered in snow, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_ice_crystal",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "frozen",
+      "status": "generated",
+      "path": "models/environment/env_ice_crystal.glb",
+      "fit": {
+        "axis": "max",
+        "size": 4
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3475,
+      "bytes": 79796,
+      "bounds": {
+        "min": [
+          -0.93,
+          -0.7,
+          -0.95
+        ],
+        "max": [
+          0.923,
+          0.7,
+          0.887
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-1a2e-7757-9f58-fd5113ebf5b3",
+        "refineTaskId": "01a23949-e6ee-7026-9f5a-c14fd7cceef1",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:25:19.210Z"
+      },
+      "prompt": "large cluster of icy blue crystals, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_snowball",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "frozen",
+      "status": "generated",
+      "path": "models/environment/env_snowball.glb",
+      "fit": {
+        "axis": "max",
+        "size": 2.4
+      },
+      "collider": "sphere",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3636,
+      "bytes": 51352,
+      "bounds": {
+        "min": [
+          -0.95,
+          -0.793,
+          -0.948
+        ],
+        "max": [
+          0.946,
+          0.789,
+          0.946
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a23949-5893-7527-bc05-36cbbf721427",
+        "refineTaskId": "01a23949-d059-76c9-826b-3b6577c903e7",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:25:08.099Z"
+      },
+      "prompt": "giant rolling snowball with chunks of ice stuck in it, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    },
+    {
+      "id": "env_igloo",
+      "category": "environment",
+      "kind": "prop",
+      "theme": "frozen",
+      "status": "generated",
+      "path": "models/environment/env_igloo.glb",
+      "fit": {
+        "axis": "max",
+        "size": 5
+      },
+      "collider": "box",
+      "rigged": false,
+      "animations": {},
+      "triangles": 3622,
+      "bytes": 52860,
+      "bounds": {
+        "min": [
+          -0.951,
+          -0.555,
+          -0.951
+        ],
+        "max": [
+          0.947,
+          0.551,
+          0.948
+        ]
+      },
+      "meshy": {
+        "previewTaskId": "01a2394a-978b-71dc-abac-0d3f6fc9cd78",
+        "refineTaskId": "01a2394b-7ecb-7194-9b3d-c60872cbb0bd",
+        "rigTaskId": null,
+        "generatedAt": "2026-12-03T00:26:50.834Z"
+      },
+      "prompt": "cartoon igloo made of ice blocks, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
+      "source": "Meshy AI text-to-3D (generated for this project)"
+    }
+  ]
+}

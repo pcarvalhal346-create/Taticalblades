@@ -1,0 +1,32 @@
+{
+  "name": "turbo-maniacs",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TURBO MANIACS — original 3D arcade kart racer for the browser (three.js + Rapier).",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "meshy:generate": "node scripts/meshy/generate.mjs",
+    "meshy:status": "node scripts/meshy/generate.mjs --status",
+    "assets:optimize": "node scripts/asset-optimization/optimize.mjs",
+    "assets:manifest": "node scripts/asset-optimization/build-manifest.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.2"
+  }
+}
