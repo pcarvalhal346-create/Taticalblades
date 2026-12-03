@@ -246,7 +246,7 @@ input[type='range'] { width: 100%; accent-color: var(--amber); min-height: 44px;
 
 /* ───────────── HUD ───────────── */
 .hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--display); }
-.hud button, .hud .touch { pointer-events: auto; }
+.hud button { pointer-events: auto; }
 .hud-player { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .hud-split .hud-player { bottom: auto; }
 .hud-split .hud-player.p0 { border-bottom: 3px solid #000; }
@@ -352,4 +352,9 @@ input[type='range'] { width: 100%; accent-color: var(--amber); min-height: 44px;
   .logo { display: none; }
   .char-layout { flex-direction: row; }
   .char-left { max-height: 100%; overflow-y: auto; }
+}
+@media (max-height: 640px) {
+  .results { gap: 6px; }
+  .results .rt-row { padding: 4px 10px; }
+  .screen-title.big { font-size: 26px; }
 }

@@ -72,9 +72,11 @@ class ParticlePool {
         varying vec3 vColor; varying float vAlpha;
         uniform float scale;
         void main() {
-          vColor = color; vAlpha = alpha;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * scale / max(1.0, -mv.z);
+          vColor = color;
+          // fade out particles right in front of the lens (no screen-filling blobs)
+          vAlpha = alpha * smoothstep(1.5, 7.0, -mv.z);
+          gl_PointSize = min(size * scale / max(1.0, -mv.z), scale * 0.35);
           gl_Position = projectionMatrix * mv;
         }
       `,
