@@ -128,7 +128,8 @@ export function characterSelect(o: CharSelectOptions): HTMLElement {
       el('span', { class: 'cc-spec', text: unlocked ? def.specialty : 'LOCKED' }),
     );
     card.addEventListener('focus', () => show(def));
-    card.addEventListener('mouseenter', () => show(def));
+    // hover moves focus too, so the hovered card and the keyboard/gamepad focus never disagree
+    card.addEventListener('mouseenter', () => card.focus({ preventScroll: true }));
     card.addEventListener('click', () => {
       audio.unlock();
       if (!unlocked || taken) {

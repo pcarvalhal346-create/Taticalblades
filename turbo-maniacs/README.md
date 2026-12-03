@@ -24,7 +24,7 @@ O `dist/` é estático (`base: './'`) e pode ser alojado em qualquer servidor es
 
 ### Pipeline de assets Meshy (offline, opcional)
 
-Os 56 modelos já estão gerados e incluídos em `public/models/`. Só é preciso correr o pipeline para regenerar ou acrescentar assets:
+Os 64 modelos já estão gerados e incluídos em `public/models/`. Só é preciso correr o pipeline para regenerar ou acrescentar assets:
 
 ```bash
 export MESHY_API_KEY=...            # nunca fazer commit, nunca enviar para o frontend
@@ -59,8 +59,11 @@ No ecrã dividido, o jogador 1 usa WASD, Space, L-Shift, E, Q e R. O jogador 2 u
 
 ## Conteúdo
 
-- **8 personagens**, cada um com o seu kart: Nitro Jack, Luna Volt, Rocco, Gizmo, Captain Fang, Vex, Blaze e Doom Kid.
-  - Estatísticas (velocidade, aceleração, manobrabilidade, peso, turbo, drift) somam o mesmo total; há um teste que o garante.
+- **12 personagens**, cada uma com o seu kart:
+  - Skull Punk, Orange Hair, Teal Pigtail e Purple Hair: recriações dos pilotos e karts do dono do projeto (ver "Assets 3D");
+  - Nitro Jack, Luna Volt, Rocco, Gizmo, Captain Fang, Vex, Blaze e Doom Kid.
+  - As 5 estatísticas principais (velocidade, aceleração, manobrabilidade, peso, turbo) somam o mesmo total; o drift é um modificador à parte. Há um teste que o garante.
+  - A grelha tem 8 karts: os adversários são sorteados entre as personagens disponíveis e, no Grande Prémio, mantêm-se nas 4 corridas.
   - Vex desbloqueia ao terminar a Sunshine Cup; Doom Kid ao terminar a Fire & Ice Cup.
 - **6 pistas** (splines com terreno, atalhos, perigos e minimapa):
 
@@ -107,7 +110,7 @@ src/
   physics/     PhysicsWorld (Rapier: chão, paredes, perigos, karts cinemáticos)
   vehicles/    KartPhysics (controlador arcade determinístico a 60 Hz), KartVisual
                (rodas independentes, suspensão, pintura, condutor sentado)
-  characters/  roster (8 personagens), CharacterRig (poses procedimentais)
+  characters/  roster (12 personagens), CharacterRig (poses procedimentais)
   tracks/      TrackPath (spline), TrackLayout, TrackBuilder (malha, paredes,
                terreno, adereços), LapTracker, Hazards, trackDefs (6 pistas)
   ai/          AIDriver (escreve apenas o input do kart, como um jogador)
@@ -141,13 +144,15 @@ Princípios de implementação:
 
 ## Assets 3D (Meshy)
 
-Os **56 modelos foram realmente gerados com a API Meshy** (text-to-3D preview → refine com texturas PBR → rigging nas personagens) e gastaram 1165 créditos. Cada task id está registado em `scripts/meshy/state.json`, e `public/assets/manifest.json` indica `generated: 56`, `missing: []`.
+Os **64 modelos foram realmente gerados com a API Meshy** (text-to-3D preview → refine com texturas PBR → rigging nas personagens) e gastaram 1425 créditos. Cada task id está registado em `scripts/meshy/state.json`, e `public/assets/manifest.json` indica `generated: 64`, `missing: []`.
 
-- 8 karts e 2 rodas; 8 personagens, cada uma com 2 animações (walking/running) do auto-rigging Meshy; 6 itens e 1 troféu; 31 adereços e perigos de cenário.
+- 12 karts e 2 rodas; 12 personagens, cada uma com 2 animações (walking/running) do auto-rigging Meshy; 6 itens e 1 troféu; 31 adereços e perigos de cenário.
 - **Otimização** (glTF-Transform): normalização de escala e orientação, centragem e pivot, *weld*/*simplify* para o orçamento de triângulos e texturas em WebP redimensionadas. Os dados de colisão (caixa/esfera/cilindro) ficam no manifesto.
 - **Rodas independentes:** `split-kart-wheels.mjs` deteta as rodas no mesh gerado e separa-as em nós próprios, que giram, viram e têm suspensão.
 - Os modelos nunca são gerados durante o jogo e a chave da API nunca chega ao frontend.
 - Se um GLB faltar, o jogo usa um *placeholder* procedimental (`assets/placeholders.ts`) e continua jogável.
+
+**Pilotos e karts do dono do projeto.** Os modelos originais (Purple Skull, Blue Turbo, Red Flame e Orange Wrench Kart; Skull Punk, Teal Pigtail, Purple Hair e Orange Hair Racer) foram feitos no Meshy a partir de imagens, e os downloads já tinham expirado. Só os nomes eram recuperáveis, por isso estes 8 modelos são **novas interpretações** geradas por texto a partir desses nomes, não cópias dos originais. Os karts ainda não têm o estilo do Red Flame original (buggy robusto, pneus grandes, escapes enormes). Para os substituir pelos originais: copiar cada GLB original para `scripts/.cache/raw/<id>.glb` (por exemplo `kart_red_flame.glb`), correr `npm run assets:optimize`, depois `node scripts/asset-optimization/split-kart-wheels.mjs --only <id>` e `npm run assets:manifest`, e verificar no showroom a posição do piloto (`KART_SEATS` em `src/vehicles/KartVisual.ts`).
 
 Peculiaridades conhecidas (o Meshy não seguiu o prompt à risca):
 
@@ -179,7 +184,7 @@ Peculiaridades conhecidas (o Meshy não seguiu o prompt à risca):
 
 **No browser** (Chromium headless com renderização por software, via Playwright)
 - Arranque, menus e showroom 3D, sem erros de página.
-- Os 56 modelos carregam e todos os karts apontam para a frente.
+- Os 64 modelos carregam e todos os karts apontam para a frente.
 - Corridas completas com 8 karts IA nas 6 pistas, com ~0.18 ms por passo de simulação, raros respawns e sem karts presos permanentemente.
 - Controlos por teclado:
   - rocket start, aceleração, viragem, drift, item e nitro;

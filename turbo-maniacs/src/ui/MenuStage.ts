@@ -218,10 +218,18 @@ export class MenuStage {
     const portrait = aspect < 1;
     const wide = this.focus === 'wide';
     const dist = (portrait ? 12 : 8.6) + (wide ? 0.8 : 0);
-    // shift the stage right in landscape so the left-hand menu panel doesn't cover it
-    const shift = portrait ? 0 : wide ? -1.6 : -1.9;
-    this.camera.position.set(shift, portrait ? 3.6 : 2.6, dist);
-    this.camera.lookAt(shift, portrait ? 0.3 : 0.65, 0);
+    // shift the stage right in landscape so the left-hand menu panel doesn't cover it:
+    // aim the turntable at a fraction of the screen width (further right on short
+    // phone-landscape screens, where the panels take most of the width)
+    const shortLandscape = !portrait && this.gfx.height <= 500;
+    const target = portrait ? 0.5 : shortLandscape ? 0.8 : wide ? 0.65 : 0.68;
+    const halfWidth = Math.tan((this.camera.fov * Math.PI) / 360) * dist * aspect;
+    const shift = -(target - 0.5) * 2 * halfWidth;
+    // in portrait the menus fill the lower part of the screen: lift the turntable
+    // into the top fifth by translating the camera down (same view direction)
+    const lift = portrait ? 0.3 * 2 * Math.tan((this.camera.fov * Math.PI) / 360) * dist : 0;
+    this.camera.position.set(shift, (portrait ? 3.6 : 2.6) - lift, dist);
+    this.camera.lookAt(shift, (portrait ? 0.3 : 0.65) - lift, 0);
     this.sky.follow(this.camera.position);
     this.gfx.render(this.scene, this.camera);
   }
