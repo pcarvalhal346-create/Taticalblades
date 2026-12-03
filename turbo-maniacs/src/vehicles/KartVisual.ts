@@ -23,12 +23,12 @@ import { damp, lerp } from '../utils/math';
 
 /** Seat placement per kart chassis (kart space: +Z forward, metres). Tuned visually. */
 export const KART_SEATS: Record<string, { z: number; y: number; scale: number }> = {
-  kart_nitro_jack: { z: -0.32, y: 0.36, scale: 0.78 },
+  kart_nitro_jack: { z: -0.02, y: 0.5, scale: 0.78 },
   kart_luna_volt: { z: -0.3, y: 0.36, scale: 0.78 },
   kart_rocco: { z: -0.25, y: 0.42, scale: 0.86 },
   kart_gizmo: { z: -0.3, y: 0.42, scale: 0.8 },
   kart_captain_fang: { z: -0.05, y: 0.5, scale: 0.8 },
-  kart_vex: { z: 0.0, y: 0.72, scale: 0.8 },
+  kart_vex: { z: 0.0, y: 0.84, scale: 0.8 },
   kart_blaze: { z: -0.2, y: 0.42, scale: 0.8 },
   kart_doom_kid: { z: -0.35, y: 0.33, scale: 0.8 },
 };

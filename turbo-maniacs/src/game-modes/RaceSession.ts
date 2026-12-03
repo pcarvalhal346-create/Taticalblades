@@ -169,6 +169,8 @@ export class RaceSession {
   private finishOrder = 0;
   private outroTime = 0;
   onFinish: ((r: RaceResult) => void) | null = null;
+  /** Demo / testing: humans are driven by the AI. */
+  autopilot = false;
 
   constructor(
     readonly config: RaceConfig,
@@ -345,7 +347,7 @@ export class RaceSession {
     this.clock += dt;
     // human input (sampled once per frame, used by every step of this frame)
     for (const h of this.humans) {
-      if (h.finished) continue;
+      if (h.finished || this.autopilot) continue;
       const { camera } = this.input.poll(h.human, h.input);
       if (camera) {
         const c = this.cams[h.human]!;
@@ -397,7 +399,7 @@ export class RaceSession {
     this.world.leaderHumanScore = hs;
 
     for (const r of this.racers) {
-      if (r.ai && (r.human < 0 || r.finished)) r.ai.update(dt, this.world);
+      if (r.ai && (r.human < 0 || r.finished || this.autopilot)) r.ai.update(dt, this.world);
       this.stepRacer(r, dt);
     }
     this.physics.step();
@@ -820,6 +822,11 @@ export class RaceSession {
     audio.silenceEngines();
     this.onFinish?.(this.result);
     void this.finishOrder;
+  }
+
+  enableAutopilot(): void {
+    this.autopilot = true;
+    for (const h of this.humans) if (!h.ai) h.ai = new AIDriver(h, this.layout, 'hard', createRng(h.id + 99));
   }
 
   /** Abort early (quit from pause). */

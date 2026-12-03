@@ -7,7 +7,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
-    chunkSizeWarningLimit: 2600,
+    // rapier3d-compat inlines its WASM (~4.3 MB, 1.7 MB gzipped)
+    chunkSizeWarningLimit: 4500,
     rollupOptions: {
       output: {
         manualChunks(id: string) {
