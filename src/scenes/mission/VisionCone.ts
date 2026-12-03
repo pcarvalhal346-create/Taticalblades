@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import { castRay, type Solid } from '../../game/mission/geometry';
-import type { Npc } from '../../game/mission/Npc';
+import type { AlertPhase, Npc } from '../../game/mission/Npc';
 
 const SEGMENTS = 28;
 const CALM = new Color('#cfd6dd');
@@ -35,12 +35,13 @@ export class VisionCone {
     this.mesh.name = `cone:${npc.id}`;
   }
 
-  update(): void {
+  /** @param phase compound alert phase: caution/alert widen every cone (as in Npc.step), alert tints it */
+  update(phase: AlertPhase = 'normal'): void {
     const n = this.npc;
     this.mesh.visible = n.active;
     if (!this.mesh.visible) return;
     const cfg = n.perception;
-    const range = cfg.viewDistance * (n.alarmed ? 1.2 : 1);
+    const range = cfg.viewDistance * (n.alarmed || phase !== 'normal' ? 1.2 : 1);
     const half = cfg.fovHalf;
     const p = this.positions;
     const y = 0.04;
@@ -60,7 +61,7 @@ export class VisionCone {
     (this.mesh.geometry.attributes.position as BufferAttribute).needsUpdate = true;
 
     const d = n.detection;
-    if (n.state === 'alerted') this.tint.copy(ALERT);
+    if (n.state === 'alerted' || n.state === 'spotting' || phase === 'alert') this.tint.copy(ALERT);
     else this.tint.copy(CALM).lerp(WARY, Math.min(1, d * 2.5));
     const c = this.colors;
     const centreAlpha = 0.3 + d * 0.25;

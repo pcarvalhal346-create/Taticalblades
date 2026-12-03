@@ -112,6 +112,8 @@ export class MissionRunner {
       onPause: () => this.pause(),
       onFocus: () => this.toggleFocus(),
       onMove: (index) => this.chooseMove(index),
+      onCarry: () => this.act(() => scene.toggleCarry()),
+      onThrow: () => this.act(() => scene.throwDistraction()),
       onCrouch: () => {
         if (this.input) this.input.crouch = !this.input.crouch;
       },
@@ -130,6 +132,8 @@ export class MissionRunner {
         if (action === 'pause') this.pause();
         else if (action === 'crouch') this.input!.crouch = !this.input!.crouch;
         else if (action === 'focus') this.toggleFocus();
+        else if (action === 'carry') this.act(() => scene.toggleCarry());
+        else if (action === 'throw') this.act(() => scene.throwDistraction());
         else if (scene.sim.status === 'focus') this.toggleFocus();
         else this.pause();
       },
@@ -174,6 +178,10 @@ export class MissionRunner {
     this.launch(level, true);
   }
 
+  private act(fn: () => boolean): void {
+    if (fn()) this.deps.engine.invalidate();
+  }
+
   private toggleFocus(): void {
     if (!this.scene?.toggleFocus()) return;
     this.deps.engine.invalidate();
@@ -198,6 +206,23 @@ export class MissionRunner {
         break;
       case 'body-found':
         hud.notify('A body was discovered', 'warn');
+        break;
+      case 'focus-open':
+        if (e.counter) hud.flash('neutral');
+        break;
+      case 'alarm':
+        hud.notify('Alarm! Break line of sight and hide', 'warn');
+        break;
+      case 'phase':
+        if (e.phase === 'caution') hud.notify('Caution: guards are on edge', 'warn');
+        else if (e.phase === 'normal') hud.notify('Back to normal', 'ok');
+        this.deps.bus.emit('MISSION_PHASE_CHANGED', { missionId: level.id, phase: e.phase });
+        break;
+      case 'radio-missed':
+        hud.notify('A guard missed a radio check-in', 'warn');
+        break;
+      case 'body-hidden':
+        hud.notify('Body hidden', 'ok');
         break;
       case 'takedown-impact': {
         const blood = e.outcome === 'eliminate' && this.deps.settings.get().bloodEffects;

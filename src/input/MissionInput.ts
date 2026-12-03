@@ -4,7 +4,7 @@ export interface MissionInputCallbacks {
   /** Look delta in pixels (already accumulated). */
   onLook: (dx: number, dy: number) => void;
   /** focus: open/close focus mode; back: close focus or pause (Esc). */
-  onAction: (action: 'focus' | 'back' | 'pause' | 'crouch') => void;
+  onAction: (action: 'focus' | 'back' | 'pause' | 'crouch' | 'carry' | 'throw') => void;
   /** Choose the candidate's move at this index (keys 1–4). */
   onMove: (index: number) => void;
   /** Pointer lock was lost (Esc on desktop): the game should pause. */
@@ -32,7 +32,8 @@ interface Stick {
  * Mission controls. Touch: left half = floating joystick (push to the edge to
  * run), right half = drag to look; buttons are separate DOM elements.
  * Desktop: WASD/arrows, Shift run, C/Ctrl crouch, mouse look with pointer
- * lock, E focus, 1–4 choose a move, Esc close focus / pause, P pause.
+ * lock, E focus, 1–4 choose a move, F carry/drop a body, G throw a bolt,
+ * Esc close focus / pause, P pause.
  */
 export class MissionInput {
   /** Crouch toggle state (the HUD button and C key flip it). */
@@ -201,7 +202,9 @@ export class MissionInput {
     if (e.repeat) return;
     this.keys.add(e.code);
     if (e.code === 'KeyC' || e.code === 'ControlLeft') this.callbacks.onAction('crouch');
-    else if (e.code === 'KeyE' || e.code === 'KeyF') this.callbacks.onAction('focus');
+    else if (e.code === 'KeyE') this.callbacks.onAction('focus');
+    else if (e.code === 'KeyF') this.callbacks.onAction('carry');
+    else if (e.code === 'KeyG') this.callbacks.onAction('throw');
     else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) this.callbacks.onMove(Number(e.code.slice(-1)) - 1);
     else if (e.code === 'Escape') this.callbacks.onAction('back');
     else if (e.code === 'KeyP') this.callbacks.onAction('pause');

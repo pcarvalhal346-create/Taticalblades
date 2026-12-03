@@ -22,6 +22,10 @@ export interface MissionHudCallbacks {
   onFocus: () => void;
   /** Choose the candidate's move at this index. */
   onMove: (index: number) => void;
+  /** Pick up / drop / hide a body. */
+  onCarry: () => void;
+  /** Throw a distraction. */
+  onThrow: () => void;
   onCrouch: () => void;
   onSettings: (patch: Partial<MissionHudSettings>) => void;
 }
@@ -54,7 +58,14 @@ export class MissionHud {
   private readonly flashLayer: HTMLDivElement;
   private readonly toasts: HTMLDivElement;
   private readonly panel: HTMLDivElement;
-  private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1 };
+  private readonly phaseBadge: HTMLSpanElement;
+  private readonly lightTag: HTMLSpanElement;
+  private readonly radio: HTMLDivElement;
+  private readonly carryButton: HTMLButtonElement;
+  private readonly carryLabel: HTMLSpanElement;
+  private readonly throwButton: HTMLButtonElement;
+  private readonly throwLabel: HTMLSpanElement;
+  private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1, phase: '', radio: '', light: '', carry: '', throw: '' };
 
   constructor(host: HTMLElement, private readonly level: LevelDefinition, private readonly knife: KnifeDefinition, private readonly cb: MissionHudCallbacks) {
     const touch = TOUCH();
@@ -98,6 +109,22 @@ export class MissionHud {
       on: { pointerdown: (e) => e.stopPropagation(), click: () => cb.onCrouch() },
     }, [el('span', { text: 'CROUCH' }), touch ? null : el('kbd', { text: 'C' })]);
 
+    this.phaseBadge = el('span', { class: 'tb-mission__phase tb-mono', attrs: { hidden: true, role: 'status' } });
+    this.lightTag = el('span', { class: 'tb-mission__light' });
+    this.radio = el('div', { class: 'tb-mission__radio tb-mono', attrs: { hidden: true } });
+    this.carryLabel = el('span', { text: 'CARRY' });
+    this.carryButton = el('button', {
+      class: 'tb-mission__action tb-mission__action--carry',
+      attrs: { type: 'button', hidden: true, 'aria-label': 'Carry or drop a body' },
+      on: { pointerdown: stop, click: () => cb.onCarry() },
+    }, [this.carryLabel, touch ? null : el('kbd', { text: 'F' })]);
+    this.throwLabel = el('span', { text: 'THROW' });
+    this.throwButton = el('button', {
+      class: 'tb-mission__action tb-mission__action--throw',
+      attrs: { type: 'button', 'aria-label': 'Throw a bolt to distract guards' },
+      on: { pointerdown: stop, click: () => cb.onThrow() },
+    }, [this.throwLabel, touch ? null : el('kbd', { text: 'G' })]);
+
     this.flashLayer = el('div', { class: 'tb-mission__flash' });
     this.toasts = el('div', { class: 'tb-mission__toasts', attrs: { 'aria-live': 'polite' } });
     this.panel = el('div', { class: 'tb-mission__overlay', attrs: { hidden: true } });
@@ -105,10 +132,14 @@ export class MissionHud {
     this.root = el('div', { class: 'tb-mission', attrs: { 'data-touch': touch ? 'on' : 'off' } }, [
       this.surface,
       el('div', { class: 'tb-mission__crosshair', attrs: { 'aria-hidden': 'true' } }),
-      el('div', { class: 'tb-mission__top' }, [el('div', { class: 'tb-mission__brief' }, [this.objective, this.timer]), this.meter, pauseButton]),
+      el('div', { class: 'tb-mission__top' }, [
+        el('div', { class: 'tb-mission__brief' }, [this.objective, this.timer, this.radio]),
+        el('div', { class: 'tb-mission__status' }, [this.meter, el('div', { class: 'tb-mission__status-row' }, [this.lightTag, this.phaseBadge])]),
+        pauseButton,
+      ]),
       this.toasts,
       this.prompt,
-      el('div', { class: 'tb-mission__actions' }, [this.focusButton, this.crouchButton]),
+      el('div', { class: 'tb-mission__actions' }, [this.focusButton, this.carryButton, this.throwButton, this.crouchButton]),
       this.focusPanel,
       el('div', { class: 'tb-mission__placeholder', text: `PROTOTYPE · ${knife.name} · placeholder models` }),
       this.flashLayer,
@@ -137,7 +168,7 @@ export class MissionHud {
       this.meter.setAttribute('aria-valuenow', String(meter));
     }
     const canAct = s.status === 'playing' || s.status === 'focus';
-    const moves = canAct && s.context ? `${s.status}|${s.context}|${s.candidateIsTarget}|${s.candidateStunned}|${s.moves.map((m) => m.id).join(',')}` : '';
+    const moves = canAct && s.context ? `${s.status}|${s.counter}|${s.context}|${s.candidateIsTarget}|${s.candidateStunned}|${s.moves.map((m) => m.id).join(',')}` : '';
     if (moves !== last.moves) {
       last.moves = moves;
       this.renderActions(s);
@@ -146,6 +177,42 @@ export class MissionHud {
     if (focus !== last.focus) {
       last.focus = focus;
       this.focusTimer.style.transform = `scaleX(${s.focus})`;
+    }
+    const phase = s.phase === 'normal' ? '' : `${s.phase === 'alert' ? 'ALERT' : 'CAUTION'} ${formatMissionTime(Math.ceil(s.phaseLeft))}`;
+    if (phase !== last.phase) {
+      last.phase = phase;
+      this.phaseBadge.hidden = !phase;
+      this.phaseBadge.textContent = phase;
+      this.phaseBadge.dataset.phase = s.phase;
+      this.root.dataset.phase = s.phase;
+    }
+    const radio = s.radio >= 0 ? `RADIO CHECK-IN ${formatMissionTime(Math.ceil(s.radio))}` : '';
+    if (radio !== last.radio) {
+      last.radio = radio;
+      this.radio.hidden = !radio;
+      this.radio.textContent = radio;
+      this.radio.title = radio ? 'A downed guard will miss the next radio check-in' : '';
+    }
+    const light = s.light < 0.5 ? 'shadow' : 'lit';
+    if (light !== last.light) {
+      last.light = light;
+      this.lightTag.dataset.level = light;
+      this.lightTag.textContent = light === 'shadow' ? 'In shadow' : 'Lit';
+    }
+    const carry = s.carry ?? '';
+    if (carry !== last.carry) {
+      last.carry = carry;
+      this.carryButton.hidden = !carry;
+      this.carryButton.dataset.action = carry;
+      this.carryLabel.textContent = carry === 'hide' ? 'HIDE BODY' : carry === 'drop' ? 'DROP' : 'CARRY';
+    }
+    const canThrow = s.status === 'playing' && s.carry !== 'drop' && s.carry !== 'hide';
+    const throwKey = `${s.throwables}|${canThrow}`;
+    if (throwKey !== last.throw) {
+      last.throw = throwKey;
+      this.throwLabel.textContent = `THROW ×${s.throwables}`;
+      this.throwButton.disabled = !canThrow || s.throwables <= 0;
+      this.throwButton.hidden = !canThrow;
     }
     if (s.crouched !== last.crouched) {
       last.crouched = s.crouched;
@@ -166,12 +233,12 @@ export class MissionHud {
     this.prompt.hidden = !ctx || inFocus;
     this.prompt.textContent = ctx ? this.promptText(ctx, s) : '';
     this.focusPanel.hidden = !inFocus;
-    this.root.dataset.focus = inFocus ? 'on' : 'off';
+    this.root.dataset.focus = inFocus ? (s.counter ? 'counter' : 'on') : 'off';
     if (!inFocus) {
       this.focusMoves.replaceChildren();
       return;
     }
-    this.focusTitle.textContent = `Focus · ${this.promptText(ctx, s)}`;
+    this.focusTitle.textContent = s.counter ? 'Counter · you have been spotted' : `Focus · ${this.promptText(ctx, s)}`;
     const touch = TOUCH();
     this.focusMoves.replaceChildren(
       ...s.moves.map((m, i) =>
@@ -211,12 +278,12 @@ export class MissionHud {
   showBriefing(): void {
     const touch = TOUCH();
     const controls = touch
-      ? [['Move', 'Left side: drag (push to the edge to run)'], ['Look', 'Right side: drag'], ['Crouch', 'CROUCH button — silent, harder to see'], ['Takedown', 'Close in, tap TAKEDOWN / DISARM, then pick a move while time slows']]
-      : [['Move', 'W A S D · Shift to run'], ['Look', 'Mouse (click to capture)'], ['Crouch', 'C — silent, harder to see'], ['Takedown', 'E focus (time slows) · 1–4 pick a move'], ['Pause', 'P · Esc closes focus or pauses']];
+      ? [['Move', 'Left side: drag (push to the edge to run)'], ['Look', 'Right side: drag'], ['Crouch', 'CROUCH button — silent, harder to see'], ['Takedown', 'Close in, tap TAKEDOWN / DISARM, then pick a move while time slows'], ['Bodies', 'CARRY a body to a dashed circle by a bin, then HIDE BODY'], ['Distract', 'THROW a bolt: guards go to check the noise']]
+      : [['Move', 'W A S D · Shift to run'], ['Look', 'Mouse (click to capture)'], ['Crouch', 'C — silent, harder to see'], ['Takedown', 'E focus (time slows) · 1–4 pick a move'], ['Bodies', 'F carry / drop · drop in a dashed circle to hide'], ['Distract', 'G throw a bolt along your view'], ['Pause', 'P · Esc closes focus or pauses']];
     const k = this.knife;
     const ctxLabel: Record<MoveContext, string> = { rear: 'from behind', front: 'face to face' };
     this.openPanel([
-      el('span', { class: 'tb-label', text: 'Operation · Prototype M2' }),
+      el('span', { class: 'tb-label', text: 'Operation · Prototype M3' }),
       el('h2', { class: 'tb-mission__title', text: this.level.name }),
       el('p', { text: this.level.briefing }),
       el('div', { class: 'tb-mission__loadout' }, [
@@ -225,7 +292,7 @@ export class MissionHud {
         el('ul', { class: 'tb-mission__moves' }, k.moves.map((m) => el('li', { attrs: { 'data-outcome': m.outcome } }, [el('span', { text: m.name }), el('small', { text: `${ZONE_LABEL[m.zone]} · ${OUTCOME_LABEL[m.outcome]} · ${ctxLabel[m.context]}` })]))),
       ]),
       el('dl', { class: 'tb-kv tb-kv--compact' }, controls.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
-      el('p', { class: 'tb-muted', text: 'Grey-box prototype: figures and knife models are placeholders. Getting fully detected ends the mission. A disarmed guard raises the alarm when it recovers.' }),
+      el('p', { class: 'tb-muted', text: 'Grey-box prototype: figures and knife models are placeholders. Full detection gives you a short counter window; miss it and the alarm sends everyone hunting. Get caught during the alert and the mission fails. Shadows make you harder to see at range.' }),
       touch ? el('p', { class: 'tb-muted tb-mission__rotate', text: 'Landscape orientation recommended.' }) : null,
       el('div', { class: 'tb-actions' }, [
         el('button', { class: 'tb-btn tb-btn--primary', attrs: { type: 'button' }, text: 'Deploy', on: { click: () => this.cb.onStart() } }),
@@ -265,6 +332,11 @@ export class MissionHud {
       ['Eliminated', String(stats.eliminated)],
       ['Neutralised', String(stats.neutralized)],
       ['Disarms', String(stats.disarms)],
+      ['Counters', String(stats.counters)],
+      ['Alarms', String(stats.alarms)],
+      ['Bodies hidden', String(stats.bodiesHidden)],
+      ['Missed check-ins', String(stats.radioMissed)],
+      ['Bolts thrown', String(stats.distractions)],
       ['Times spotted', String(stats.spotted)],
       ['Bodies found', String(stats.bodiesFound)],
       ['Noise heard', String(stats.heard)],
@@ -274,7 +346,7 @@ export class MissionHud {
       el('span', { class: 'tb-label', text: outcome.completed ? 'Mission complete' : 'Mission failed' }),
       el('h2', { class: 'tb-mission__title tb-mission__rank', attrs: { 'data-rank': rating.rank }, text: RANK_LABEL[rating.rank].toUpperCase() }),
       outcome.completed ? null : el('p', { text: outcome.reason }),
-      el('dl', { class: 'tb-kv tb-kv--compact' }, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { class: 'tb-mono', text: v })])),
+      el('dl', { class: 'tb-kv tb-kv--compact tb-mission__stats' }, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { class: 'tb-mono', text: v })])),
       rating.notes.length && outcome.completed ? el('p', { class: 'tb-muted', text: rating.notes.join(' · ') }) : null,
       el('div', { class: 'tb-actions' }, [
         el('button', { class: 'tb-btn tb-btn--primary', attrs: { type: 'button' }, text: outcome.completed ? 'Play again' : 'Retry', on: { click: () => this.cb.onRestart() } }),

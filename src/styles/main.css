@@ -2897,6 +2897,76 @@ a {
 .tb-mission__meter[data-level='high'] .tb-label {
   color: var(--danger);
 }
+/* ---- Stealth status (M3): light, alert phase, radio */
+.tb-mission__status {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.tb-mission__status-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tb-mission__light,
+.tb-mission__phase {
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(11, 12, 14, 0.55);
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+}
+.tb-mission__light[data-level='lit'] {
+  color: var(--amber-hi);
+  border-color: rgba(212, 152, 60, 0.5);
+}
+.tb-mission__phase[hidden] {
+  display: none;
+}
+.tb-mission__phase[data-phase='caution'] {
+  color: var(--amber-hi);
+  border-color: var(--amber);
+}
+.tb-mission__phase[data-phase='alert'] {
+  color: #fff;
+  background: rgba(208, 100, 79, 0.55);
+  border-color: var(--danger);
+}
+.tb-mission__radio {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--amber-hi);
+}
+.tb-mission__radio[hidden] {
+  display: none;
+}
+.tb-mission[data-phase='alert'] .tb-mission__brief {
+  border-left-color: var(--danger);
+}
+.tb-mission__action--carry[data-action='hide'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.tb-mission__action--throw:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tb-mission[data-focus='counter']::after {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(120, 24, 16, 0.6) 100%);
+}
+.tb-mission[data-focus='counter'] .tb-focus__head .tb-label {
+  color: var(--danger);
+}
+.tb-mission[data-focus='counter'] .tb-focus__timer-fill {
+  background: var(--danger);
+}
+.tb-mission[data-focus='counter'] .tb-mission__actions {
+  opacity: 0;
+  pointer-events: none;
+}
 .tb-mission__icon {
   pointer-events: auto;
   width: var(--tap);
@@ -3087,8 +3157,8 @@ a {
 .tb-mission__overlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  /* flex + auto margins (not grid centring) so a tall card scrolls from its top */
+  display: flex;
   padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
   overflow-y: auto;
   background: rgba(11, 12, 14, 0.62);
@@ -3096,6 +3166,7 @@ a {
 }
 .tb-mission__card {
   width: min(540px, 100%);
+  margin: auto;
   display: grid;
   gap: 12px;
   padding: 20px;
@@ -3105,6 +3176,13 @@ a {
 }
 .tb-mission__card p {
   margin: 0;
+}
+/* Results (M3 adds rows): two key/value columns where there is width */
+@media (min-width: 480px) {
+  .tb-mission__stats {
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 18px;
+  }
 }
 .tb-mission__card .tb-btn {
   min-height: var(--tap);

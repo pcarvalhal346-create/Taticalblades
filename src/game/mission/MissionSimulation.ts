@@ -1,9 +1,9 @@
-import { angleDiff, clamp, forwardX, forwardZ, moveCircle, pointInRect, wrapAngle, yawTowards, type Circle, type Vec2 } from './geometry';
+import { angleDiff, castRay, clamp, distance, forwardX, forwardZ, moveCircle, pointInRect, turnTowards, wrapAngle, yawTowards, type Circle, type Vec2 } from './geometry';
 import { resolveKnife, type KnifeDefinition, type MoveContext, type MoveOutcome, type ResolvedMove } from './knives';
 import type { LevelDefinition } from './level';
 import { NavGrid } from './navigation';
-import { Npc, NPC_TUNING } from './Npc';
-import { noiseRadius, type Gait, type Stance } from './perception';
+import { Npc, NPC_TUNING, type AlertPhase } from './Npc';
+import { lightAt, noiseRadius, type Gait, type Stance } from './perception';
 import { approachContext, movesFor, takedownAnchor } from './takedowns';
 
 /** Player control for one step (produced by the input layer). */
@@ -31,17 +31,32 @@ export interface MissionStats {
   bodiesFound: number;
   /** Times an NPC reacted to movement noise. */
   heard: number;
+  /** Alarms raised (Phase M3). */
+  alarms: number;
+  bodiesHidden: number;
+  /** Radio check-ins missed by downed guards. */
+  radioMissed: number;
+  distractions: number;
+  /** Detections turned around in the counter window. */
+  counters: number;
 }
 
 export type MissionEvent =
   | { type: 'spotted'; npcId: string }
   | { type: 'heard'; npcId: string }
   | { type: 'body-found'; npcId: string; bodyId: string }
-  | { type: 'focus-open'; npcId: string }
+  | { type: 'focus-open'; npcId: string; counter: boolean }
   | { type: 'focus-close' }
   | { type: 'takedown-start'; npcId: string; moveId: string; outcome: MoveOutcome; target: boolean }
   | { type: 'takedown-impact'; npcId: string; moveId: string; outcome: MoveOutcome; target: boolean }
   | { type: 'takedown-end'; npcId: string; moveId: string; outcome: MoveOutcome }
+  | { type: 'alarm'; npcId: string }
+  | { type: 'phase'; phase: AlertPhase }
+  | { type: 'radio-missed'; npcId: string }
+  | { type: 'carry'; npcId: string; carrying: boolean }
+  | { type: 'body-hidden'; npcId: string }
+  | { type: 'throw' }
+  | { type: 'distraction'; x: number; z: number; radius: number }
   | { type: 'objective'; id: 'target' | 'extract' }
   | { type: 'complete' }
   | { type: 'failed'; reason: string; npcId: string | null };
@@ -62,6 +77,18 @@ export interface FocusState {
   /** Real seconds left to choose. */
   left: number;
   readonly total: number;
+  /** Counter window: the NPC has just detected the player; time out = alarm. */
+  readonly counter: boolean;
+}
+
+/** A thrown distraction in flight (presentation reads it for the arc). */
+export interface Thrown {
+  fromX: number;
+  fromZ: number;
+  toX: number;
+  toZ: number;
+  t: number;
+  duration: number;
 }
 
 /** A takedown opportunity: the NPC, how it is approached, and the usable moves. */
@@ -76,6 +103,33 @@ export const FOCUS_TUNING = {
   timeScale: 0.2,
   /** Real seconds before focus closes on its own. */
   window: 2.5,
+} as const;
+
+/** Alert phases, counter window and radio check-ins (game balance). */
+export const ALERT_TUNING = {
+  /** Real seconds of the counter window and its world time scale. */
+  counterWindow: 1.5,
+  counterTimeScale: 0.25,
+  /** Alert lasts this long after the last time any NPC sees the player. */
+  alertTime: 30,
+  cautionTime: 60,
+  /** Seconds between radio check-ins. */
+  radioInterval: 45,
+} as const;
+
+export const THROW_TUNING = {
+  maxDistance: 10,
+  /** Noise radius (m) where the object lands. */
+  noise: 7,
+  defaultCount: 3,
+} as const;
+
+export const CARRY_TUNING = {
+  /** Reach to pick up a body. */
+  pickRange: 1.6,
+  speed: 1.3,
+  /** The body trails this far behind the player. */
+  trail: 0.85,
 } as const;
 
 export const PLAYER_TUNING = {
@@ -95,6 +149,8 @@ export interface PlayerState {
   gait: Gait;
   /** Current ground speed (m/s), for head bob. */
   speed: number;
+  /** Light level where the player stands, 0…1. */
+  light: number;
 }
 
 /**
@@ -113,7 +169,16 @@ export class MissionSimulation {
   focus: FocusState | null = null;
   /** The equipped knife's moves with timings resolved. */
   readonly moves: readonly ResolvedMove[];
-  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0 };
+  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0 };
+  phase: AlertPhase = 'normal';
+  /** Seconds left in the current caution/alert phase. */
+  phaseLeft = 0;
+  /** Seconds to the next radio check-in. */
+  radioLeft: number = ALERT_TUNING.radioInterval;
+  /** Id of the body being carried. */
+  carrying: string | null = null;
+  throwables: number;
+  readonly projectiles: Thrown[] = [];
 
   private events: MissionEvent[] = [];
   private noiseTimer = 0;
@@ -121,21 +186,86 @@ export class MissionSimulation {
   private readonly blockers: Circle[] = [];
   private readonly scratch: Vec2 = { x: 0, z: 0 };
   private readonly bodies: Array<{ id: string; x: number; z: number }> = [];
+  private readonly radioReported = new Set<string>();
 
   constructor(readonly level: LevelDefinition, readonly knife: KnifeDefinition) {
     this.moves = resolveKnife(knife);
     this.nav = new NavGrid(level.bounds, level.obstacles, 0.5, NPC_TUNING.radius + 0.05);
     this.npcs = level.npcs.map((s) => new Npc(s));
-    this.player = { x: level.playerSpawn.x, z: level.playerSpawn.z, yaw: level.playerSpawn.yaw, stance: 'stand', gait: 'idle', speed: 0 };
+    this.player = { x: level.playerSpawn.x, z: level.playerSpawn.z, yaw: level.playerSpawn.yaw, stance: 'stand', gait: 'idle', speed: 0, light: 1 };
+    this.player.light = lightAt(this.player.x, this.player.z, level.lamps);
+    this.throwables = level.throwables ?? THROW_TUNING.defaultCount;
   }
 
   get finished(): boolean {
     return this.status === 'complete' || this.status === 'failed';
   }
 
-  /** World time multiplier (slowed during focus), for presentation. */
+  /** World time multiplier (slowed during focus and the counter window). */
   get timeScale(): number {
-    return this.status === 'focus' ? FOCUS_TUNING.timeScale : 1;
+    if (this.status !== 'focus') return 1;
+    return this.focus?.counter ? ALERT_TUNING.counterTimeScale : FOCUS_TUNING.timeScale;
+  }
+
+  /** A downed guard has not been reported missing yet: the next check-in will notice. */
+  get radioPending(): boolean {
+    return this.npcs.some((n) => n.role === 'guard' && n.isDown && !this.radioReported.has(n.id));
+  }
+
+  /** The nearest body the player can pick up, or null. */
+  carryCandidate(): Npc | null {
+    if (this.status !== 'playing' || this.carrying) return null;
+    let best: Npc | null = null;
+    let bestD: number = CARRY_TUNING.pickRange;
+    for (const n of this.npcs) {
+      if (!n.isDown || n.hidden) continue;
+      const d = distance(n.x, n.z, this.player.x, this.player.z);
+      if (d <= bestD) {
+        bestD = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  /** The hide spot the player is standing in, or null. */
+  hideSpotHere(): { x: number; z: number; radius: number } | null {
+    for (const h of this.level.hideSpots ?? []) if (distance(h.x, h.z, this.player.x, this.player.z) <= h.radius) return h;
+    return null;
+  }
+
+  /** Pick up the nearest body, or drop (and possibly hide) the carried one. */
+  toggleCarry(): boolean {
+    if (this.carrying) {
+      this.dropBody();
+      return true;
+    }
+    const body = this.carryCandidate();
+    if (!body) return false;
+    this.carrying = body.id;
+    body.carried = true;
+    this.emit({ type: 'carry', npcId: body.id, carrying: true });
+    return true;
+  }
+
+  /** Throw a distraction along the view; it lands short of walls and makes noise. */
+  throwDistraction(): boolean {
+    if (this.status !== 'playing' || this.carrying || this.throwables <= 0) return false;
+    const p = this.player;
+    const max = THROW_TUNING.maxDistance;
+    const ex = p.x + forwardX(p.yaw) * max;
+    const ez = p.z + forwardZ(p.yaw) * max;
+    // Flies over low cover; stops short of anything taller.
+    const hit = castRay(p.x, p.z, ex, ez, this.level.obstacles, 1.3);
+    const dist = Math.max(0.8, hit * max - 0.4);
+    const b = this.level.bounds;
+    const toX = clamp(p.x + forwardX(p.yaw) * dist, b.minX + 0.3, b.maxX - 0.3);
+    const toZ = clamp(p.z + forwardZ(p.yaw) * dist, b.minZ + 0.3, b.maxZ - 0.3);
+    this.projectiles.push({ fromX: p.x, fromZ: p.z, toX, toZ, t: 0, duration: 0.35 + dist * 0.05 });
+    this.throwables--;
+    this.stats.distractions++;
+    this.emit({ type: 'throw' });
+    return true;
   }
 
   get targets(): Npc[] {
@@ -162,16 +292,13 @@ export class MissionSimulation {
    * usable moves. During focus only the focused NPC is considered.
    */
   takedownCandidate(): TakedownCandidate | null {
-    if (this.status !== 'playing' && this.status !== 'focus') return null;
+    if ((this.status !== 'playing' && this.status !== 'focus') || this.carrying) return null;
     let best: TakedownCandidate | null = null;
     let bestD = Infinity;
     for (const npc of this.npcs) {
       if (!npc.active) continue;
       if (this.focus && npc.id !== this.focus.npcId) continue;
-      const context = approachContext(
-        { player: this.player, npc: { x: npc.x, z: npc.z, yaw: npc.yaw, role: npc.role, armed: npc.armed, stunned: npc.stunned }, reach: this.knife.reach },
-        this.level.obstacles,
-      );
+      const context = this.contextFor(npc);
       if (!context) continue;
       const moves = movesFor(this.moves, context, npc.role);
       if (!moves.length) continue;
@@ -189,19 +316,39 @@ export class MissionSimulation {
     if (this.status !== 'playing') return false;
     const c = this.takedownCandidate();
     if (!c) return false;
-    this.focus = { npcId: c.npc.id, left: FOCUS_TUNING.window, total: FOCUS_TUNING.window };
+    this.focus = { npcId: c.npc.id, left: FOCUS_TUNING.window, total: FOCUS_TUNING.window, counter: false };
     this.status = 'focus';
     this.player.gait = 'idle';
     this.player.speed = 0;
-    this.emit({ type: 'focus-open', npcId: c.npc.id });
+    this.emit({ type: 'focus-open', npcId: c.npc.id, counter: false });
     return true;
   }
 
+  /** Close focus without a move. Letting a counter window go raises the alarm. */
   closeFocus(): void {
     if (this.status !== 'focus') return;
+    const focus = this.focus!;
     this.focus = null;
     this.status = 'playing';
     this.emit({ type: 'focus-close' });
+    if (focus.counter) {
+      const npc = this.npc(focus.npcId);
+      if (npc?.state === 'spotting') this.raiseAlarm(npc, true);
+    }
+  }
+
+  /**
+   * How the player can approach this NPC right now. A stunned NPC, or one in
+   * the counter window, is open from any side (and the player turns to it).
+   */
+  private contextFor(npc: Npc): MoveContext | null {
+    const spotting = npc.state === 'spotting';
+    const p = this.player;
+    const player = spotting ? { x: p.x, z: p.z, yaw: yawTowards(npc.x - p.x, npc.z - p.z) } : p;
+    return approachContext(
+      { player, npc: { x: npc.x, z: npc.z, yaw: npc.yaw, role: npc.role, armed: npc.armed, stunned: npc.stunned || spotting }, reach: this.knife.reach },
+      this.level.obstacles,
+    );
   }
 
   /** Perform one of the candidate's moves (from focus or directly). False when not possible. */
@@ -210,6 +357,7 @@ export class MissionSimulation {
     const move = c?.moves.find((m) => m.id === moveId);
     if (!c || !move) return false;
     if (this.status === 'focus') {
+      if (this.focus!.counter) this.stats.counters++;
       this.focus = null;
       this.emit({ type: 'focus-close' });
     }
@@ -237,18 +385,29 @@ export class MissionSimulation {
     if (this.status === 'focus') {
       const focus = this.focus!;
       focus.left -= dt;
-      worldDt = dt * FOCUS_TUNING.timeScale;
+      worldDt = dt * this.timeScale;
+      if (focus.counter) {
+        // The player turns to face whoever spotted them.
+        const npc = this.npc(focus.npcId)!;
+        const p = this.player;
+        p.yaw = turnTowards(p.yaw, yawTowards(npc.x - p.x, npc.z - p.z), 8 * dt);
+      }
       if (focus.left <= 0 || !this.takedownCandidate()) this.closeFocus();
+      if (this.finished) return;
     }
     this.stats.time += worldDt;
     if (this.status === 'takedown') this.stepTakedown(dt);
     else if (this.status === 'playing') this.stepPlayer(dt, control);
+    this.player.light = lightAt(this.player.x, this.player.z, this.level.lamps);
+    this.stepProjectiles(worldDt);
 
     this.bodies.length = 0;
-    for (const n of this.npcs) if (n.isDown) this.bodies.push({ id: n.id, x: n.x, z: n.z });
-    const world = { solids: this.level.obstacles, nav: this.nav, player: this.player, bodies: this.bodies };
+    for (const n of this.npcs) if (n.isDown && !n.hidden) this.bodies.push({ id: n.id, x: n.x, z: n.z });
+    const world = { solids: this.level.obstacles, nav: this.nav, player: this.player, bodies: this.bodies, phase: this.phase };
+    let seen = false;
     for (const npc of this.npcs) {
       const r = npc.step(worldDt, world);
+      if (npc.seeing > 0) seen = true;
       if (r.spotted) {
         this.stats.spotted++;
         this.emit({ type: 'spotted', npcId: npc.id });
@@ -259,17 +418,138 @@ export class MissionSimulation {
           this.stats.bodiesFound++;
         }
         this.emit({ type: 'body-found', npcId: npc.id, bodyId: r.bodyFound });
+        this.raiseCaution();
       }
       if (r.alerted) {
-        this.fail(npc.recovered ? 'A disarmed guard recovered and raised the alarm.' : `${npc.role === 'target' ? npc.name : 'A guard'} raised the alarm.`, npc.id);
-        return;
+        this.onDetected(npc);
+        if (this.finished) return;
       }
     }
+    this.stepPhase(worldDt, seen);
+    this.stepRadio(worldDt);
 
     if (this.status === 'playing' && this.targetDown && this.inExtraction()) {
       this.status = 'complete';
       this.emit({ type: 'objective', id: 'extract' });
       this.emit({ type: 'complete' });
+    }
+  }
+
+  /** An NPC's detection is full (or a stunned guard recovered). */
+  private onDetected(npc: Npc): void {
+    if (npc.recovered) {
+      npc.recovered = false;
+      this.raiseAlarm(npc, false);
+      return;
+    }
+    // Counter window: only when a move on this NPC is possible right now.
+    const canCounter = (this.status === 'playing' || (this.status === 'focus' && !this.focus!.counter)) && !this.carrying;
+    if (canCounter) {
+      npc.spot();
+      const context = this.contextFor(npc);
+      if (context && movesFor(this.moves, context, npc.role).length) {
+        if (this.status === 'focus') {
+          this.focus = null;
+          this.emit({ type: 'focus-close' });
+        }
+        this.focus = { npcId: npc.id, left: ALERT_TUNING.counterWindow, total: ALERT_TUNING.counterWindow, counter: true };
+        this.status = 'focus';
+        this.player.gait = 'idle';
+        this.player.speed = 0;
+        this.emit({ type: 'focus-open', npcId: npc.id, counter: true });
+        return;
+      }
+    } else if (this.carrying) this.dropBody();
+    this.raiseAlarm(npc, true);
+  }
+
+  /**
+   * Raise the alarm. The first alarm starts the alert phase and sends every
+   * NPC to the player's last known position; being caught (detected) during
+   * the alert ends the mission.
+   */
+  private raiseAlarm(npc: Npc, caught: boolean): void {
+    if (caught && this.phase === 'alert') {
+      this.fail('You were caught during the alert.', npc.id);
+      return;
+    }
+    const p = this.player;
+    const wasAlert = this.phase === 'alert';
+    if (!wasAlert) this.stats.alarms++;
+    this.phase = 'alert';
+    this.phaseLeft = ALERT_TUNING.alertTime;
+    this.emit({ type: 'alarm', npcId: npc.id });
+    if (!wasAlert) this.emit({ type: 'phase', phase: 'alert' });
+    for (const n of this.npcs) n.hunt(p.x, p.z, this.nav);
+  }
+
+  /** Something is wrong (a body, a missed check-in): caution, unless already on alert. */
+  private raiseCaution(): void {
+    if (this.phase === 'alert') return;
+    const changed = this.phase !== 'caution';
+    this.phase = 'caution';
+    this.phaseLeft = ALERT_TUNING.cautionTime;
+    if (changed) this.emit({ type: 'phase', phase: 'caution' });
+  }
+
+  private stepPhase(dt: number, seen: boolean): void {
+    if (this.phase === 'normal') return;
+    if (this.phase === 'alert' && seen) {
+      this.phaseLeft = ALERT_TUNING.alertTime;
+      return;
+    }
+    this.phaseLeft -= dt;
+    if (this.phaseLeft > 0) return;
+    if (this.phase === 'alert') {
+      this.phase = 'caution';
+      this.phaseLeft = ALERT_TUNING.cautionTime;
+    } else {
+      this.phase = 'normal';
+      this.phaseLeft = 0;
+    }
+    this.emit({ type: 'phase', phase: this.phase });
+  }
+
+  /** Periodic radio check-in: each downed guard is missed once, hidden or not. */
+  private stepRadio(dt: number): void {
+    this.radioLeft -= dt;
+    if (this.radioLeft > 0) return;
+    this.radioLeft += ALERT_TUNING.radioInterval;
+    let missed = false;
+    for (const n of this.npcs) {
+      if (n.role !== 'guard' || !n.isDown || this.radioReported.has(n.id)) continue;
+      this.radioReported.add(n.id);
+      this.stats.radioMissed++;
+      this.emit({ type: 'radio-missed', npcId: n.id });
+      missed = true;
+    }
+    if (missed) this.raiseCaution();
+  }
+
+  private stepProjectiles(dt: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.t += dt;
+      if (pr.t < pr.duration) continue;
+      this.projectiles.splice(i, 1);
+      for (const npc of this.npcs) npc.hear(pr.toX, pr.toZ, THROW_TUNING.noise, this.level.obstacles);
+      this.emit({ type: 'distraction', x: pr.toX, z: pr.toZ, radius: THROW_TUNING.noise });
+    }
+  }
+
+  private dropBody(): void {
+    const body = this.carrying ? this.npc(this.carrying) : undefined;
+    this.carrying = null;
+    if (!body) return;
+    body.carried = false;
+    this.emit({ type: 'carry', npcId: body.id, carrying: false });
+    const spot = this.hideSpotHere();
+    if (spot) {
+      body.hidden = true;
+      body.x = spot.x;
+      body.z = spot.z;
+      this.stats.bodiesHidden++;
+      this.emit({ type: 'body-hidden', npcId: body.id });
     }
   }
 
@@ -284,10 +564,12 @@ export class MissionSimulation {
       my /= mag;
     }
     const moving = mag > 0.05;
-    const running = c.run && moving && my > -0.2;
+    const carrying = this.carrying !== null;
+    const running = c.run && moving && my > -0.2 && !carrying;
     p.stance = c.crouch && !running ? 'crouch' : 'stand';
     p.gait = !moving ? 'idle' : running ? 'run' : 'walk';
-    const speed = running ? PLAYER_TUNING.runSpeed : p.stance === 'crouch' ? PLAYER_TUNING.crouchSpeed : PLAYER_TUNING.walkSpeed;
+    let speed: number = running ? PLAYER_TUNING.runSpeed : p.stance === 'crouch' ? PLAYER_TUNING.crouchSpeed : PLAYER_TUNING.walkSpeed;
+    if (carrying) speed = Math.min(speed, CARRY_TUNING.speed);
     const fx = forwardX(p.yaw);
     const fz = forwardZ(p.yaw);
     // right = forward rotated −90° about Y.
@@ -308,6 +590,7 @@ export class MissionSimulation {
     p.speed = dt > 0 ? Math.hypot(pos.x - p.x, pos.z - p.z) / dt : 0;
     p.x = pos.x;
     p.z = pos.z;
+    if (carrying) this.dragBody();
 
     // Movement noise.
     const radius = noiseRadius(p.stance, p.gait);
@@ -321,6 +604,21 @@ export class MissionSimulation {
         }
       }
     }
+  }
+
+  /** The carried body trails behind the player (kept out of walls). */
+  private dragBody(): void {
+    const body = this.npc(this.carrying!)!;
+    const p = this.player;
+    const pos = this.scratch;
+    pos.x = body.x;
+    pos.z = body.z;
+    const tx = p.x - forwardX(p.yaw) * CARRY_TUNING.trail;
+    const tz = p.z - forwardZ(p.yaw) * CARRY_TUNING.trail;
+    moveCircle(pos, tx - body.x, tz - body.z, 0.25, this.level.obstacles);
+    body.x = pos.x;
+    body.z = pos.z;
+    body.yaw = p.yaw;
   }
 
   private stepTakedown(dt: number): void {
@@ -338,6 +636,7 @@ export class MissionSimulation {
     if (!td.impacted && td.t >= move.impact) {
       td.impacted = true;
       if (move.outcome === 'disarm') {
+        npc.recovered = false;
         npc.disarm(this.stats.time);
         this.stats.disarms++;
       } else {

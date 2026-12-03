@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { angleDiff, castRay, forwardX, forwardZ, hasLineOfSight, moveCircle, wrapAngle, yawTowards, type Solid } from '../src/game/mission/geometry';
 import { box, validateLevel, type LevelDefinition } from '../src/game/mission/level';
 import { NavGrid } from '../src/game/mission/navigation';
-import { noiseRadius, visibility, GUARD_PERCEPTION } from '../src/game/mission/perception';
+import { lightAt, noiseRadius, visibility, GUARD_PERCEPTION, LIGHT_TUNING } from '../src/game/mission/perception';
 import { approachContext, movesFor, takedownAnchor } from '../src/game/mission/takedowns';
 import { resolveKnife, resolveMove, sampleViewmodel, validateKnife, IDLE_POSE, type KnifeDefinition } from '../src/game/mission/knives';
-import { FOCUS_TUNING, MissionSimulation, type PlayerControl } from '../src/game/mission/MissionSimulation';
+import { ALERT_TUNING, CARRY_TUNING, FOCUS_TUNING, MissionSimulation, type PlayerControl } from '../src/game/mission/MissionSimulation';
 import { NPC_TUNING } from '../src/game/mission/Npc';
 import { DEFAULT_KNIFE_ID, KNIVES, knifeById } from '../src/data/knives';
 import { rateMission, formatMissionTime } from '../src/game/mission/rating';
@@ -378,7 +378,7 @@ describe('knife system in the simulation', () => {
     expect(sim.stats.neutralized).toBe(1);
   });
 
-  it('a disarmed guard left alone recovers and raises the alarm', () => {
+  it('a disarmed guard left alone recovers and raises the alarm (alert phase)', () => {
     const sim = new MissionSimulation(duel(), karambit);
     facing(sim, 10, 1.4);
     sim.chooseMove('ring-disarm');
@@ -387,9 +387,14 @@ describe('knife system in the simulation', () => {
     const before = g.detection;
     run(sim, 1, idle(sim.player.yaw));
     expect(g.detection).toBeGreaterThan(before); // the meter counts the stun down
-    run(sim, NPC_TUNING.stunTime, idle(sim.player.yaw));
-    expect(sim.status).toBe('failed');
-    expect(sim.failReason).toMatch(/disarmed guard/);
+    // Step away out of sight first: the recovered guard raises the alarm but has not caught the player.
+    sim.player.x = -15;
+    sim.player.z = 15;
+    run(sim, NPC_TUNING.stunTime, idle(0));
+    expect(sim.status).toBe('playing');
+    expect(sim.phase).toBe('alert');
+    expect(sim.stats.alarms).toBe(1);
+    expect(g.state).toBe('investigate');
   });
 
   it('a knife without a disarm has no front option', () => {
@@ -447,14 +452,196 @@ describe('knife system in the simulation', () => {
   });
 });
 
+describe('stealth AI (Phase M3)', () => {
+  it('lamps light their pool; shadows hide at range but not up close', () => {
+    const lamps = [{ x: 0, z: 0 }];
+    const under = lightAt(0, LIGHT_TUNING.lampOffsetZ, lamps);
+    expect(under).toBe(1);
+    expect(lightAt(0, 20, lamps)).toBeCloseTo(LIGHT_TUNING.ambient);
+    const guard = { x: 0, z: 0, yaw: 0 };
+    const far = (light: number) => visibility(guard, { x: 0, z: -8, stance: 'stand', gait: 'walk', light }, [], GUARD_PERCEPTION);
+    const near = (light: number) => visibility(guard, { x: 0, z: -2, stance: 'stand', gait: 'walk', light }, [], GUARD_PERCEPTION);
+    expect(far(0.25)).toBeLessThan(far(1) * 0.7);
+    expect(near(0.25)).toBeCloseTo(near(1));
+  });
+
+  // A guard posted at (0, −8) looking north, away from the player.
+  const post = () =>
+    arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: -15, z: -15, wait: 0, look: Math.PI }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -8, wait: 0, look: 0 }] },
+      ],
+    });
+
+  it('a thrown distraction draws a guard to where it lands', () => {
+    const sim = new MissionSimulation(post(), karambit);
+    sim.player.x = 6;
+    sim.player.z = -2;
+    // Throw toward a point next to the guard, far from the player.
+    const target = { x: 3, z: -10 };
+    expect(sim.throwDistraction()).toBe(true); // first throw: along the current yaw
+    sim.player.yaw = yawTowards(target.x - sim.player.x, target.z - sim.player.z);
+    run(sim, 1.5, idle(sim.player.yaw));
+    sim.throwables = 1;
+    sim.player.yaw = yawTowards(target.x - sim.player.x, target.z - sim.player.z);
+    expect(sim.throwDistraction()).toBe(true);
+    expect(sim.throwables).toBe(0);
+    expect(sim.throwDistraction()).toBe(false);
+    run(sim, 1, idle(sim.player.yaw));
+    const g = sim.npc('g')!;
+    expect(['suspicious', 'investigate']).toContain(g.state);
+    expect(g.stimulus).not.toBeNull();
+    expect(Math.hypot(g.stimulus!.x - sim.player.x, g.stimulus!.z - sim.player.z)).toBeGreaterThan(3);
+    expect(sim.stats.heard).toBe(0); // the guard heard the bolt, not the player
+    expect(sim.stats.distractions).toBe(2);
+  });
+
+  it('throws land short of walls', () => {
+    const sim = new MissionSimulation(arena({ obstacles: [box('wall', 0, 5, 10, 0.5, 3)] }), karambit);
+    sim.player.yaw = 0; // facing the wall at z = 5 from z = 10
+    sim.throwDistraction();
+    expect(sim.projectiles[0].toZ).toBeGreaterThan(5.25);
+  });
+
+  it('a hidden body is never found, but the radio check-in notices the missing guard', () => {
+    const level = arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: -15, z: -15, wait: 0, look: Math.PI }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -8, wait: 0, look: 0 }] },
+        // Next to the hide spot, facing away while the body is carried in.
+        { id: 'w', role: 'guard', name: 'W', patrol: [{ x: 10, z: 0, wait: 0, look: -Math.PI / 2 }] },
+      ],
+      hideSpots: [{ x: 5, z: 0, radius: 1.4 }],
+    });
+    const sim = new MissionSimulation(level, karambit);
+    const g = sim.npc('g')!;
+    g.takeDown('neutralize', 0);
+    sim.player.x = 0;
+    sim.player.z = -7;
+    expect(sim.carryCandidate()?.id).toBe('g');
+    expect(sim.toggleCarry()).toBe(true);
+    expect(sim.carrying).toBe('g');
+    expect(sim.throwDistraction()).toBe(false);
+    expect(sim.takedownCandidate()).toBeNull();
+    // Carry it to the spot: slow, the body trails behind.
+    sim.player.x = 4.6;
+    sim.player.z = 0;
+    run(sim, 0.2, { moveX: 0, moveY: 0.5, run: true, crouch: false, yaw: Math.PI / 2 });
+    expect(sim.player.speed).toBeLessThanOrEqual(CARRY_TUNING.speed + 1e-6);
+    expect(sim.hideSpotHere()).not.toBeNull();
+    sim.toggleCarry();
+    expect(g.hidden).toBe(true);
+    expect(sim.stats.bodiesHidden).toBe(1);
+    sim.player.x = -15;
+    sim.player.z = 15;
+    // The watcher turns toward the spot (and back): nothing to see.
+    sim.npc('w')!.yaw = Math.PI / 2;
+    run(sim, 2, idle(0));
+    expect(sim.stats.bodiesFound).toBe(0);
+    expect(sim.phase).toBe('normal');
+    expect(sim.radioPending).toBe(true);
+    run(sim, ALERT_TUNING.radioInterval, idle(0));
+    expect(sim.stats.radioMissed).toBe(1);
+    expect(sim.phase).toBe('caution');
+    expect(sim.radioPending).toBe(false);
+    // Reported once only.
+    run(sim, ALERT_TUNING.radioInterval, idle(0));
+    expect(sim.stats.radioMissed).toBe(1);
+  });
+
+  it('a body left in sight is found and puts the compound on caution, which wears off', () => {
+    const level = arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: -15, z: -15, wait: 0, look: Math.PI }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -8, wait: 0, look: 0 }] },
+        { id: 'w', role: 'guard', name: 'W', patrol: [{ x: 10, z: 0, wait: 0, look: Math.PI / 2 }] },
+      ],
+    });
+    const sim = new MissionSimulation(level, karambit);
+    const g = sim.npc('g')!;
+    g.takeDown('neutralize', 0);
+    g.x = 5;
+    g.z = 0;
+    sim.player.x = -15;
+    sim.player.z = 15;
+    run(sim, 0.5, idle(0));
+    expect(sim.stats.bodiesFound).toBe(1);
+    expect(sim.phase).toBe('caution');
+    // The downed guard also misses a check-in, which extends the caution once.
+    run(sim, ALERT_TUNING.radioInterval + ALERT_TUNING.cautionTime + 2, idle(0));
+    expect(sim.stats.radioMissed).toBe(1);
+    expect(sim.phase).toBe('normal');
+  });
+
+  it('detection up close opens a counter window; a takedown in it prevents the alarm', () => {
+    const sim = new MissionSimulation(post(), karambit);
+    const g = sim.npc('g')!;
+    g.yaw = Math.PI; // facing the player
+    sim.player.x = 0;
+    sim.player.z = -6.8;
+    sim.player.yaw = 0;
+    run(sim, 2, (s) => (s.status === 'focus' ? idle(s.player.yaw) : idle(0)));
+    expect(sim.status).toBe('focus');
+    expect(sim.focus?.counter).toBe(true);
+    expect(g.state).toBe('spotting');
+    expect(sim.timeScale).toBe(ALERT_TUNING.counterTimeScale);
+    const move = sim.takedownCandidate()!.moves[0];
+    expect(sim.chooseMove(move.id)).toBe(true);
+    run(sim, move.duration + 0.1, idle(sim.player.yaw));
+    expect(g.isDown).toBe(true);
+    expect(sim.stats.counters).toBe(1);
+    expect(sim.stats.alarms).toBe(0);
+    expect(sim.phase).toBe('normal');
+  });
+
+  it('a missed counter window raises the alarm; everyone hunts; the alert ends unseen; caught again = fail', () => {
+    const sim = new MissionSimulation(post(), karambit);
+    const g = sim.npc('g')!;
+    g.yaw = Math.PI;
+    sim.player.z = -6.8;
+    sim.player.x = 0;
+    run(sim, 2, idle(0));
+    expect(sim.focus?.counter).toBe(true);
+    run(sim, ALERT_TUNING.counterWindow + 0.1, (s) => {
+      // As soon as the alarm is up, slip away out of sight.
+      if (s.phase === 'alert' && s.player.x === 0) {
+        s.player.x = 18;
+        s.player.z = 18;
+      }
+      return idle(0);
+    });
+    expect(sim.status).toBe('playing');
+    expect(sim.phase).toBe('alert');
+    expect(sim.stats.alarms).toBe(1);
+    expect(sim.npc('t')!.state).toBe('investigate');
+    // Unseen, the alert runs out into caution.
+    run(sim, ALERT_TUNING.alertTime + 1, idle(0));
+    expect(sim.phase).toBe('caution');
+    expect(sim.status).toBe('playing');
+    // Caught again during an alert ends the mission.
+    const level = post();
+    const sim2 = new MissionSimulation(level, tanto);
+    const g2 = sim2.npc('g')!;
+    g2.yaw = Math.PI;
+    sim2.player.z = -3; // 5 m: out of reach, no counter
+    run(sim2, 8, idle(0));
+    expect(sim2.status).toBe('failed');
+    expect(sim2.stats.alarms).toBe(1);
+    expect(sim2.failReason).toMatch(/caught during the alert/);
+  });
+});
+
 describe('rating', () => {
-  const base = { time: 100, eliminated: 1, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0 };
+  const base = { time: 100, eliminated: 1, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0 };
   it('ranks by stealth', () => {
     expect(rateMission(base, true, 1).rank).toBe('ghost');
     expect(rateMission({ ...base, eliminated: 2 }, true, 1).rank).toBe('shadow');
     expect(rateMission({ ...base, neutralized: 3 }, true, 1).rank).toBe('ghost');
     expect(rateMission({ ...base, spotted: 1 }, true, 1).rank).toBe('professional');
     expect(rateMission({ ...base, spotted: 1 }, true, 1).score).toBeLessThan(rateMission(base, true, 1).score);
+    expect(rateMission({ ...base, alarms: 1 }, true, 1).rank).toBe('professional');
+    expect(rateMission({ ...base, radioMissed: 1 }, true, 1).score).toBeLessThan(rateMission(base, true, 1).score);
     expect(formatMissionTime(125.7)).toBe('02:05');
   });
 });

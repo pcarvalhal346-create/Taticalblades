@@ -171,12 +171,15 @@ export class NpcFigure {
   /** @param simTime simulation clock (for reaction timing) */
   update(dt: number, simTime: number, bloodEffects: boolean, reduceMotion: boolean): void {
     const n = this.npc;
+    // A hidden body is in a bin.
+    this.root.visible = !n.hidden;
+    if (n.hidden) return;
     this.root.position.set(n.x, 0, n.z);
     this.root.rotation.y = n.yaw;
 
     // Status icon.
     const suspicious = n.state === 'suspicious' || n.state === 'investigate' || n.state === 'search';
-    const alerted = n.state === 'alerted' || n.state === 'stunned';
+    const alerted = n.state === 'alerted' || n.state === 'stunned' || n.state === 'spotting';
     this.icon.visible = (suspicious || alerted) && !this.near;
     if (this.icon.visible) this.icon.material = alerted ? this.kit.icons.alerted : this.kit.icons.suspicious;
     if (this.marker) {

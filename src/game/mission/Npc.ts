@@ -11,12 +11,16 @@ import type { Reaction } from './knives';
  *  investigate – walking to the last stimulus
  *  search      – looking around at the stimulus
  *  return      – walking back to the patrol route
- *  alerted     – detection full: raises the alarm (mission fails in M1)
+ *  alerted     – detection full: raises the alarm (the simulation then
+ *                starts the alert phase and sends everyone hunting)
+ *  spotting    – detection full, frozen for the player's counter window
  *  subdued     – being taken down (frozen)
  *  stunned     – disarmed: reeling for a few seconds, then raises the alarm
  *  down        – out of the mission (eliminated or neutralised)
  */
-export type NpcState = 'patrol' | 'suspicious' | 'investigate' | 'search' | 'return' | 'alerted' | 'subdued' | 'stunned' | 'down';
+export type NpcState = 'patrol' | 'suspicious' | 'investigate' | 'search' | 'return' | 'alerted' | 'spotting' | 'subdued' | 'stunned' | 'down';
+/** Compound-wide alert phase (Phase M3). */
+export type AlertPhase = 'normal' | 'caution' | 'alert';
 export type StimulusKind = 'sight' | 'noise' | 'body';
 
 /** Game-balance tuning (not real-world values). */
@@ -50,6 +54,8 @@ export interface NpcWorld {
   player: Subject;
   /** Downed NPCs others may discover. */
   bodies: ReadonlyArray<{ id: string; x: number; z: number }>;
+  /** Caution and alert make every NPC more perceptive. */
+  phase: AlertPhase;
 }
 
 export interface NpcStepResult {
@@ -92,6 +98,10 @@ export class Npc {
   stunLeft = 0;
   /** Recovered from a stun and raised the alarm. */
   recovered = false;
+  /** Body hidden in a hide spot (out of the mission's sight). */
+  hidden = false;
+  /** Body being carried by the player. */
+  carried = false;
 
   private peak = 0;
   private sinceSeen = Infinity;
@@ -160,9 +170,31 @@ export class Npc {
     this.detection = NPC_TUNING.stunDetection;
   }
 
+  /** Detection is full: freeze while the player has a counter window. */
+  spot(): void {
+    this.state = 'spotting';
+    this.speed = 0;
+    this.detection = 1;
+  }
+
+  /**
+   * The alarm is up: go to the player's last known position, more perceptive.
+   * Detection restarts so the player gets a chance to break line of sight.
+   */
+  hunt(x: number, z: number, nav: NavGrid): void {
+    if (this.state === 'down' || this.state === 'subdued' || this.state === 'stunned') return;
+    this.alarmed = true;
+    this.detection = 0;
+    this.sinceSeen = Infinity;
+    this.peak = 1;
+    this.stimulus = { x, z };
+    this.stimulusKind = 'sight';
+    this.startPath(x, z, 'investigate', nav);
+  }
+
   /** A sound at (x, z) audible within `radius` (halved through walls). */
   hear(x: number, z: number, radius: number, solids: readonly Solid[]): boolean {
-    if (!this.active || radius <= 0 || this.state === 'stunned') return false;
+    if (!this.active || radius <= 0 || this.state === 'stunned' || this.state === 'spotting') return false;
     if (this.state === 'suspicious' || this.state === 'investigate') return false;
     const d = distance(this.x, this.z, x, z);
     const clear = hasLineOfSight(this.x, this.z, 1.2, x, z, 1.2, solids);
@@ -193,13 +225,19 @@ export class Npc {
       }
       return result;
     }
+    if (this.state === 'spotting') {
+      this.speed = 0;
+      this.yaw = turnTowards(this.yaw, yawTowards(world.player.x - this.x, world.player.z - this.z), t.turnRate * dt);
+      return result;
+    }
     const observer = { x: this.x, z: this.z, yaw: this.yaw };
+    const wary = this.alarmed || world.phase !== 'normal';
 
     // --- Sight of the player
-    const v = visibility(observer, world.player, world.solids, this.perception, this.alarmed ? 1.2 : 1);
+    const v = visibility(observer, world.player, world.solids, this.perception, wary ? 1.2 : 1);
     this.seeing = v;
     if (v > 0) {
-      this.detection = Math.min(1, this.detection + v * t.detectRate * (this.alarmed ? t.alarmedMultiplier : 1) * dt);
+      this.detection = Math.min(1, this.detection + v * t.detectRate * (wary ? t.alarmedMultiplier : 1) * dt);
       this.sinceSeen = 0;
       this.peak = Math.max(this.peak, this.detection);
       if (this.detection >= t.suspiciousAt) {
@@ -256,7 +294,7 @@ export class Npc {
       case 'search':
         this.speed = 0;
         this.yaw = turnTowards(this.yaw, this.searchYaw + Math.sin(this.stateTime * 1.4) * 1.2, t.turnRate * dt);
-        if (this.stateTime > t.searchTime) this.startReturn(world.nav);
+        if (this.stateTime > t.searchTime * (world.phase === 'alert' ? 2 : 1)) this.startReturn(world.nav);
         break;
       case 'return':
         if (this.followPath(dt, t.walkSpeed)) {

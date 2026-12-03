@@ -4,10 +4,12 @@ import { clamp } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
 import { MissionSimulation, type MissionEvent, type PlayerControl } from '../../game/mission/MissionSimulation';
 import type { KnifeDefinition, MoveContext, ResolvedMove } from '../../game/mission/knives';
+import type { AlertPhase } from '../../game/mission/Npc';
 import type { QualityPreset } from '../../rendering/QualityManager';
 import type { GameScene } from '../GameScene';
 import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
+import { ThrowEffects } from './ThrowEffects';
 import { MissionWorld } from './MissionWorld';
 import { Viewmodel } from './Viewmodel';
 import { VisionCone } from './VisionCone';
@@ -44,6 +46,18 @@ export interface MissionHudState {
   candidateStunned: boolean;
   /** Focus time left (0…1 of the window); 0 when not in focus. */
   focus: number;
+  /** The open focus is a counter window (the NPC has just detected the player). */
+  counter: boolean;
+  phase: AlertPhase;
+  /** Seconds left in caution/alert. */
+  phaseLeft: number;
+  /** Seconds to the next radio check-in when a downed guard will be missed; −1 otherwise. */
+  radio: number;
+  /** Light level at the player (0…1). */
+  light: number;
+  throwables: number;
+  /** Contextual body action, or null. */
+  carry: 'carry' | 'drop' | 'hide' | null;
   targetDown: boolean;
   inExtraction: boolean;
   time: number;
@@ -78,6 +92,7 @@ export class MissionScene implements GameScene {
   private readonly cones: VisionCone[];
   private readonly viewmodel: Viewmodel;
   private readonly effects = new ImpactEffects();
+  private readonly throwFx = new ThrowEffects();
   private envTarget: WebGLRenderTarget | null = null;
   private shadowsEnabled: boolean | null = null;
   private eye = EYE_STAND;
@@ -95,6 +110,13 @@ export class MissionScene implements GameScene {
     candidateIsTarget: false,
     candidateStunned: false,
     focus: 0,
+    counter: false,
+    phase: 'normal',
+    phaseLeft: 0,
+    radio: -1,
+    light: 1,
+    throwables: 0,
+    carry: null,
     targetDown: false,
     inExtraction: false,
     time: 0,
@@ -124,7 +146,7 @@ export class MissionScene implements GameScene {
       this.scene.add(c.mesh);
       return c;
     });
-    this.scene.add(this.effects.points);
+    this.scene.add(this.effects.points, this.throwFx.root);
     this.buildEnvironment();
     this.syncCamera(0);
   }
@@ -156,6 +178,16 @@ export class MissionScene implements GameScene {
     const c = this.sim.takedownCandidate();
     const move = c?.moves[index];
     return move ? this.sim.chooseMove(move.id) : false;
+  }
+
+  /** Pick up / drop / hide a body. */
+  toggleCarry(): boolean {
+    return !this.paused && this.sim.toggleCarry();
+  }
+
+  /** Throw a distraction along the view. */
+  throwDistraction(): boolean {
+    return !this.paused && this.sim.throwDistraction();
   }
 
   setPaused(paused: boolean): void {
@@ -201,9 +233,10 @@ export class MissionScene implements GameScene {
     }
     for (const c of this.cones) {
       c.mesh.visible = visual.visionCones;
-      if (visual.visionCones) c.update();
+      if (visual.visionCones) c.update(sim.phase);
     }
     this.effects.update(dt);
+    this.throwFx.update(dt, sim.projectiles, visual.reduceMotion);
     this.world.extractionMaterial.opacity = sim.targetDown ? 0.75 + Math.sin(sim.stats.time * 3) * 0.2 : 0.3;
     const realDt = running ? delta : 0;
     this.syncCamera(realDt, visual.reduceMotion);
@@ -213,7 +246,7 @@ export class MissionScene implements GameScene {
     this.options.afterUpdate?.(this.hud);
 
     if (this.settleFrames > 0) this.settleFrames--;
-    return running || this.effects.active || this.settleFrames > 0 || this.focusZoom !== zoomTarget;
+    return running || this.effects.active || this.throwFx.active || this.settleFrames > 0 || this.focusZoom !== zoomTarget;
   }
 
   renderFrame(renderer: WebGLRenderer): void {
@@ -272,6 +305,7 @@ export class MissionScene implements GameScene {
     for (const c of this.cones) c.dispose();
     this.kit.dispose();
     this.effects.dispose();
+    this.throwFx.dispose();
     this.viewmodel.dispose();
     this.world.dispose();
     this.envTarget?.dispose();
@@ -302,6 +336,7 @@ export class MissionScene implements GameScene {
       }
       if (!visual.reduceMotion) this.shake = 0.22;
     }
+    if (e.type === 'distraction') this.throwFx.ring(e.x, e.z, e.radius);
     this.options.onEvent(e);
   }
 
@@ -336,6 +371,13 @@ export class MissionScene implements GameScene {
     h.candidateIsTarget = c?.npc.role === 'target';
     h.candidateStunned = c?.npc.stunned ?? false;
     h.focus = sim.focus ? Math.max(0, sim.focus.left / sim.focus.total) : 0;
+    h.counter = sim.focus?.counter ?? false;
+    h.phase = sim.phase;
+    h.phaseLeft = sim.phaseLeft;
+    h.radio = sim.radioPending ? sim.radioLeft : -1;
+    h.light = sim.player.light;
+    h.throwables = sim.throwables;
+    h.carry = sim.status !== 'playing' ? null : sim.carrying ? (sim.hideSpotHere() ? 'hide' : 'drop') : sim.carryCandidate() ? 'carry' : null;
     h.targetDown = sim.targetDown;
     h.inExtraction = sim.inExtraction();
     h.time = sim.stats.time;

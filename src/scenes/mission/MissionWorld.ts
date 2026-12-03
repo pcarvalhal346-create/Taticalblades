@@ -25,7 +25,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LevelDefinition, Obstacle } from '../../game/mission/level';
-import { createMissionTextures, radialTexture, zoneTexture, type MissionTextures } from './missionTextures';
+import { createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
 /** Muted container paints (rust, olive, slate). */
 const CONTAINER_TINTS = ['#6a3d2e', '#46563f', '#3f4b5a'];
@@ -210,6 +210,11 @@ export class MissionWorld {
         case 'crate':
           add('crate', obstacleBox(o, 1.2));
           break;
+        case 'bin':
+          // Waste bin (body hiding spot): body plus a slightly wider lid.
+          add('bin', obstacleBox(o, 1.2));
+          add('trim', worldBox(cx, o.height + 0.04, cz, w + 0.08, 0.08, d + 0.08, 2));
+          break;
         case 'vehicle': {
           // Cargo body, cab and wheels inside the collision footprint.
           const alongZ = d >= w;
@@ -262,6 +267,7 @@ export class MissionWorld {
       cab: std('cab', { color: '#3d4136', roughness: 0.5, metalness: 0.5 }),
       rubber: std('rubber', { color: '#161718', roughness: 0.95 }),
       metal: std('metal', { color: '#45484b', roughness: 0.5, metalness: 0.8 }),
+      bin: std('bin', { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: '#34403a', roughness: 0.9, metalness: 0.4 }),
       lampHead: std('lampHead', { color: '#2a2a28', emissive: '#ffbf78', emissiveIntensity: 2.2, roughness: 0.4 }),
     };
     CONTAINER_TINTS.forEach((c, i) => {
@@ -352,6 +358,22 @@ export class MissionWorld {
     zone.renderOrder = 2;
     zone.name = 'Extraction';
     this.root.add(zone);
+
+    // Body hiding spots: a faint dashed circle on the ground.
+    const spots = this.level.hideSpots ?? [];
+    if (spots.length) {
+      const spotMat = new MeshBasicMaterial({ name: 'hideSpot', map: this.texture(spotTexture()), transparent: true, opacity: 0.4, depthWrite: false });
+      const spotGeo = new PlaneGeometry(2, 2);
+      spotGeo.rotateX(-Math.PI / 2);
+      for (const h of spots) {
+        const m = new Mesh(spotGeo, spotMat);
+        m.position.set(h.x, 0.03, h.z);
+        m.scale.setScalar(h.radius);
+        m.renderOrder = 2;
+        m.name = 'HideSpot';
+        this.root.add(m);
+      }
+    }
     return mat;
   }
 }

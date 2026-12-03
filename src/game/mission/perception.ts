@@ -1,4 +1,5 @@
 import { angleDiff, hasLineOfSight, yawTowards, type Solid } from './geometry';
+import type { LampPost } from './level';
 
 /**
  * How NPCs see. All values are game-balance numbers, tuned for play, not
@@ -42,6 +43,35 @@ export interface Subject {
   z: number;
   stance: Stance;
   gait: Gait;
+  /** Light level at the subject, 0 (dark) … 1 (lit). Defaults to 1. */
+  light?: number;
+}
+
+/** Game-balance lighting values (match the lamp light pools drawn by the scene). */
+export const LIGHT_TUNING = {
+  /** Moonlight everywhere. */
+  ambient: 0.25,
+  /** Radius (m) of a lamp's pool of light. */
+  lampRadius: 5.5,
+  /** The lamp head hangs this far from the post (+Z). */
+  lampOffsetZ: 0.85,
+  /** Visibility multiplier in full darkness (beyond close range). */
+  darkFactor: 0.45,
+  /** Within this distance light makes no difference. */
+  closeRange: 2.5,
+} as const;
+
+/** Light level at a ground point: moonlight plus lamp pools, 0…1. */
+export function lightAt(x: number, z: number, lamps: readonly LampPost[]): number {
+  const t = LIGHT_TUNING;
+  let light = t.ambient;
+  for (const l of lamps) {
+    const d = Math.hypot(x - l.x, z - (l.z + t.lampOffsetZ));
+    if (d >= t.lampRadius) continue;
+    const k = 1 - d / t.lampRadius;
+    light += (1 - t.ambient) * k * k * 1.6;
+  }
+  return Math.min(1, light);
 }
 
 /** Height of the point NPCs must see to notice the player. */
@@ -71,6 +101,8 @@ export function visibility(o: Observer, s: Subject, solids: readonly Solid[], cf
   if (s.stance === 'crouch' && d > 3) v *= 0.5;
   if (s.gait === 'run') v *= 1.35;
   else if (s.gait === 'idle') v *= 0.85;
+  // Shadows hide at range; up close light makes no difference.
+  if (d > LIGHT_TUNING.closeRange) v *= LIGHT_TUNING.darkFactor + (1 - LIGHT_TUNING.darkFactor) * (s.light ?? 1);
   return Math.min(1, v);
 }
 

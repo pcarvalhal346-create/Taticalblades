@@ -115,6 +115,22 @@ export function glyphTexture(glyph: '?' | '!' | 'target', color: string, size = 
   return texture;
 }
 
+/** Body hiding spot floor marking: faint dashed circle. */
+export function spotTexture(size = 128): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.strokeStyle = 'rgba(232,173,82,0.9)';
+  ctx.lineWidth = size * 0.035;
+  ctx.setLineDash([size * 0.07, size * 0.06]);
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size * 0.45, 0, Math.PI * 2);
+  ctx.stroke();
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 /** Extraction zone floor marking: dashed amber border. */
 export function zoneTexture(size = 256): CanvasTexture {
   const canvas = document.createElement('canvas');

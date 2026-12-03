@@ -5,7 +5,7 @@ import { pointInRect, type Rect, type Solid } from './geometry';
  * level never needs new code paths. All dimensions are metres, yaw radians.
  */
 
-export type ObstacleKind = 'wall' | 'building' | 'container' | 'crate' | 'vehicle' | 'booth' | 'pole';
+export type ObstacleKind = 'wall' | 'building' | 'container' | 'crate' | 'vehicle' | 'booth' | 'pole' | 'bin';
 
 export interface Obstacle extends Solid {
   kind: ObstacleKind;
@@ -38,6 +38,14 @@ export interface LampPost {
   z: number;
 }
 
+/** A place where a carried body can be dropped out of sight (next to a bin). */
+export interface HideSpot {
+  x: number;
+  z: number;
+  /** Drop radius (m). */
+  radius: number;
+}
+
 export interface LevelDefinition {
   id: string;
   name: string;
@@ -50,6 +58,10 @@ export interface LevelDefinition {
   npcs: NpcSpawn[];
   extraction: Rect;
   lamps: LampPost[];
+  /** Body hiding spots (Phase M3). */
+  hideSpots?: HideSpot[];
+  /** Distraction throwables the player starts with (default 3). */
+  throwables?: number;
 }
 
 /** Helper for authoring: box centred at (cx, cz). */
@@ -88,6 +100,12 @@ export function validateLevel(level: LevelDefinition): string[] {
     });
   }
   if (targets === 0) problems.push('Level has no target.');
+  (level.hideSpots ?? []).forEach((h, i) => {
+    if (!inBounds(h.x, h.z)) problems.push(`Hide spot ${i} is outside the bounds.`);
+    if (blocked(h.x, h.z, 0.3)) problems.push(`Hide spot ${i} overlaps an obstacle.`);
+    if (!(h.radius >= 0.5 && h.radius <= 3)) problems.push(`Hide spot ${i} radius must be 0.5–3 m.`);
+  });
+  if (level.throwables !== undefined && !(Number.isInteger(level.throwables) && level.throwables >= 0 && level.throwables <= 9)) problems.push('Throwables must be an integer 0–9.');
   const e = level.extraction;
   if (!(e.maxX > e.minX && e.maxZ > e.minZ)) problems.push('Extraction zone has no area.');
   return problems;

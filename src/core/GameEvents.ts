@@ -62,8 +62,9 @@ export interface GameEvents {
   REGISTRY_CHANGED: undefined;
   'ui:toast': { message: string; tone?: 'info' | 'warn' | 'error' };
 
-  // ---- Operations (missions, Phases M1–M2)
+  // ---- Operations (missions, Phases M1–M3)
   MISSION_STARTED: { missionId: string; knifeId: string };
   MISSION_ENDED: { missionId: string; outcome: 'complete' | 'failed' | 'abandoned'; rank: string | null; time: number };
+  MISSION_PHASE_CHANGED: { missionId: string; phase: 'normal' | 'caution' | 'alert' };
   TAKEDOWN_PERFORMED: { missionId: string; npcId: string; kind: 'eliminate' | 'neutralize' | 'disarm'; knifeId: string; moveId: string; target: boolean };
 }
