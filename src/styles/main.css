@@ -2760,7 +2760,7 @@ a {
 }
 
 /* ==========================================================================
-   Operations (Phase M1): missions list, fullscreen mission and HUD
+   Operations (Phases M1–M2): missions list, loadout, fullscreen mission and HUD
    ========================================================================== */
 .tb-mission-grid {
   display: grid;
@@ -2961,12 +2961,16 @@ a {
 .tb-mission__action:active {
   transform: translateY(1px);
 }
-.tb-mission__action--eliminate {
-  border-color: var(--danger);
-  background: rgba(208, 100, 79, 0.2);
+.tb-mission__action--focus {
+  min-width: 150px;
+  border-color: var(--amber);
+  background: rgba(212, 152, 60, 0.16);
+  color: var(--amber-hi);
 }
-.tb-mission__action--neutralize {
+.tb-mission__action--focus[data-context='front'] {
   border-color: var(--text-dim);
+  background: rgba(17, 18, 21, 0.78);
+  color: var(--text);
 }
 .tb-mission__action--crouch[aria-pressed='true'] {
   border-color: var(--amber);
@@ -3133,7 +3137,255 @@ a {
   pointer-events: none;
 }
 
+/* ---- Focus mode (M2): time slows, pick a move */
+.tb-mission::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(5, 6, 8, 0.7) 100%);
+  opacity: 0;
+  transition: opacity 0.18s var(--ease);
+}
+.tb-mission[data-focus='on']::after {
+  opacity: 1;
+}
+.tb-mission[data-focus='on'] .tb-mission__actions {
+  opacity: 0;
+  pointer-events: none;
+}
+.tb-mission[data-panel='on'] .tb-focus {
+  display: none;
+}
+.tb-focus {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(16px + var(--safe-bottom));
+  width: min(360px, calc(100% - 32px - var(--safe-left) - var(--safe-right)));
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(11, 12, 14, 0.82);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.tb-focus[hidden] {
+  display: none;
+}
+.tb-focus__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tb-focus__head .tb-label {
+  color: var(--amber-hi);
+}
+.tb-focus__cancel {
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+.tb-focus__timer {
+  display: block;
+  height: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.tb-focus__timer-fill {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+  transform-origin: left center;
+}
+.tb-focus__moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tb-focus__move {
+  pointer-events: auto;
+  touch-action: manipulation;
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 64px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgba(23, 25, 28, 0.9);
+  color: var(--text);
+  cursor: pointer;
+}
+.tb-focus__move:active {
+  transform: translateY(1px);
+}
+.tb-focus__move strong {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.tb-focus__move kbd {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.tb-focus__tags {
+  display: flex;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.tb-focus__move[data-outcome='eliminate'] {
+  border-color: rgba(208, 100, 79, 0.7);
+}
+.tb-focus__move[data-outcome='eliminate'] .tb-focus__outcome {
+  color: var(--danger);
+}
+.tb-focus__move[data-outcome='disarm'] .tb-focus__outcome {
+  color: var(--amber-hi);
+}
+.tb-focus__move[data-outcome='neutralize'] .tb-focus__outcome {
+  color: var(--ok);
+}
+
+/* ---- Knife loadout (missions screen and briefing) */
+.tb-loadout {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.tb-loadout__head {
+  display: grid;
+  gap: 10px;
+}
+.tb-loadout__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tb-knife-chip {
+  display: grid;
+  gap: 2px;
+  min-width: 112px;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.tb-knife-chip small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.tb-knife-chip[aria-checked='true'] {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+.tb-knife-chip[aria-checked='true'] strong {
+  color: var(--amber-hi);
+}
+.tb-loadout__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.tb-loadout__detail h2 {
+  margin: 2px 0 6px;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+.tb-loadout__bars {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 10px 0 0;
+}
+.tb-loadout__bars dd {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+}
+.tb-loadout__bars dd span {
+  width: 18px;
+  height: 4px;
+  background: var(--line-strong);
+}
+.tb-loadout__bars dd span.is-on {
+  background: var(--amber);
+}
+.tb-loadout__note {
+  margin: 0;
+  font-size: 11px;
+}
+.tb-mission__moves {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mission__moves li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--line-strong);
+  background: rgba(23, 25, 28, 0.6);
+}
+.tb-mission__moves li[data-outcome='eliminate'] {
+  border-left-color: var(--danger);
+}
+.tb-mission__moves li[data-outcome='disarm'] {
+  border-left-color: var(--amber);
+}
+.tb-mission__moves li[data-outcome='neutralize'] {
+  border-left-color: var(--ok);
+}
+.tb-mission__moves small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.tb-mission__loadout {
+  display: grid;
+  gap: 6px;
+}
+
 @media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
+  .tb-loadout__detail {
+    grid-template-columns: 1fr;
+  }
+  .tb-focus {
+    padding: 10px;
+    gap: 6px;
+  }
+  .tb-focus__move {
+    min-height: 52px;
+    padding: 8px 10px;
+  }
   .tb-mission__brief {
     max-width: 55%;
   }

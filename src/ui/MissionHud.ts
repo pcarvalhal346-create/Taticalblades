@@ -1,7 +1,7 @@
 import type { LevelDefinition } from '../game/mission/level';
 import type { MissionStats } from '../game/mission/MissionSimulation';
 import { formatMissionTime, RANK_LABEL, type MissionRating } from '../game/mission/rating';
-import type { TakedownKind } from '../game/mission/takedowns';
+import { OUTCOME_LABEL, ZONE_LABEL, type KnifeDefinition, type MoveContext } from '../game/mission/knives';
 import type { MissionHudState } from '../scenes/mission/MissionScene';
 import { el, rangeField } from './dom';
 import { ICONS } from './icons';
@@ -18,7 +18,10 @@ export interface MissionHudCallbacks {
   onRestart: () => void;
   onExit: () => void;
   onPause: () => void;
-  onTakedown: (kind: TakedownKind) => void;
+  /** Open/close focus mode on the current candidate. */
+  onFocus: () => void;
+  /** Choose the candidate's move at this index. */
+  onMove: (index: number) => void;
   onCrouch: () => void;
   onSettings: (patch: Partial<MissionHudSettings>) => void;
 }
@@ -27,8 +30,9 @@ const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 
 /**
  * Mission HUD and menus (DOM, no framework): objective, detection meter,
- * contextual takedown buttons, crouch toggle, joystick visuals, briefing,
- * pause and results panels. Updates the DOM only when values change.
+ * contextual takedown/disarm button, focus move picker, crouch toggle,
+ * joystick visuals, briefing, pause and results panels. Updates the DOM only
+ * when values change.
  */
 export class MissionHud {
   readonly root: HTMLDivElement;
@@ -41,14 +45,18 @@ export class MissionHud {
   private readonly meterFill: HTMLSpanElement;
   private readonly prompt: HTMLDivElement;
   private readonly crouchButton: HTMLButtonElement;
-  private readonly eliminateButton: HTMLButtonElement;
-  private readonly neutralizeButton: HTMLButtonElement;
+  private readonly focusButton: HTMLButtonElement;
+  private readonly focusLabel: HTMLSpanElement;
+  private readonly focusPanel: HTMLDivElement;
+  private readonly focusTitle: HTMLSpanElement;
+  private readonly focusMoves: HTMLDivElement;
+  private readonly focusTimer: HTMLSpanElement;
   private readonly flashLayer: HTMLDivElement;
   private readonly toasts: HTMLDivElement;
   private readonly panel: HTMLDivElement;
-  private last = { objective: '', time: -1, meter: -1, kinds: '', target: false, crouched: false, status: '' };
+  private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1 };
 
-  constructor(host: HTMLElement, private readonly level: LevelDefinition, private readonly cb: MissionHudCallbacks) {
+  constructor(host: HTMLElement, private readonly level: LevelDefinition, private readonly knife: KnifeDefinition, private readonly cb: MissionHudCallbacks) {
     const touch = TOUCH();
     this.surface = el('div', { class: 'tb-mission__surface', attrs: { 'aria-hidden': 'true' } });
     this.joystickKnob = el('div', { class: 'tb-joystick__knob' });
@@ -65,17 +73,25 @@ export class MissionHud {
     const pauseButton = el('button', { class: 'tb-btn tb-mission__icon', attrs: { type: 'button', 'aria-label': 'Pause', title: 'Pause (Esc)' }, html: ICONS.pause, on: { pointerdown: (e) => e.stopPropagation(), click: () => cb.onPause() } });
 
     this.prompt = el('div', { class: 'tb-mission__prompt', attrs: { hidden: true, role: 'status' } });
-    const actionButton = (kind: TakedownKind, label: string, key: string) =>
-      el('button', {
-        class: `tb-mission__action tb-mission__action--${kind}`,
-        attrs: { type: 'button', hidden: true, 'aria-label': label },
-        on: {
-          pointerdown: (e) => e.stopPropagation(),
-          click: () => cb.onTakedown(kind),
-        },
-      }, [el('span', { text: label.toUpperCase() }), touch ? null : el('kbd', { text: key })]);
-    this.eliminateButton = actionButton('eliminate', 'Eliminate', 'E');
-    this.neutralizeButton = actionButton('neutralize', 'Neutralize', 'Q');
+    const stop = (e: Event) => e.stopPropagation();
+    this.focusLabel = el('span', { text: 'TAKEDOWN' });
+    this.focusButton = el('button', {
+      class: 'tb-mission__action tb-mission__action--focus',
+      attrs: { type: 'button', hidden: true, 'aria-label': 'Takedown: choose a move' },
+      on: { pointerdown: stop, click: () => cb.onFocus() },
+    }, [this.focusLabel, touch ? null : el('kbd', { text: 'E' })]);
+
+    this.focusTitle = el('span', { class: 'tb-label' });
+    this.focusMoves = el('div', { class: 'tb-focus__moves' });
+    this.focusTimer = el('span', { class: 'tb-focus__timer-fill' });
+    this.focusPanel = el('div', { class: 'tb-focus', attrs: { hidden: true, role: 'group', 'aria-label': 'Choose a move' } }, [
+      el('div', { class: 'tb-focus__head' }, [
+        this.focusTitle,
+        el('button', { class: 'tb-btn tb-btn--ghost tb-focus__cancel', attrs: { type: 'button' }, text: touch ? 'Cancel' : 'Cancel (Esc)', on: { pointerdown: stop, click: () => cb.onFocus() } }),
+      ]),
+      el('span', { class: 'tb-focus__timer', attrs: { 'aria-hidden': 'true' } }, [this.focusTimer]),
+      this.focusMoves,
+    ]);
     this.crouchButton = el('button', {
       class: 'tb-mission__action tb-mission__action--crouch',
       attrs: { type: 'button', 'aria-pressed': 'false', 'aria-label': 'Crouch' },
@@ -92,8 +108,9 @@ export class MissionHud {
       el('div', { class: 'tb-mission__top' }, [el('div', { class: 'tb-mission__brief' }, [this.objective, this.timer]), this.meter, pauseButton]),
       this.toasts,
       this.prompt,
-      el('div', { class: 'tb-mission__actions' }, [this.neutralizeButton, this.eliminateButton, this.crouchButton]),
-      el('div', { class: 'tb-mission__placeholder', text: 'PROTOTYPE · placeholder figures & training blade' }),
+      el('div', { class: 'tb-mission__actions' }, [this.focusButton, this.crouchButton]),
+      this.focusPanel,
+      el('div', { class: 'tb-mission__placeholder', text: `PROTOTYPE · ${knife.name} · placeholder models` }),
       this.flashLayer,
       this.panel,
     ]);
@@ -119,14 +136,16 @@ export class MissionHud {
       this.meter.dataset.level = s.detection >= 0.7 ? 'high' : s.detection >= 0.2 ? 'mid' : s.detection > 0 ? 'low' : 'none';
       this.meter.setAttribute('aria-valuenow', String(meter));
     }
-    const kinds = s.status === 'playing' ? s.takedown.join(',') : '';
-    if (kinds !== last.kinds || s.candidateIsTarget !== last.target) {
-      last.kinds = kinds;
-      last.target = s.candidateIsTarget;
-      this.eliminateButton.hidden = !kinds.includes('eliminate');
-      this.neutralizeButton.hidden = !kinds.includes('neutralize');
-      this.prompt.hidden = !kinds;
-      this.prompt.textContent = kinds ? (s.candidateIsTarget ? `Behind the target (${this.targetName()})` : 'Behind a guard') : '';
+    const canAct = s.status === 'playing' || s.status === 'focus';
+    const moves = canAct && s.context ? `${s.status}|${s.context}|${s.candidateIsTarget}|${s.candidateStunned}|${s.moves.map((m) => m.id).join(',')}` : '';
+    if (moves !== last.moves) {
+      last.moves = moves;
+      this.renderActions(s);
+    }
+    const focus = Math.round(s.focus * 100);
+    if (focus !== last.focus) {
+      last.focus = focus;
+      this.focusTimer.style.transform = `scaleX(${s.focus})`;
     }
     if (s.crouched !== last.crouched) {
       last.crouched = s.crouched;
@@ -136,6 +155,43 @@ export class MissionHud {
       last.status = s.status;
       this.root.dataset.status = s.status;
     }
+  }
+
+  private renderActions(s: Readonly<MissionHudState>): void {
+    const ctx = (s.status === 'playing' || s.status === 'focus') && s.moves.length ? s.context : null;
+    const inFocus = s.status === 'focus' && ctx !== null;
+    this.focusButton.hidden = !ctx || inFocus;
+    this.focusButton.dataset.context = ctx ?? '';
+    this.focusLabel.textContent = ctx === 'front' ? 'DISARM' : 'TAKEDOWN';
+    this.prompt.hidden = !ctx || inFocus;
+    this.prompt.textContent = ctx ? this.promptText(ctx, s) : '';
+    this.focusPanel.hidden = !inFocus;
+    this.root.dataset.focus = inFocus ? 'on' : 'off';
+    if (!inFocus) {
+      this.focusMoves.replaceChildren();
+      return;
+    }
+    this.focusTitle.textContent = `Focus · ${this.promptText(ctx, s)}`;
+    const touch = TOUCH();
+    this.focusMoves.replaceChildren(
+      ...s.moves.map((m, i) =>
+        el('button', {
+          class: 'tb-focus__move',
+          attrs: { type: 'button', 'data-outcome': m.outcome, 'aria-label': `${m.name}: ${ZONE_LABEL[m.zone]}, ${OUTCOME_LABEL[m.outcome]}` },
+          on: { pointerdown: (e) => e.stopPropagation(), click: () => this.cb.onMove(i) },
+        }, [
+          touch ? null : el('kbd', { text: String(i + 1) }),
+          el('strong', { text: m.name }),
+          el('span', { class: 'tb-focus__tags' }, [el('span', { text: ZONE_LABEL[m.zone] }), el('span', { class: 'tb-focus__outcome', text: OUTCOME_LABEL[m.outcome] })]),
+        ]),
+      ),
+    );
+  }
+
+  private promptText(ctx: MoveContext, s: Readonly<MissionHudState>): string {
+    if (s.candidateStunned) return 'Disarmed guard — act before it recovers';
+    if (ctx === 'front') return 'Armed guard — disarm possible';
+    return s.candidateIsTarget ? `Behind the target (${this.targetName()})` : 'Behind a guard';
   }
 
   notify(message: string, tone: 'info' | 'warn' | 'ok' = 'info'): void {
@@ -155,14 +211,21 @@ export class MissionHud {
   showBriefing(): void {
     const touch = TOUCH();
     const controls = touch
-      ? [['Move', 'Left side: drag (push to the edge to run)'], ['Look', 'Right side: drag'], ['Crouch', 'CROUCH button — silent, harder to see'], ['Takedown', 'Approach from behind: ELIMINATE / NEUTRALIZE']]
-      : [['Move', 'W A S D · Shift to run'], ['Look', 'Mouse (click to capture)'], ['Crouch', 'C — silent, harder to see'], ['Takedown', 'From behind: E eliminate · Q neutralize'], ['Pause', 'Esc']];
+      ? [['Move', 'Left side: drag (push to the edge to run)'], ['Look', 'Right side: drag'], ['Crouch', 'CROUCH button — silent, harder to see'], ['Takedown', 'Close in, tap TAKEDOWN / DISARM, then pick a move while time slows']]
+      : [['Move', 'W A S D · Shift to run'], ['Look', 'Mouse (click to capture)'], ['Crouch', 'C — silent, harder to see'], ['Takedown', 'E focus (time slows) · 1–4 pick a move'], ['Pause', 'P · Esc closes focus or pauses']];
+    const k = this.knife;
+    const ctxLabel: Record<MoveContext, string> = { rear: 'from behind', front: 'face to face' };
     this.openPanel([
-      el('span', { class: 'tb-label', text: 'Operation · Prototype M1' }),
+      el('span', { class: 'tb-label', text: 'Operation · Prototype M2' }),
       el('h2', { class: 'tb-mission__title', text: this.level.name }),
       el('p', { text: this.level.briefing }),
+      el('div', { class: 'tb-mission__loadout' }, [
+        el('span', { class: 'tb-label', text: `Knife · ${k.type}` }),
+        el('strong', { text: k.name }),
+        el('ul', { class: 'tb-mission__moves' }, k.moves.map((m) => el('li', { attrs: { 'data-outcome': m.outcome } }, [el('span', { text: m.name }), el('small', { text: `${ZONE_LABEL[m.zone]} · ${OUTCOME_LABEL[m.outcome]} · ${ctxLabel[m.context]}` })]))),
+      ]),
       el('dl', { class: 'tb-kv tb-kv--compact' }, controls.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
-      el('p', { class: 'tb-muted', text: 'Grey-box prototype: figures and the training blade are placeholders. Getting fully detected ends the mission.' }),
+      el('p', { class: 'tb-muted', text: 'Grey-box prototype: figures and knife models are placeholders. Getting fully detected ends the mission. A disarmed guard raises the alarm when it recovers.' }),
       touch ? el('p', { class: 'tb-muted tb-mission__rotate', text: 'Landscape orientation recommended.' }) : null,
       el('div', { class: 'tb-actions' }, [
         el('button', { class: 'tb-btn tb-btn--primary', attrs: { type: 'button' }, text: 'Deploy', on: { click: () => this.cb.onStart() } }),
@@ -201,6 +264,7 @@ export class MissionHud {
       ['Time', formatMissionTime(stats.time)],
       ['Eliminated', String(stats.eliminated)],
       ['Neutralised', String(stats.neutralized)],
+      ['Disarms', String(stats.disarms)],
       ['Times spotted', String(stats.spotted)],
       ['Bodies found', String(stats.bodiesFound)],
       ['Noise heard', String(stats.heard)],

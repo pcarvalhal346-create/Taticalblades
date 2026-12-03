@@ -3,8 +3,11 @@ import { angleDiff, castRay, forwardX, forwardZ, hasLineOfSight, moveCircle, wra
 import { box, validateLevel, type LevelDefinition } from '../src/game/mission/level';
 import { NavGrid } from '../src/game/mission/navigation';
 import { noiseRadius, visibility, GUARD_PERCEPTION } from '../src/game/mission/perception';
-import { TAKEDOWNS, sampleViewmodel, takedownAnchor, takedownOptions } from '../src/game/mission/takedowns';
-import { MissionSimulation, type PlayerControl } from '../src/game/mission/MissionSimulation';
+import { approachContext, movesFor, takedownAnchor } from '../src/game/mission/takedowns';
+import { resolveKnife, resolveMove, sampleViewmodel, validateKnife, IDLE_POSE, type KnifeDefinition } from '../src/game/mission/knives';
+import { FOCUS_TUNING, MissionSimulation, type PlayerControl } from '../src/game/mission/MissionSimulation';
+import { NPC_TUNING } from '../src/game/mission/Npc';
+import { DEFAULT_KNIFE_ID, KNIVES, knifeById } from '../src/data/knives';
 import { rateMission, formatMissionTime } from '../src/game/mission/rating';
 import { MISSIONS, TEST_COMPOUND } from '../src/data/missions/testCompound';
 
@@ -104,32 +107,91 @@ describe('navigation', () => {
   });
 });
 
-describe('takedowns', () => {
-  const npc = { x: 0, z: 0, yaw: 0, role: 'guard' as const, available: true }; // facing −Z
-  it('allows takedowns from behind only', () => {
-    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc }, [])).toEqual(['eliminate', 'neutralize']);
-    expect(takedownOptions({ player: { x: 0, z: -1.2, yaw: Math.PI }, npc }, [])).toEqual([]);
-    expect(takedownOptions({ player: { x: 0, z: 3, yaw: 0 }, npc }, [])).toEqual([]);
-    // Behind but looking away.
-    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: Math.PI }, npc }, [])).toEqual([]);
+const karambit = knifeById('karambit');
+const tanto = knifeById('tanto');
+const tracker = knifeById('tracker');
+
+describe('knives', () => {
+  it('built-in knives are valid, unique and include the default', () => {
+    expect(KNIVES.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(KNIVES.map((k) => k.id)).size).toBe(KNIVES.length);
+    for (const k of KNIVES) expect(validateKnife(k), k.id).toEqual([]);
+    expect(knifeById('nope').id).toBe(DEFAULT_KNIFE_ID);
+    expect(knifeById(null).id).toBe(DEFAULT_KNIFE_ID);
+    // Each knife plays differently: not every knife can disarm.
+    expect(KNIVES.some((k) => !k.moves.some((m) => m.outcome === 'disarm'))).toBe(true);
+    expect(KNIVES.some((k) => k.moves.some((m) => m.outcome === 'disarm'))).toBe(true);
   });
 
-  it('offers only elimination on targets and nothing on unavailable NPCs', () => {
-    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc: { ...npc, role: 'target' } }, [])).toEqual(['eliminate']);
-    expect(takedownOptions({ player: { x: 0, z: 1.2, yaw: 0 }, npc: { ...npc, available: false } }, [])).toEqual([]);
+  it('reports broken knife data', () => {
+    const broken: KnifeDefinition = {
+      ...karambit,
+      id: 'Bad Id',
+      tempo: 3,
+      moves: [{ id: 'x', name: 'X', zone: 'high', outcome: 'disarm', context: 'rear', motion: 'arc', reaction: 'collapse', noise: 1 }],
+    };
+    const problems = validateKnife(broken);
+    expect(problems.some((p) => p.includes('id must match'))).toBe(true);
+    expect(problems.some((p) => p.includes('tempo'))).toBe(true);
+    expect(problems.some((p) => p.includes('front moves are disarms'))).toBe(true);
+    expect(problems.some((p) => p.includes('rear eliminate'))).toBe(true);
   });
 
-  it('anchors behind the NPC and samples choreography within its keys', () => {
-    const a = takedownAnchor({ x: 0, z: 0, yaw: 0 });
-    expect(a.z).toBeGreaterThan(0);
-    for (const c of Object.values(TAKEDOWNS)) {
-      expect(c.approach).toBeLessThan(c.impact);
-      expect(c.impact).toBeLessThan(c.duration);
-      expect(c.keys.at(-1)!.t).toBeCloseTo(c.duration);
-      const out = { pos: [0, 0, 0], rot: [0, 0, 0] };
-      sampleViewmodel(c.keys, c.duration + 1, out);
-      expect(out.pos).toEqual(c.keys[0].pos);
+  it('resolves timings from the template and the knife tempo', () => {
+    for (const k of KNIVES) {
+      for (const m of resolveKnife(k)) {
+        expect(m.approach).toBeLessThan(m.impact);
+        expect(m.impact).toBeLessThan(m.duration);
+        expect(m.keys[0].t).toBe(0);
+        expect(m.keys.at(-1)!.t).toBeCloseTo(m.duration);
+        for (let i = 1; i < m.keys.length; i++) expect(m.keys[i].t).toBeGreaterThan(m.keys[i - 1].t);
+        const out = { pos: [0, 0, 0], rot: [0, 0, 0] };
+        sampleViewmodel(m.keys, m.duration + 1, out);
+        expect(out.pos).toEqual(IDLE_POSE[k.shape.grip].pos);
+      }
     }
+    const arcFast = resolveMove(karambit, { ...karambit.moves[0], motion: 'arc' });
+    const arcSlow = resolveMove(tracker, { ...karambit.moves[0], motion: 'arc' });
+    expect(arcFast.duration).toBeLessThan(arcSlow.duration);
+  });
+});
+
+describe('takedown rules', () => {
+  const npc = { x: 0, z: 0, yaw: 0, role: 'guard' as const, armed: true, stunned: false }; // facing −Z
+  const at = (x: number, z: number, yaw: number) => ({ x, z, yaw });
+  it('gives rear moves from behind and front moves only on armed guards', () => {
+    expect(approachContext({ player: at(0, 1.2, 0), npc, reach: 1.6 }, [])).toBe('rear');
+    expect(approachContext({ player: at(0, -1.2, Math.PI), npc, reach: 1.6 }, [])).toBe('front');
+    expect(approachContext({ player: at(0, -1.2, Math.PI), npc: { ...npc, armed: false }, reach: 1.6 }, [])).toBeNull();
+    expect(approachContext({ player: at(0, -1.2, Math.PI), npc: { ...npc, role: 'target', armed: false }, reach: 1.6 }, [])).toBeNull();
+    // Behind but looking away; out of reach; blocked.
+    expect(approachContext({ player: at(0, 1.2, Math.PI), npc, reach: 1.6 }, [])).toBeNull();
+    expect(approachContext({ player: at(0, 3, 0), npc, reach: 1.6 }, [])).toBeNull();
+    const wallBetween: Solid = { minX: -2, maxX: 2, minZ: 0.4, maxZ: 0.6, height: 3 };
+    expect(approachContext({ player: at(0, 1.2, 0), npc, reach: 1.6 }, [wallBetween])).toBeNull();
+  });
+
+  it('uses the knife reach and treats a stunned NPC as open from any side', () => {
+    expect(approachContext({ player: at(0, 1.9, 0), npc, reach: karambit.reach }, [])).toBeNull();
+    expect(approachContext({ player: at(0, 1.9, 0), npc, reach: tracker.reach }, [])).toBe('rear');
+    expect(approachContext({ player: at(0, -1.2, Math.PI), npc: { ...npc, armed: false, stunned: true }, reach: 1.6 }, [])).toBe('rear');
+  });
+
+  it('filters moves by context and role', () => {
+    const moves = resolveKnife(karambit);
+    expect(movesFor(moves, 'rear', 'guard').map((m) => m.id)).toEqual(['reverse-arc', 'hook-sweep']);
+    expect(movesFor(moves, 'rear', 'target').map((m) => m.outcome)).toEqual(['eliminate']);
+    expect(movesFor(moves, 'front', 'guard').map((m) => m.id)).toEqual(['ring-disarm']);
+    expect(movesFor(resolveKnife(tanto), 'front', 'guard')).toEqual([]);
+  });
+
+  it('anchors on the player side, facing the NPC', () => {
+    const rear = takedownAnchor({ x: 0, z: 0, yaw: 0 }, { x: 0, z: 1.5 });
+    expect(rear.z).toBeCloseTo(0.75);
+    expect(rear.yaw).toBeCloseTo(0);
+    const front = takedownAnchor({ x: 0, z: 0, yaw: 0 }, { x: 0, z: -1.5 });
+    expect(front.z).toBeCloseTo(-0.75);
+    expect(Math.abs(front.yaw)).toBeCloseTo(Math.PI);
   });
 });
 
@@ -137,7 +199,7 @@ describe('level data', () => {
   it('built-in missions are valid and every patrol leg is reachable', () => {
     for (const level of MISSIONS) {
       expect(validateLevel(level)).toEqual([]);
-      const sim = new MissionSimulation(level);
+      const sim = new MissionSimulation(level, karambit);
       for (const npc of level.npcs) {
         for (let i = 0; i < npc.patrol.length; i++) {
           const a = npc.patrol[i];
@@ -188,20 +250,28 @@ function run(sim: MissionSimulation, seconds: number, control: PlayerControl | (
 
 describe('mission simulation', () => {
   it('completes: sneak up, eliminate the target, extract', () => {
-    const sim = new MissionSimulation(arena());
+    const sim = new MissionSimulation(arena(), karambit);
     // Crouch-walk toward the target's back (it faces −Z, we approach from +Z).
     run(sim, 8, (s) => (s.takedownCandidate() ? idle(0) : { moveX: 0, moveY: 1, run: false, crouch: true, yaw: 0 }));
     const c = sim.takedownCandidate();
     expect(c?.npc.id).toBe('t');
-    expect(c?.kinds).toEqual(['eliminate']);
-    expect(sim.beginTakedown('neutralize')).toBe(false);
-    expect(sim.beginTakedown('eliminate')).toBe(true);
-    run(sim, TAKEDOWNS.eliminate.duration + 0.1, idle(0));
+    expect(c?.context).toBe('rear');
+    expect(c?.moves.map((m) => m.id)).toEqual(['reverse-arc']);
+    // Focus slows time; the target cannot be neutralised.
+    expect(sim.openFocus()).toBe(true);
+    expect(sim.status).toBe('focus');
+    expect(sim.timeScale).toBe(FOCUS_TUNING.timeScale);
+    expect(sim.chooseMove('hook-sweep')).toBe(false);
+    expect(sim.chooseMove('reverse-arc')).toBe(true);
+    expect(sim.focus).toBeNull();
+    run(sim, sim.takedown!.move.duration + 0.1, idle(0));
     expect(sim.status).toBe('playing');
     expect(sim.targetDown).toBe(true);
     expect(sim.stats.eliminated).toBe(1);
     const events = sim.drainEvents().map((e) => e.type);
-    expect(events).toEqual(expect.arrayContaining(['takedown-start', 'takedown-impact', 'objective', 'takedown-end']));
+    expect(events).toEqual(expect.arrayContaining(['focus-open', 'focus-close', 'takedown-start', 'takedown-impact', 'objective', 'takedown-end']));
+    expect(sim.npc('t')!.downReaction).toBe('collapse');
+    expect(sim.npc('t')!.hitFromBehind).toBe(true);
     // Walk back to extraction (turn around).
     run(sim, 15, { moveX: 0, moveY: 1, run: true, crouch: false, yaw: Math.PI });
     expect(sim.status).toBe('complete');
@@ -212,6 +282,7 @@ describe('mission simulation', () => {
   it('fails when a guard sees the player long enough', () => {
     const sim = new MissionSimulation(
       arena({ npcs: [...arena().npcs, { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: 16, wait: 0, look: Math.PI }] }] }),
+      karambit,
     );
     // The guard at z = 16 faces +Z (yaw π); stand right in front of it.
     sim.player.z = 19;
@@ -222,7 +293,7 @@ describe('mission simulation', () => {
   });
 
   it('guards hear running, become suspicious and investigate', () => {
-    const sim = new MissionSimulation(arena({ npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] }] }));
+    const sim = new MissionSimulation(arena({ npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] }] }), karambit);
     sim.player.z = 5; // behind the target (it faces −Z)
     run(sim, 0.5, { moveX: 1, moveY: 0, run: true, crouch: false, yaw: 0 });
     const t = sim.npc('t')!;
@@ -237,7 +308,7 @@ describe('mission simulation', () => {
         { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -8, wait: 0, look: Math.PI }] },
       ],
     });
-    const sim = new MissionSimulation(level);
+    const sim = new MissionSimulation(level, karambit);
     sim.npc('t')!.takeDown('neutralize', 0);
     sim.player.x = 15; // out of sight
     sim.player.z = -15;
@@ -253,7 +324,7 @@ describe('mission simulation', () => {
     const level = arena({
       npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: -10, z: -10, wait: 0 }, { x: 10, z: -10, wait: 0 }] }],
     });
-    const sim = new MissionSimulation(level);
+    const sim = new MissionSimulation(level, karambit);
     sim.player.z = 19;
     run(sim, 3, idle(Math.PI));
     expect(sim.npc('t')!.x).toBeGreaterThan(-10);
@@ -261,15 +332,123 @@ describe('mission simulation', () => {
   });
 
   it('the player collides with NPCs', () => {
-    const sim = new MissionSimulation(arena());
+    const sim = new MissionSimulation(arena(), karambit);
     sim.player.z = 1.5;
     run(sim, 1, { moveX: 0, moveY: 1, run: false, crouch: true, yaw: 0 });
     expect(Math.hypot(sim.player.x, sim.player.z)).toBeGreaterThan(0.6);
   });
 });
 
+describe('knife system in the simulation', () => {
+  // A guard at (10, 0) facing +Z (toward the player); the target is far away.
+  const duel = () =>
+    arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: -15, z: -15, wait: 0, look: Math.PI }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 10, z: 0, wait: 0, look: Math.PI }] },
+      ],
+    });
+  const facing = (sim: MissionSimulation, x: number, z: number) => {
+    sim.player.x = x;
+    sim.player.z = z;
+    sim.player.yaw = yawTowards(sim.npc('g')!.x - x, sim.npc('g')!.z - z);
+  };
+
+  it('disarms an armed guard face to face; the stunned guard can then be taken down', () => {
+    const sim = new MissionSimulation(duel(), karambit);
+    facing(sim, 10, 1.4);
+    const c = sim.takedownCandidate();
+    expect(c?.context).toBe('front');
+    expect(c?.moves.map((m) => m.id)).toEqual(['ring-disarm']);
+    expect(sim.chooseMove('ring-disarm')).toBe(true);
+    run(sim, sim.takedown!.move.duration + 0.05, idle(sim.player.yaw));
+    const g = sim.npc('g')!;
+    expect(g.state).toBe('stunned');
+    expect(g.armed).toBe(false);
+    expect(sim.stats.disarms).toBe(1);
+    // Facing a stunned guard: rear moves from the front.
+    const c2 = sim.takedownCandidate();
+    expect(c2?.context).toBe('rear');
+    expect(sim.chooseMove('hook-sweep')).toBe(true);
+    run(sim, sim.takedown!.move.duration + 0.05, idle(sim.player.yaw));
+    expect(g.isDown).toBe(true);
+    expect(g.downReaction).toBe('sweep');
+    expect(g.hitFromBehind).toBe(false);
+    expect(sim.status).toBe('playing');
+    expect(sim.stats.neutralized).toBe(1);
+  });
+
+  it('a disarmed guard left alone recovers and raises the alarm', () => {
+    const sim = new MissionSimulation(duel(), karambit);
+    facing(sim, 10, 1.4);
+    sim.chooseMove('ring-disarm');
+    run(sim, sim.takedown!.move.duration + 0.05, idle(sim.player.yaw));
+    const g = sim.npc('g')!;
+    const before = g.detection;
+    run(sim, 1, idle(sim.player.yaw));
+    expect(g.detection).toBeGreaterThan(before); // the meter counts the stun down
+    run(sim, NPC_TUNING.stunTime, idle(sim.player.yaw));
+    expect(sim.status).toBe('failed');
+    expect(sim.failReason).toMatch(/disarmed guard/);
+  });
+
+  it('a knife without a disarm has no front option', () => {
+    const sim = new MissionSimulation(duel(), tanto);
+    facing(sim, 10, 1.4);
+    expect(sim.takedownCandidate()).toBeNull();
+    expect(sim.openFocus()).toBe(false);
+  });
+
+  it('focus slows the world, freezes the player and closes after its window', () => {
+    const level = arena({
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] },
+        { id: 'p', role: 'guard', name: 'P', patrol: [{ x: -15, z: -15, wait: 0 }, { x: 15, z: -15, wait: 0 }] },
+      ],
+    });
+    const sim = new MissionSimulation(level, karambit);
+    sim.player.z = 1.2;
+    run(sim, 0.5, idle(0));
+    const p = sim.npc('p')!;
+    const x0 = p.x;
+    expect(sim.openFocus()).toBe(true);
+    const t0 = sim.stats.time;
+    run(sim, 1, { moveX: 0, moveY: 1, run: true, crouch: false, yaw: 1 });
+    expect(sim.status).toBe('focus');
+    expect(sim.player.z).toBeCloseTo(1.2);
+    expect(sim.player.yaw).toBeCloseTo(0);
+    expect(sim.stats.time - t0).toBeCloseTo(FOCUS_TUNING.timeScale, 1);
+    expect(p.x - x0).toBeLessThan(NPC_TUNING.walkSpeed * 0.3);
+    run(sim, FOCUS_TUNING.window, idle(0));
+    expect(sim.status).toBe('playing');
+    expect(sim.drainEvents().some((e) => e.type === 'focus-close')).toBe(true);
+  });
+
+  it('loud knives are heard by nearby guards at impact', () => {
+    const level = (): LevelDefinition =>
+      arena({
+        npcs: [
+          { id: 't', role: 'target', name: 'T', patrol: [{ x: 0, z: 0, wait: 0, look: 0 }] },
+          { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 3, z: -1, wait: 0, look: 0 }] },
+        ],
+      });
+    const quiet = new MissionSimulation(level(), karambit);
+    const loud = new MissionSimulation(level(), tracker);
+    for (const sim of [quiet, loud]) {
+      sim.player.z = 1.3;
+      const move = sim.takedownCandidate()!.moves[0];
+      expect(sim.chooseMove(move.id)).toBe(true);
+      run(sim, move.impact + 0.05, idle(0));
+      expect(sim.npc('t')!.isDown).toBe(true);
+    }
+    expect(quiet.npc('g')!.state).toBe('patrol');
+    expect(loud.npc('g')!.state).toBe('suspicious');
+    expect(loud.stats.heard).toBeGreaterThan(quiet.stats.heard);
+  });
+});
+
 describe('rating', () => {
-  const base = { time: 100, eliminated: 1, neutralized: 0, spotted: 0, bodiesFound: 0, heard: 0 };
+  const base = { time: 100, eliminated: 1, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0 };
   it('ranks by stealth', () => {
     expect(rateMission(base, true, 1).rank).toBe('ghost');
     expect(rateMission({ ...base, eliminated: 2 }, true, 1).rank).toBe('shadow');
@@ -291,5 +470,9 @@ describe('mission settings', () => {
     expect(s.lookSensitivity).toBe(1);
     expect(sanitizeSettings({ ...legacy, lookSensitivity: 99, bloodEffects: false }, defaults)).toMatchObject({ lookSensitivity: 2.5, bloodEffects: false });
     expect(sanitizeSettings({ lookSensitivity: Number.NaN }, defaults).lookSensitivity).toBe(1);
+    expect(s.missionKnife).toBe('karambit');
+    expect(sanitizeSettings({ missionKnife: 'tracker' }, defaults).missionKnife).toBe('tracker');
+    expect(sanitizeSettings({ missionKnife: '<b>x</b>' }, defaults).missionKnife).toBe('karambit');
+    expect(sanitizeSettings({ missionKnife: 42 }, defaults).missionKnife).toBe('karambit');
   });
 });

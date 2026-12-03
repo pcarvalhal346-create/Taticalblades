@@ -21,6 +21,8 @@ export interface Settings {
   visionCones: boolean;
   /** Missions: look speed multiplier (0.4–2.5). */
   lookSensitivity: number;
+  /** Missions: equipped knife id (resolved against the knife data; unknown ids fall back to the default). */
+  missionKnife: string;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -31,6 +33,7 @@ export interface KeyValueStorage {
 }
 
 const STORAGE_KEY = 'tactical-blades.settings';
+const KNIFE_ID_RE = /^[a-z0-9-]{1,40}$/;
 const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
 
 export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
@@ -47,6 +50,7 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     bloodEffects: true,
     visionCones: true,
     lookSensitivity: 1,
+    missionKnife: 'karambit',
   };
 }
 
@@ -72,6 +76,7 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
       typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
         ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))
         : defaults.lookSensitivity,
+    missionKnife: typeof r.missionKnife === 'string' && KNIFE_ID_RE.test(r.missionKnife) ? r.missionKnife : defaults.missionKnife,
   };
 }
 

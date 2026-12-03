@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   CapsuleGeometry,
   CircleGeometry,
+  CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -14,7 +15,6 @@ import {
   type Material,
 } from 'three';
 import type { Npc } from '../../game/mission/Npc';
-import { TAKEDOWNS } from '../../game/mission/takedowns';
 import { glyphTexture, radialTexture } from './missionTextures';
 
 /**
@@ -22,8 +22,8 @@ import { glyphTexture, radialTexture } from './missionTextures';
  * (grey-box mannequins, deliberately not realistic people).
  */
 export class FigureKit {
-  readonly geo: Record<'leg' | 'arm' | 'torso' | 'vest' | 'head' | 'helmet' | 'blob' | 'pool' | 'hips', BufferGeometry>;
-  readonly mat: Record<'guard' | 'vest' | 'target' | 'targetShirt' | 'head' | 'boots' | 'blob' | 'pool', Material>;
+  readonly geo: Record<'leg' | 'arm' | 'torso' | 'vest' | 'head' | 'helmet' | 'blob' | 'pool' | 'hips' | 'baton', BufferGeometry>;
+  readonly mat: Record<'guard' | 'vest' | 'target' | 'targetShirt' | 'head' | 'boots' | 'blob' | 'pool' | 'baton', Material>;
   readonly icons: Record<'suspicious' | 'alerted' | 'target', SpriteMaterial>;
   private readonly textures: CanvasTexture[];
 
@@ -46,7 +46,9 @@ export class FigureKit {
     blob.rotateX(-Math.PI / 2);
     const pool = new CircleGeometry(0.5, 20);
     pool.rotateX(-Math.PI / 2);
-    this.geo = { leg: legGeo, arm: armGeo, torso, vest, head, helmet, blob, pool, hips };
+    // Placeholder baton carried by guards (what a disarm takes away).
+    const baton = new CylinderGeometry(0.017, 0.019, 0.52, 8);
+    this.geo = { leg: legGeo, arm: armGeo, torso, vest, head, helmet, blob, pool, hips, baton };
 
     const blobTex = radialTexture(64, 0.1, 1);
     const q = glyphTexture('?', '#e8ad52');
@@ -61,6 +63,7 @@ export class FigureKit {
       head: new MeshStandardMaterial({ name: 'npc_mannequin', color: '#6f6b66', roughness: 0.6 }),
       boots: new MeshStandardMaterial({ name: 'npc_boots', color: '#1b1c1d', roughness: 0.8 }),
       blob: new MeshBasicMaterial({ name: 'npc_blob', map: blobTex, color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }),
+      baton: new MeshStandardMaterial({ name: 'npc_baton', color: '#161718', roughness: 0.55, metalness: 0.2 }),
       pool: new MeshBasicMaterial({ name: 'npc_pool', color: '#2a0707', transparent: true, opacity: 0.85, depthWrite: false }),
     };
     const icon = (map: CanvasTexture) => new SpriteMaterial({ map, depthTest: false, transparent: true, fog: false });
@@ -94,9 +97,13 @@ export class NpcFigure {
   private readonly icon: Sprite;
   private readonly marker: Sprite | null;
   private readonly pool: Mesh;
+  private readonly baton: Mesh | null;
+  private batonDropped = false;
+  /** Set by the scene: hides the status icon when the NPC is right next to the camera. */
+  near = false;
   private phase = 0;
 
-  constructor(private readonly kit: FigureKit, private readonly npc: Npc) {
+  constructor(private readonly kit: FigureKit, readonly npc: Npc) {
     const isTarget = npc.role === 'target';
     const cloth = isTarget ? kit.mat.target : kit.mat.guard;
     this.root.name = `npc:${npc.id}`;
@@ -121,6 +128,13 @@ export class NpcFigure {
       arm.position.set(x, 0.52, 0);
       arm.add(new Mesh(kit.geo.arm, cloth));
       this.chest.add(arm);
+    }
+    this.baton = npc.armed ? new Mesh(kit.geo.baton, kit.mat.baton) : null;
+    if (this.baton) {
+      // Held in the right hand, pointing forward.
+      this.baton.position.set(0, -0.6, -0.12);
+      this.baton.rotation.x = Math.PI / 2 - 0.25;
+      this.armR.add(this.baton);
     }
     this.body.add(this.hips);
     this.root.add(this.body);
@@ -162,14 +176,18 @@ export class NpcFigure {
 
     // Status icon.
     const suspicious = n.state === 'suspicious' || n.state === 'investigate' || n.state === 'search';
-    const alerted = n.state === 'alerted';
-    this.icon.visible = suspicious || alerted;
+    const alerted = n.state === 'alerted' || n.state === 'stunned';
+    this.icon.visible = (suspicious || alerted) && !this.near;
     if (this.icon.visible) this.icon.material = alerted ? this.kit.icons.alerted : this.kit.icons.suspicious;
     if (this.marker) {
       this.marker.visible = !n.isDown && n.state !== 'subdued';
       if (!reduceMotion) this.marker.position.y = 2.2 + Math.sin(simTime * 2.4) * 0.05;
     }
 
+    if (this.baton && !n.armed) this.dropBaton(simTime - n.disarmedAt);
+    this.body.position.set(0, 0, 0);
+    this.body.rotation.set(0, 0, 0);
+    this.chest.rotation.set(0, 0, 0);
     if (n.isDown) return this.poseDown(simTime - n.downAt, bloodEffects);
     if (n.state === 'subdued') {
       // Brief stiffening while the sequence closes in.
@@ -177,6 +195,7 @@ export class NpcFigure {
       this.armL.rotation.x = this.armR.rotation.x = 0.3;
       return;
     }
+    if (n.stunned) return this.poseStunned(simTime - n.disarmedAt, reduceMotion);
 
     // Walk cycle scaled by speed; idle breathing otherwise.
     const moving = n.speed > 0.05;
@@ -194,21 +213,35 @@ export class NpcFigure {
   }
 
   private poseDown(t: number, bloodEffects: boolean): void {
-    const kind = this.npc.downKind ?? 'neutralize';
-    const reaction = TAKEDOWNS[kind].reaction;
+    const n = this.npc;
+    const reaction = n.downReaction;
+    // Falls away from the player: forward when hit from behind, backward otherwise.
+    const dir = n.hitFromBehind ? -1 : 1;
     this.legL.rotation.x = this.legR.rotation.x = 0;
-    this.chest.rotation.set(0, 0, 0);
+    this.pool.visible = false;
     if (reaction === 'collapse') {
-      // Knees give, then the body tips forward.
+      // Knees give, then the body tips over.
       const knees = ease(t / 0.35);
       const fall = easeIn((t - 0.15) / 0.65);
       this.legL.rotation.x = this.legR.rotation.x = knees * 0.5 * (1 - fall);
       this.hips.position.y = 0.94 - knees * 0.25 * (1 - fall);
-      this.body.rotation.set(-fall * (Math.PI / 2), 0, 0);
+      this.body.rotation.set(dir * fall * (Math.PI / 2), 0, 0);
       this.body.position.y = fall * 0.17;
-      this.armL.rotation.x = this.armR.rotation.x = -fall * 2.6;
-      this.pool.visible = bloodEffects && kind === 'eliminate' && t > 0.9;
+      this.armL.rotation.x = this.armR.rotation.x = -dir * fall * 2.6;
+      this.pool.position.z = dir * 0.9;
+      this.pool.visible = bloodEffects && n.downKind === 'eliminate' && t > 0.9;
       if (this.pool.visible) this.pool.scale.setScalar(Math.min(1, (t - 0.9) / 2.5) * 0.9 + 0.1);
+    } else if (reaction === 'sweep') {
+      // Footing taken away: legs go out, a fast fall flat.
+      const kick = ease(t / 0.2);
+      const fall = easeIn(t / 0.45);
+      this.legL.rotation.x = -dir * kick * 0.9 * (1 - fall * 0.8);
+      this.legR.rotation.x = -dir * kick * 0.6 * (1 - fall * 0.8);
+      this.hips.position.y = 0.94;
+      this.body.rotation.set(dir * fall * (Math.PI / 2), 0, 0.2 * fall);
+      this.body.position.y = fall * 0.15;
+      this.armL.rotation.x = -dir * fall * 1.4;
+      this.armR.rotation.x = -dir * fall * 2.2;
     } else {
       // Slump: drop to the knees, then fall onto the side.
       const kneel = ease(t / 0.45);
@@ -218,9 +251,33 @@ export class NpcFigure {
       this.body.rotation.set(0, 0, side * (Math.PI / 2) * 0.95);
       this.body.position.y = side * 0.12;
       this.armL.rotation.x = this.armR.rotation.x = side * 0.6;
-      this.pool.visible = false;
     }
     this.icon.visible = false;
+  }
+
+  /** Disarmed: staggers back, arms up, swaying while the stun runs. */
+  private poseStunned(t: number, reduceMotion: boolean): void {
+    const hit = ease(t / 0.3);
+    const sway = reduceMotion ? 0 : Math.sin(t * 6) * 0.1 * Math.max(0.3, 1 - t / 3);
+    this.hips.position.y = 0.94 - hit * 0.08;
+    this.body.rotation.set(hit * 0.16, 0, sway);
+    this.chest.rotation.set(hit * 0.12, sway * 2, 0);
+    this.legL.rotation.x = -hit * 0.25;
+    this.legR.rotation.x = hit * 0.3;
+    this.armL.rotation.x = hit * 1.15;
+    this.armR.rotation.x = hit * 0.9 + sway;
+  }
+
+  /** The baton leaves the hand and falls in front of the guard (root space). */
+  private dropBaton(t: number): void {
+    const baton = this.baton!;
+    if (!this.batonDropped) {
+      this.batonDropped = true;
+      this.root.add(baton);
+    }
+    const u = easeIn(Math.min(1, t / 0.45));
+    baton.position.set(0.25 + u * 0.15, 0.95 - u * 0.93, -0.25 - u * 0.4);
+    baton.rotation.set(0.4 + u * 1.17, 0, u * 0.9);
   }
 
   dispose(): void {

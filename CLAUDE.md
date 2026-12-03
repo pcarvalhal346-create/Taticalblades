@@ -72,13 +72,13 @@ src/
   state/       SettingsStore (localStorage), db/Database (IndexedDB, migrations),
                AssetLibrary (imported GLBs), SaveGame (schema, migrations,
                backups), SaveSystem (autosave, local catalog, thumbnails)
-  data/        missions/ (level data), builtinCatalog (groups, collections, variants, slots), catalog
+  data/        missions/ (level data), knives (mission movesets), builtinCatalog (groups, collections, variants, slots), catalog
                manifests, presentation, legacy CatalogEntry types/validation
   game/        types (Blade/Asset/Item/Variant/Collection/Profile/SaveGame),
                Registry, CatalogQuery, Inventory, Collections, Progression,
                Achievements, GameSession (single owner of player state),
                mission/ (pure stealth simulation: geometry, navigation,
-               perception, Npc, takedowns, MissionSimulation, rating)
+               perception, Npc, knives, takedowns, MissionSimulation, rating)
   ui/          Framework-free DOM: AppShell (nav + screen host + inspection
                layout), inspection panels, wizard, photo mode, onboarding,
                MissionHud, screens/ (home, missions, catalog, inventory,
@@ -123,7 +123,8 @@ Rules:
 - One WebGL context: thumbnails render off-screen with the shared renderer.
 - **Missions:** gameplay lives in `MissionSimulation` (deterministic,
   render-free, unit-tested). Scenes, HUD and input read it and never decide
-  gameplay. Levels, NPCs and takedown choreography are data. A mission is
+  gameplay. Levels, NPCs, knives and their moves (motion templates) are data;
+  a new knife is a `KnifeDefinition` that passes `validateKnife`. A mission is
   hosted with `engine.setScene(scene, { disposePrevious: false })` so the
   bench survives. Optional `GameScene.activate()` / `renderFrame()` restore
   renderer state and draw the viewmodel pass.

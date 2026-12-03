@@ -10,17 +10,18 @@ import {
   MeshStandardMaterial,
   Scene,
   Shape,
+  TorusGeometry,
   type BufferGeometry,
   type Material,
   type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sampleViewmodel, VIEWMODEL_IDLE, type ViewmodelKey } from '../../game/mission/takedowns';
+import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ViewmodelKey } from '../../game/mission/knives';
 
 /**
- * First-person hand and the placeholder "training blade" (a generic,
- * non-branded shape, labelled as a placeholder in the UI). Rendered in its
- * own pass over the world so it never clips into walls.
+ * First-person hand and the equipped knife, built from the knife's shape data
+ * (a generic, non-branded placeholder silhouette, labelled as such in the UI).
+ * Rendered in its own pass over the world so it never clips into walls.
  */
 export class Viewmodel {
   readonly scene = new Scene();
@@ -32,14 +33,18 @@ export class Viewmodel {
   private bobPhase = 0;
   private bobAmount = 0;
   private crouch = 0;
+  private ready = 0;
+  private readonly idle: ViewmodelKey;
 
-  constructor() {
+  constructor(knife: KnifeDefinition) {
     this.scene.name = 'Viewmodel';
+    const shape = knife.shape;
+    this.idle = IDLE_POSE[shape.grip];
     const glove = this.mat(new MeshStandardMaterial({ name: 'vm_glove', color: '#262725', roughness: 0.85 }));
     const sleeve = this.mat(new MeshStandardMaterial({ name: 'vm_sleeve', color: '#3c4037', roughness: 0.9 }));
-    const handle = this.mat(new MeshStandardMaterial({ name: 'vm_handle', color: '#1c1d1e', roughness: 0.65 }));
-    const band = this.mat(new MeshStandardMaterial({ name: 'vm_band', color: '#d4983c', roughness: 0.5 }));
-    const steel = this.mat(new MeshStandardMaterial({ name: 'vm_blade', color: '#a5a9ac', metalness: 0.95, roughness: 0.32 }));
+    const handle = this.mat(new MeshStandardMaterial({ name: 'vm_handle', color: shape.handleColor, roughness: 0.65 }));
+    const accent = this.mat(new MeshStandardMaterial({ name: 'vm_accent', color: shape.accentColor, metalness: 0.3, roughness: 0.5 }));
+    const steel = this.mat(new MeshStandardMaterial({ name: 'vm_blade', color: shape.bladeColor, metalness: 0.95, roughness: 0.32 }));
 
     const fist = new Mesh(this.geo(new RoundedBoxGeometry(0.085, 0.1, 0.1, 3, 0.025)), glove);
     const forearmGeo = this.geo(new CapsuleGeometry(0.042, 0.3, 4, 10));
@@ -47,35 +52,51 @@ export class Viewmodel {
     const forearm = new Mesh(forearmGeo, sleeve);
     forearm.position.set(0.012, -0.06, 0.2);
 
-    const handleGeo = this.geo(new CylinderGeometry(0.015, 0.017, 0.13, 12));
+    // Knife space: handle along Z (pommel +Z), blade forward along −Z, edge down.
+    const half = shape.handleLength / 2;
+    const handleGeo = this.geo(new CylinderGeometry(shape.handleRadius, shape.handleRadius * 1.12, shape.handleLength, 12));
     handleGeo.rotateX(Math.PI / 2);
     const handleMesh = new Mesh(handleGeo, handle);
-    const bandGeo = this.geo(new CylinderGeometry(0.0175, 0.0175, 0.012, 12));
+    const bandGeo = this.geo(new CylinderGeometry(shape.handleRadius * 1.16, shape.handleRadius * 1.16, 0.012, 12));
     bandGeo.rotateX(Math.PI / 2);
-    const bandMesh = new Mesh(bandGeo, band);
-    bandMesh.position.z = 0.058;
-    const guardGeo = this.geo(new RoundedBoxGeometry(0.012, 0.05, 0.008, 2, 0.003));
+    const bandMesh = new Mesh(bandGeo, accent);
+    bandMesh.position.z = half - 0.01;
+    const guardGeo = this.geo(new RoundedBoxGeometry(0.012, shape.handleRadius * 3.2, 0.008, 2, 0.003));
     const guardMesh = new Mesh(guardGeo, handle);
-    guardMesh.position.z = -0.068;
+    guardMesh.position.z = -half - 0.002;
 
-    // Generic drop-point profile; length along +X, edge down.
-    const s = new Shape();
-    s.moveTo(0, 0.015);
-    s.lineTo(0.115, 0.015);
-    s.quadraticCurveTo(0.15, 0.012, 0.175, 0);
-    s.quadraticCurveTo(0.14, -0.016, 0.1, -0.017);
-    s.lineTo(0, -0.016);
-    s.closePath();
-    const bladeGeo = this.geo(new ExtrudeGeometry(s, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 8 }));
+    const outline = new Shape();
+    shape.profile.forEach(([x, y], i) => (i === 0 ? outline.moveTo(x, y) : outline.lineTo(x, y)));
+    outline.closePath();
+    const bladeGeo = this.geo(new ExtrudeGeometry(outline, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 8 }));
     bladeGeo.translate(0, 0, -0.0015);
     bladeGeo.rotateY(Math.PI / 2);
     const blade = new Mesh(bladeGeo, steel);
-    blade.position.z = -0.072;
+    blade.position.z = -half - 0.006;
 
-    const knife = new Group();
-    knife.add(handleMesh, bandMesh, guardMesh, blade);
-    knife.rotation.x = 0.18;
-    this.hand.add(fist, forearm, knife);
+    const knifeGroup = new Group();
+    knifeGroup.name = `vm_knife:${knife.id}`;
+    knifeGroup.add(handleMesh, bandMesh, guardMesh, blade);
+    if (shape.ring) {
+      // Finger ring at the pommel, in the plane of the blade.
+      const ringGeo = this.geo(new TorusGeometry(0.014, 0.0038, 8, 20));
+      ringGeo.rotateY(Math.PI / 2);
+      const ring = new Mesh(ringGeo, accent);
+      ring.position.z = half + 0.013;
+      knifeGroup.add(ring);
+    }
+    if (shape.knuckleGuard) {
+      // Half-loop from the guard to the pommel around the outside of the fist.
+      const arcGeo = this.geo(new TorusGeometry(half + 0.012, 0.0045, 6, 18, Math.PI));
+      arcGeo.rotateY(Math.PI / 2);
+      arcGeo.rotateZ(-Math.PI / 2);
+      arcGeo.scale(0.9, 1, 1);
+      knifeGroup.add(new Mesh(arcGeo, accent));
+    }
+    // Reverse grip: blade out of the bottom of the fist, edge facing forward.
+    if (shape.grip === 'reverse') knifeGroup.rotation.set(-1.15, 0.6, Math.PI);
+    else knifeGroup.rotation.x = 0.18;
+    this.hand.add(fist, forearm, knifeGroup);
     this.rig.add(this.hand);
     this.scene.add(this.rig);
 
@@ -93,23 +114,28 @@ export class Viewmodel {
   /**
    * @param keys takedown keys, or null for the idle/walk pose
    * @param t    time into the takedown
+   * @param ready focus mode: the hand comes up, ready to act
    */
-  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean): void {
+  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean, ready = false): void {
     this.rig.position.copy(camera.position);
     this.rig.quaternion.copy(camera.quaternion);
     this.crouch += ((crouched ? 1 : 0) - this.crouch) * Math.min(1, dt * 8);
+    this.ready += ((ready ? 1 : 0) - this.ready) * Math.min(1, dt * 12);
     const moving = speed > 0.1;
     this.bobAmount += ((moving && !reduceMotion ? Math.min(1, speed / 3) : 0) - this.bobAmount) * Math.min(1, dt * 6);
     this.bobPhase += dt * (2 + speed * 2.6);
     if (keys) sampleViewmodel(keys, t, this.pose);
     else {
       for (let k = 0; k < 3; k++) {
-        this.pose.pos[k] = VIEWMODEL_IDLE.pos[k];
-        this.pose.rot[k] = VIEWMODEL_IDLE.rot[k];
+        this.pose.pos[k] = this.idle.pos[k];
+        this.pose.rot[k] = this.idle.rot[k];
       }
       this.pose.pos[0] += Math.sin(this.bobPhase) * 0.012 * this.bobAmount;
       this.pose.pos[1] += -Math.abs(Math.cos(this.bobPhase)) * 0.014 * this.bobAmount - this.crouch * 0.025;
       this.pose.rot[2] += Math.sin(this.bobPhase) * 0.03 * this.bobAmount;
+      this.pose.pos[0] -= this.ready * 0.05;
+      this.pose.pos[1] += this.ready * 0.05;
+      this.pose.rot[0] += this.ready * 0.15;
     }
     // Narrow (portrait) views pull the hand toward the centre so it stays on screen.
     const xScale = Math.min(1, Math.max(0.45, camera.aspect / 1.6));

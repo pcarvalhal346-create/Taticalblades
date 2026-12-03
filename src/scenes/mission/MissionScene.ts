@@ -1,9 +1,9 @@
 import { Mesh, PerspectiveCamera, PMREMGenerator, Scene, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { clamp, forwardX, forwardZ } from '../../game/mission/geometry';
+import { clamp } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
 import { MissionSimulation, type MissionEvent, type PlayerControl } from '../../game/mission/MissionSimulation';
-import { TAKEDOWNS, type TakedownKind } from '../../game/mission/takedowns';
+import type { KnifeDefinition, MoveContext, ResolvedMove } from '../../game/mission/knives';
 import type { QualityPreset } from '../../rendering/QualityManager';
 import type { GameScene } from '../GameScene';
 import { FigureKit, NpcFigure } from './NpcFigure';
@@ -22,6 +22,8 @@ export interface MissionVisualSettings {
 
 export interface MissionSceneOptions {
   textureSize: number;
+  /** Equipped knife (moveset and viewmodel). */
+  knife: KnifeDefinition;
   visual: () => MissionVisualSettings;
   onEvent: (event: MissionEvent) => void;
   /** Called before each simulation step (input sampling). */
@@ -34,8 +36,14 @@ export interface MissionSceneOptions {
 export interface MissionHudState {
   status: MissionSimulation['status'];
   detection: number;
-  takedown: readonly TakedownKind[];
+  /** How the current candidate is approached, or null when there is none. */
+  context: MoveContext | null;
+  /** Usable moves on the current candidate. */
+  moves: readonly ResolvedMove[];
   candidateIsTarget: boolean;
+  candidateStunned: boolean;
+  /** Focus time left (0…1 of the window); 0 when not in focus. */
+  focus: number;
   targetDown: boolean;
   inExtraction: boolean;
   time: number;
@@ -45,10 +53,12 @@ export interface MissionHudState {
 const EYE_STAND = 1.62;
 const EYE_CROUCH = 1.02;
 const PITCH_LIMIT = 1.35;
-const NO_KINDS: readonly TakedownKind[] = [];
+const NO_MOVES: readonly ResolvedMove[] = [];
+/** FOV multiplier while in focus. */
+const FOCUS_ZOOM = 0.86;
 
 /**
- * First-person stealth mission scene (Phase M1). Owns a MissionSimulation and
+ * First-person stealth mission scene (Phases M1–M2). Owns a MissionSimulation and
  * presents it: grey-box world, NPC figures and view cones, the first-person
  * viewmodel, effects and camera. Gameplay rules live in the simulation.
  */
@@ -66,7 +76,7 @@ export class MissionScene implements GameScene {
   private readonly kit = new FigureKit();
   private readonly figures: NpcFigure[];
   private readonly cones: VisionCone[];
-  private readonly viewmodel = new Viewmodel();
+  private readonly viewmodel: Viewmodel;
   private readonly effects = new ImpactEffects();
   private envTarget: WebGLRenderTarget | null = null;
   private shadowsEnabled: boolean | null = null;
@@ -75,7 +85,21 @@ export class MissionScene implements GameScene {
   private bob = 0;
   private shake = 0;
   private settleFrames = 2;
-  private readonly hud: MissionHudState = { status: 'playing', detection: 0, takedown: NO_KINDS, candidateIsTarget: false, targetDown: false, inExtraction: false, time: 0, crouched: false };
+  private baseFov = 70;
+  private focusZoom = 0;
+  private readonly hud: MissionHudState = {
+    status: 'playing',
+    detection: 0,
+    context: null,
+    moves: NO_MOVES,
+    candidateIsTarget: false,
+    candidateStunned: false,
+    focus: 0,
+    targetDown: false,
+    inExtraction: false,
+    time: 0,
+    crouched: false,
+  };
 
   constructor(
     private readonly renderer: WebGLRenderer,
@@ -83,7 +107,8 @@ export class MissionScene implements GameScene {
     private readonly options: MissionSceneOptions,
   ) {
     this.scene.name = `Mission:${level.id}`;
-    this.sim = new MissionSimulation(level);
+    this.sim = new MissionSimulation(level, options.knife);
+    this.viewmodel = new Viewmodel(options.knife);
     this.look = { yaw: level.playerSpawn.yaw, pitch: -0.04 };
     this.control = { moveX: 0, moveY: 0, run: false, crouch: false, yaw: this.look.yaw };
     this.camera.rotation.order = 'YXZ';
@@ -115,9 +140,22 @@ export class MissionScene implements GameScene {
     this.look.pitch = clamp(this.look.pitch + dPitch, -PITCH_LIMIT, PITCH_LIMIT);
   }
 
-  takedown(kind: TakedownKind): boolean {
+  /** Open focus on the current candidate, or close it when open. */
+  toggleFocus(): boolean {
     if (this.paused) return false;
-    return this.sim.beginTakedown(kind);
+    if (this.sim.status === 'focus') {
+      this.sim.closeFocus();
+      return true;
+    }
+    return this.sim.openFocus();
+  }
+
+  /** Perform the candidate's move at this index (1–4 keys, focus cards). */
+  chooseMove(index: number): boolean {
+    if (this.paused) return false;
+    const c = this.sim.takedownCandidate();
+    const move = c?.moves[index];
+    return move ? this.sim.chooseMove(move.id) : false;
   }
 
   setPaused(paused: boolean): void {
@@ -139,29 +177,43 @@ export class MissionScene implements GameScene {
       this.options.beforeUpdate?.();
       this.control.yaw = this.look.yaw;
       sim.step(delta, this.control);
-      if (sim.status === 'takedown') {
+      if (sim.takedown) {
         this.look.yaw = sim.player.yaw;
-        this.look.pitch += (-0.16 - this.look.pitch) * Math.min(1, delta * 6);
-      } else if (sim.status === 'playing') this.look.yaw = sim.player.yaw;
+        this.look.pitch += (sim.takedown.move.pitch - this.look.pitch) * Math.min(1, delta * 6);
+      } else this.look.yaw = sim.player.yaw;
     }
     for (const e of sim.drainEvents()) this.handleEvent(e, visual);
 
-    const dt = running ? delta : 0;
-    for (const f of this.figures) f.update(dt, sim.stats.time, visual.bloodEffects, visual.reduceMotion);
+    // The world (figures, effects) runs slower during focus.
+    const dt = running ? delta * sim.timeScale : 0;
+    const zoomTarget = sim.status === 'focus' && !visual.reduceMotion ? 1 : 0;
+    if (zoomTarget !== this.focusZoom) {
+      this.focusZoom = running ? this.focusZoom + (zoomTarget - this.focusZoom) * Math.min(1, delta * 10) : zoomTarget;
+      if (Math.abs(this.focusZoom - zoomTarget) < 0.01) this.focusZoom = zoomTarget;
+      this.camera.fov = this.baseFov * (1 + (FOCUS_ZOOM - 1) * this.focusZoom);
+      this.camera.updateProjectionMatrix();
+    }
+    const p = sim.player;
+    for (const f of this.figures) {
+      // A status icon right above the camera fills the view: hide it up close.
+      f.near = Math.hypot(f.npc.x - p.x, f.npc.z - p.z) < 2.6;
+      f.update(dt, sim.stats.time, visual.bloodEffects, visual.reduceMotion);
+    }
     for (const c of this.cones) {
       c.mesh.visible = visual.visionCones;
       if (visual.visionCones) c.update();
     }
     this.effects.update(dt);
     this.world.extractionMaterial.opacity = sim.targetDown ? 0.75 + Math.sin(sim.stats.time * 3) * 0.2 : 0.3;
-    this.syncCamera(dt, visual.reduceMotion);
+    const realDt = running ? delta : 0;
+    this.syncCamera(realDt, visual.reduceMotion);
     const td = sim.takedown;
-    this.viewmodel.update(this.camera, dt, sim.player.speed, sim.player.stance === 'crouch', td ? TAKEDOWNS[td.kind].keys : null, td?.t ?? 0, visual.reduceMotion);
+    this.viewmodel.update(this.camera, realDt, sim.player.speed, sim.player.stance === 'crouch', td ? td.move.keys : null, td?.t ?? 0, visual.reduceMotion, sim.status === 'focus');
     this.updateHud();
     this.options.afterUpdate?.(this.hud);
 
     if (this.settleFrames > 0) this.settleFrames--;
-    return running || this.effects.active || this.settleFrames > 0;
+    return running || this.effects.active || this.settleFrames > 0 || this.focusZoom !== zoomTarget;
   }
 
   renderFrame(renderer: WebGLRenderer): void {
@@ -182,7 +234,8 @@ export class MissionScene implements GameScene {
     this.camera.aspect = aspect;
     // ~90° horizontal in landscape; capped vertical FOV in portrait.
     const vfov = (2 * Math.atan(Math.tan(Math.PI / 4) / aspect) * 180) / Math.PI;
-    this.camera.fov = clamp(vfov, 55, 78);
+    this.baseFov = clamp(vfov, 55, 78);
+    this.camera.fov = this.baseFov * (1 + (FOCUS_ZOOM - 1) * this.focusZoom);
     this.camera.updateProjectionMatrix();
   }
 
@@ -240,9 +293,12 @@ export class MissionScene implements GameScene {
   private handleEvent(e: MissionEvent, visual: MissionVisualSettings): void {
     if (e.type === 'takedown-impact') {
       const npc = this.sim.npc(e.npcId);
-      const choreo = TAKEDOWNS[e.kind];
-      if (npc && visual.bloodEffects && choreo.bloodEffects) {
-        this.effects.burst(npc.x, 1.45, npc.z, forwardX(npc.yaw) * 0.8, forwardZ(npc.yaw) * 0.8);
+      if (npc && visual.bloodEffects && e.outcome === 'eliminate') {
+        // Spray away from the player.
+        const p = this.sim.player;
+        const len = Math.hypot(npc.x - p.x, npc.z - p.z) || 1;
+        const height = this.sim.takedown?.move.zone === 'low' ? 0.6 : 1.45;
+        this.effects.burst(npc.x, height, npc.z, ((npc.x - p.x) / len) * 0.8, ((npc.z - p.z) / len) * 0.8);
       }
       if (!visual.reduceMotion) this.shake = 0.22;
     }
@@ -275,8 +331,11 @@ export class MissionScene implements GameScene {
     const c = sim.takedownCandidate();
     h.status = sim.status;
     h.detection = sim.maxDetection();
-    h.takedown = c ? c.kinds : NO_KINDS;
+    h.context = c ? c.context : null;
+    h.moves = c ? c.moves : NO_MOVES;
     h.candidateIsTarget = c?.npc.role === 'target';
+    h.candidateStunned = c?.npc.stunned ?? false;
+    h.focus = sim.focus ? Math.max(0, sim.focus.left / sim.focus.total) : 0;
     h.targetDown = sim.targetDown;
     h.inExtraction = sim.inExtraction();
     h.time = sim.stats.time;

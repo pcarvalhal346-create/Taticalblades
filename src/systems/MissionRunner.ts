@@ -4,7 +4,8 @@ import type { GameEvents } from '../core/GameEvents';
 import type { LevelDefinition } from '../game/mission/level';
 import type { MissionEvent } from '../game/mission/MissionSimulation';
 import { rateMission } from '../game/mission/rating';
-import type { TakedownKind } from '../game/mission/takedowns';
+import type { KnifeDefinition } from '../game/mission/knives';
+import { knifeById } from '../data/knives';
 import { MissionInput } from '../input/MissionInput';
 import type { QualityManager } from '../rendering/QualityManager';
 import type { GameScene } from '../scenes/GameScene';
@@ -39,6 +40,7 @@ export class MissionRunner {
   private hud: MissionHud | null = null;
   private input: MissionInput | null = null;
   private level: LevelDefinition | null = null;
+  private knife: KnifeDefinition | null = null;
   private started = false;
   private ended = false;
   private enteredFullscreen = false;
@@ -88,8 +90,12 @@ export class MissionRunner {
     const { engine, settings, quality } = this.deps;
     this.started = false;
     this.ended = false;
-    const scene = new MissionScene(engine.renderer.three, level, {
+    // The loadout is read at each launch (the Missions screen changes it).
+    const knife = knifeById(settings.get().missionKnife);
+    this.knife = knife;
+    const scene: MissionScene = new MissionScene(engine.renderer.three, level, {
       textureSize: quality.preset.proceduralTextureSize,
+      knife,
       visual: () => settings.get(),
       onEvent: (e) => this.onEvent(e),
       beforeUpdate: () => this.input?.read(scene.control),
@@ -98,13 +104,14 @@ export class MissionRunner {
     this.scene = scene;
     engine.setScene(scene, { disposePrevious: replacingMission });
 
-    const hud = new MissionHud(this.deps.host, level, {
+    const hud = new MissionHud(this.deps.host, level, knife, {
       onStart: () => this.begin(),
       onResume: () => this.resume(),
       onRestart: () => this.restart(),
       onExit: () => this.deps.onExit(),
       onPause: () => this.pause(),
-      onTakedown: (kind) => this.takedown(kind),
+      onFocus: () => this.toggleFocus(),
+      onMove: (index) => this.chooseMove(index),
       onCrouch: () => {
         if (this.input) this.input.crouch = !this.input.crouch;
       },
@@ -122,8 +129,11 @@ export class MissionRunner {
       onAction: (action) => {
         if (action === 'pause') this.pause();
         else if (action === 'crouch') this.input!.crouch = !this.input!.crouch;
-        else this.takedown(action);
+        else if (action === 'focus') this.toggleFocus();
+        else if (scene.sim.status === 'focus') this.toggleFocus();
+        else this.pause();
       },
+      onMove: (index) => this.chooseMove(index),
       onPointerLockLost: () => this.pause(),
     });
     hud.update(scene.hudState);
@@ -142,7 +152,7 @@ export class MissionRunner {
       });
     }
     this.started = true;
-    this.deps.bus.emit('MISSION_STARTED', { missionId: this.level.id });
+    this.deps.bus.emit('MISSION_STARTED', { missionId: this.level.id, knifeId: this.knife?.id ?? '' });
     this.resume();
   }
 
@@ -164,8 +174,13 @@ export class MissionRunner {
     this.launch(level, true);
   }
 
-  private takedown(kind: TakedownKind): void {
-    if (!this.scene?.takedown(kind)) return;
+  private toggleFocus(): void {
+    if (!this.scene?.toggleFocus()) return;
+    this.deps.engine.invalidate();
+  }
+
+  private chooseMove(index: number): void {
+    if (!this.scene?.chooseMove(index)) return;
     this.deps.engine.invalidate();
   }
 
@@ -185,9 +200,10 @@ export class MissionRunner {
         hud.notify('A body was discovered', 'warn');
         break;
       case 'takedown-impact': {
-        const blood = e.kind === 'eliminate' && this.deps.settings.get().bloodEffects;
+        const blood = e.outcome === 'eliminate' && this.deps.settings.get().bloodEffects;
         hud.flash(blood ? 'blood' : 'neutral');
-        this.deps.bus.emit('TAKEDOWN_PERFORMED', { missionId: level.id, npcId: e.npcId, kind: e.kind, target: e.target });
+        if (e.outcome === 'disarm') hud.notify('Weapon taken — act before the guard recovers', 'warn');
+        this.deps.bus.emit('TAKEDOWN_PERFORMED', { missionId: level.id, npcId: e.npcId, kind: e.outcome, knifeId: this.knife?.id ?? '', moveId: e.moveId, target: e.target });
         break;
       }
       case 'objective':

@@ -5,12 +5,15 @@ with a workshop/collection hub for inspecting and customising them. Built
 with Three.js, TypeScript and Vite; runs on any static host and targets
 mid-range smartphones first.
 
-**Current state: Operations Phase M1 — playable stealth prototype.**
-*Operations* tab: a grey-box test compound with patrolling guards, view
-cones, detection, noise, body discovery and a target; touch joystick and
-look controls (keyboard/mouse on desktop); stylised *eliminate* and
-*neutralise* takedowns from behind; ranks and results. Figures and the
-training blade are placeholders. See [`docs/MISSION_SYSTEM.md`](docs/MISSION_SYSTEM.md).
+**Current state: Operations Phase M2 — knife system.**
+*Operations* tab: pick a knife (karambit, tanto, tracker, trench knife; each
+with its own moves, tempo, reach and noise), then play the grey-box test
+compound: patrolling guards, view cones, detection, noise, body discovery and
+a target; touch joystick and look controls (keyboard/mouse on desktop).
+Close in and open **Focus** (time slows) to choose a move by zone and outcome:
+eliminate, neutralise or — face to face with an armed guard — disarm.
+Ranks and results. Figures and knife models are placeholders. See
+[`docs/MISSION_SYSTEM.md`](docs/MISSION_SYSTEM.md).
 
 Workshop track — Phase 03: catalog, inventory & collection system.
 Home, searchable catalog with encyclopedia, persistent inventory of individual
@@ -104,6 +107,7 @@ catalog manager and export a manifest: [`docs/CATALOG_MANAGEMENT.md`](docs/CATAL
 
 | Section | What it does |
 | --- | --- |
+| OPERATIONS | Knife loadout and stealth missions (Phases M1–M2) |
 | HOME | Level/XP, continue inspection, featured model, recent items, collection progress, achievements |
 | CATALOG | Search (name/maker/`#tag`), filters, sorting, grid/list, entry detail & encyclopedia, add to inventory |
 | INSPECT | 3D bench: lighting, materials, surface, photo mode, import |

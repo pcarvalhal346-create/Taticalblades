@@ -55,8 +55,9 @@ import { openBladeDetail, openItemDetail } from './ui/screens/details';
 import { MissionsScreen } from './ui/screens/MissionsScreen';
 import { MissionRunner } from './systems/MissionRunner';
 import { MISSIONS, missionById } from './data/missions/testCompound';
+import { KNIVES, knifeById } from './data/knives';
 
-const VERSION = `v${__APP_VERSION__} · Phase M1`;
+const VERSION = `v${__APP_VERSION__} · Phase M2`;
 const SCREEN_SECTIONS: NavSection[] = ['home', 'missions', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
 
 /** IndexedDB must never block start-up: give up after a few seconds. */
@@ -254,7 +255,13 @@ async function boot(): Promise<void> {
 
   const screens: Partial<Record<NavSection, Screen>> = {
     home: new HomeScreen(ctx),
-    missions: new MissionsScreen({ missions: MISSIONS, play: playMission }),
+    missions: new MissionsScreen({
+      missions: MISSIONS,
+      knives: KNIVES,
+      selectedKnife: () => knifeById(settings.get().missionKnife).id,
+      selectKnife: (id) => settings.update({ missionKnife: id }),
+      play: playMission,
+    }),
     catalog: new CatalogScreen(ctx),
     inventory: new InventoryScreen(ctx),
     collections: new CollectionsScreen(ctx),

@@ -2,7 +2,7 @@ import { distance, hasLineOfSight, turnTowards, yawTowards, type Solid, type Vec
 import type { NpcSpawn } from './level';
 import type { NavGrid } from './navigation';
 import { GUARD_PERCEPTION, TARGET_PERCEPTION, seesPoint, visibility, type PerceptionConfig, type Subject } from './perception';
-import type { TakedownKind } from './takedowns';
+import type { Reaction } from './knives';
 
 /**
  * NPC awareness states (Phase M1):
@@ -13,9 +13,10 @@ import type { TakedownKind } from './takedowns';
  *  return      – walking back to the patrol route
  *  alerted     – detection full: raises the alarm (mission fails in M1)
  *  subdued     – being taken down (frozen)
+ *  stunned     – disarmed: reeling for a few seconds, then raises the alarm
  *  down        – out of the mission (eliminated or neutralised)
  */
-export type NpcState = 'patrol' | 'suspicious' | 'investigate' | 'search' | 'return' | 'alerted' | 'subdued' | 'down';
+export type NpcState = 'patrol' | 'suspicious' | 'investigate' | 'search' | 'return' | 'alerted' | 'subdued' | 'stunned' | 'down';
 export type StimulusKind = 'sight' | 'noise' | 'body';
 
 /** Game-balance tuning (not real-world values). */
@@ -36,6 +37,10 @@ export const NPC_TUNING = {
   noiseSuspicion: 0.22,
   bodySightDistance: 12,
   radius: 0.35,
+  /** Seconds a disarmed guard reels before raising the alarm. */
+  stunTime: 3.2,
+  /** Detection shown when the stun starts; it fills to 1 as the stun runs out. */
+  stunDetection: 0.6,
 } as const;
 
 /** Things an NPC needs from the world each step. */
@@ -72,9 +77,21 @@ export class Npc {
   stimulusKind: StimulusKind = 'sight';
   /** Latest visibility of the player (0…1). */
   seeing = 0;
-  downKind: TakedownKind | null = null;
+  downKind: 'eliminate' | 'neutralize' | null = null;
+  /** How the figure falls (presentation). */
+  downReaction: Reaction = 'slump';
+  /** The last move came from behind (fall direction). */
+  hitFromBehind = true;
   /** Simulation time when the NPC went down. */
   downAt = 0;
+  /** Guards carry a baton until disarmed. */
+  armed: boolean;
+  /** Simulation time of the disarm (−1 = never). */
+  disarmedAt = -1;
+  /** Stun time left while 'stunned'. */
+  stunLeft = 0;
+  /** Recovered from a stun and raised the alarm. */
+  recovered = false;
 
   private peak = 0;
   private sinceSeen = Infinity;
@@ -98,6 +115,7 @@ export class Npc {
     const next = spawn.patrol[1];
     this.yaw = first.look ?? (next ? yawTowards(next.x - first.x, next.z - first.z) : 0);
     this.waitLeft = first.wait;
+    this.armed = spawn.role === 'guard';
   }
 
   /** Can still act and be taken down. */
@@ -109,6 +127,10 @@ export class Npc {
     return this.state === 'down';
   }
 
+  get stunned(): boolean {
+    return this.state === 'stunned';
+  }
+
   subdue(): void {
     this.state = 'subdued';
     this.speed = 0;
@@ -116,17 +138,31 @@ export class Npc {
     this.seeing = 0;
   }
 
-  takeDown(kind: TakedownKind, time: number): void {
+  takeDown(kind: 'eliminate' | 'neutralize', time: number, reaction: Reaction = kind === 'eliminate' ? 'collapse' : 'slump', fromBehind = true): void {
     this.state = 'down';
     this.downKind = kind;
+    this.downReaction = reaction;
+    this.hitFromBehind = fromBehind;
     this.downAt = time;
     this.speed = 0;
     this.detection = 0;
   }
 
+  /** The weapon is taken: the guard reels for `NPC_TUNING.stunTime`, then raises the alarm. */
+  disarm(time: number): void {
+    this.state = 'stunned';
+    this.armed = false;
+    this.disarmedAt = time;
+    this.stunLeft = NPC_TUNING.stunTime;
+    this.hitFromBehind = false;
+    this.speed = 0;
+    this.seeing = 0;
+    this.detection = NPC_TUNING.stunDetection;
+  }
+
   /** A sound at (x, z) audible within `radius` (halved through walls). */
   hear(x: number, z: number, radius: number, solids: readonly Solid[]): boolean {
-    if (!this.active || radius <= 0) return false;
+    if (!this.active || radius <= 0 || this.state === 'stunned') return false;
     if (this.state === 'suspicious' || this.state === 'investigate') return false;
     const d = distance(this.x, this.z, x, z);
     const clear = hasLineOfSight(this.x, this.z, 1.2, x, z, 1.2, solids);
@@ -145,6 +181,18 @@ export class Npc {
     }
     const t = NPC_TUNING;
     this.stateTime += dt;
+    if (this.state === 'stunned') {
+      this.speed = 0;
+      this.stunLeft = Math.max(0, this.stunLeft - dt);
+      this.detection = t.stunDetection + (1 - t.stunDetection) * (1 - this.stunLeft / t.stunTime);
+      if (this.stunLeft <= 0) {
+        this.detection = 1;
+        this.state = 'alerted';
+        this.recovered = true;
+        result.alerted = true;
+      }
+      return result;
+    }
     const observer = { x: this.x, z: this.z, yaw: this.yaw };
 
     // --- Sight of the player

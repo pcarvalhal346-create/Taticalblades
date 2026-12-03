@@ -10,7 +10,7 @@ collected and customised, and later becomes the armoury between missions.
 
 # Operations track
 
-## Phase M1 — Playable prototype ✅ (this build)
+## Phase M1 — Playable prototype ✅
 Fullscreen mission mode on the shared engine (the bench stays alive), touch
 joystick/look and keyboard/mouse controls, grey-box test compound from level
 data, deterministic simulation (movement + collision, NPC patrols on a nav
@@ -20,9 +20,18 @@ from behind (eliminate / neutralise) with stylised choreography, optional
 blood effects, results and ranks. See `docs/MISSION_SYSTEM.md`.
 Not done: real character/knife assets, audio, combat after detection (fail).
 
-## Phase M2 — Knife system
-- Movesets per knife type as data (karambit, tracker, tanto, …), focus mode to
-  pick the zone (disarm / take down / neutralise / eliminate), disarm sequences.
+## Phase M2 — Knife system ✅ (this build)
+Four knives as data (karambit, tanto, tracker, trench knife) with their own
+tempo, reach, impact noise and 2–4 moves each; moves pick a game zone
+(high / low / weapon), an outcome (eliminate / neutralise / disarm) and a
+context (from behind / face to face) and play a motion template scaled by
+the knife's tempo. Focus mode (time ×0.2 for 2.5 s) to choose a move; front
+disarms of baton-armed guards, who reel for 3.2 s and then raise the alarm
+unless taken down; per-knife placeholder viewmodels (reverse grip, ring,
+knuckle guard); new figure reactions (sweep, stagger, fall direction, dropped
+baton); knife loadout on the Operations screen and in the briefing.
+Not done: real knife/character assets, audio, saving the loadout to the
+profile/inventory (M5).
 
 ## Phase M3 — Stealth AI
 - Light/shadow visibility, distractions (thrown objects), radio check-ins,

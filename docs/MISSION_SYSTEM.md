@@ -1,4 +1,4 @@
-# Mission system (Operations, Phase M1)
+# Mission system (Operations, Phases M1–M2)
 
 The stealth game runs on the same `Engine`/renderer as the inspection bench.
 Gameplay rules are pure TypeScript; the 3D scene only presents them.
@@ -6,15 +6,18 @@ Gameplay rules are pure TypeScript; the 3D scene only presents them.
 ```
 data/missions/        Level data (LevelDefinition): obstacles, NPCs, patrols,
                       spawn, extraction, lamps
+data/knives.ts        Knife data (KnifeDefinition): shape, tempo, reach, moves
 game/mission/
   geometry.ts         XZ maths: yaw convention, circle-vs-box collision,
                       ray casts, height-aware line of sight
   level.ts            Level types, authoring helper box(), validateLevel()
   navigation.ts       NavGrid: occupancy grid + A* + path smoothing
   perception.ts       View cones, visibility 0..1, noise radius
-  Npc.ts              NPC awareness state machine
-  takedowns.ts        Takedown rules + choreography data (viewmodel keys)
-  MissionSimulation   Player, NPCs, takedowns, objectives, events, stats
+  Npc.ts              NPC awareness state machine (+ stun after a disarm)
+  knives.ts           Knife/move types, motion templates, resolveKnife(),
+                      validateKnife(), viewmodel key sampling
+  takedowns.ts        Takedown rules: approach context, moves, anchor
+  MissionSimulation   Player, NPCs, focus, takedowns, objectives, events, stats
   rating.ts           Ranks and score
 scenes/mission/       MissionScene (GameScene), MissionWorld (grey-box),
                       NpcFigure, VisionCone, Viewmodel, ImpactEffects
@@ -35,9 +38,10 @@ systems/MissionRunner Lifecycle: start, pause, restart, exit, bus events
   viewmodel after clearing depth, so the blade never clips into walls.
 - The moon's shadow map is static (rendered once per level and on quality
   change). Moving figures use blob shadows instead of casting into it.
-- All values (speeds, view distances, detection rates) are game balance. The
-  takedowns are short, stylised sequences picked with a button. They are not
-  real technique, and they must stay that way.
+- All values (speeds, view distances, detection rates, knife tempo, reach and
+  noise) are game balance. Takedowns are short, stylised sequences picked
+  from a menu; zones are abstract (high / low / weapon). They are not real
+  technique, and they must stay that way.
 
 ## Yaw convention
 
@@ -53,8 +57,9 @@ figures built facing −Z. North = −Z (yaw 0), east = +X (yaw −π/2).
 | investigate | Walks to the last stimulus (peak detection ≥ 0.4, noise or a body). |
 | search | Looks around for 4 s, then returns. |
 | return | Walks back to its patrol point. |
-| alerted | Detection reached 1. The alarm is raised, and in M1 the mission fails. |
+| alerted | Detection reached 1. The alarm is raised, and the mission fails. |
 | subdued / down | Being taken down / out of the mission. |
+| stunned | Disarmed: reels for 3.2 s (its detection fills from 0.6 to 1), then raises the alarm unless taken down. |
 
 - Visibility comes from distance, the main cone (45°, 15 m) or peripheral
   vision (80°, 4.5 m, ×0.6), crouching (×0.5 beyond 3 m) and running (×1.35).
@@ -64,16 +69,63 @@ figures built facing −Z. North = −Z (yaw 0), east = +X (yaw −π/2).
 - An NPC that sees a downed NPC becomes alarmed (wider range, faster
   detection) and investigates.
 
-## Takedowns
+## Knives and moves (Phase M2)
 
-Possible within 1.8 m when the player is outside the NPC's ±100° front arc,
-looks at it, and has line of sight. Guards offer *Eliminate* and
-*Neutralise*. The target offers *Eliminate* only. The sequence moves the
-player to an anchor behind the NPC, plays the viewmodel keyframes and drops
-the NPC at `impact`. Blood particles and the red vignette play only when the
-**Blood effects** setting is on (Settings → Operations, or the pause menu).
+A knife (`data/knives.ts`) is data: a placeholder shape for the first-person
+view (blade outline, grip, ring, knuckle guard, colours), a **tempo**
+(multiplies every sequence's length), a **reach** (takedown range) and up to
+four **moves**. A move has:
 
-Phase M2 adds per-knife choreographies as more `TakedownChoreography` data.
+| Field | Values |
+|---|---|
+| zone | `high`, `low`, `weapon` (abstract game zones) |
+| outcome | `eliminate`, `neutralize`, `disarm` |
+| context | `rear` (from behind, or any side of a stunned NPC), `front` (face to face with an armed guard) |
+| motion | template: `arc`, `thrust`, `pommel`, `hook`, `trap`, `chop` |
+| reaction | figure reaction: `collapse`, `slump`, `sweep`, `stagger` |
+| noise | radius (m) in which other NPCs hear the impact |
+
+`resolveKnife()` turns templates into timings and viewmodel keys
+(`duration = template × tempo`). `validateKnife()` enforces the rules: disarms
+are exactly the front moves and target the weapon zone; every knife has a
+rear eliminate (the target must be eliminated); ranges are bounded.
+
+| Knife | Grip | Tempo | Reach | Moves |
+|---|---|---|---|---|
+| Karambit | reverse, ring | 0.8 | 1.6 m | Reverse arc (eliminate), Hook sweep (neutralise, low), Ring disarm |
+| Tanto | forward | 1.0 | 1.8 m | Straight thrust (eliminate), Pommel strike (neutralise) — no disarm |
+| Tracker | forward | 1.15 | 2.0 m | Heavy chop (eliminate), Flat-side strike (neutralise), Blade bind — loud impacts (3–4 m) |
+| Trench knife | forward, knuckle guard | 0.95 | 1.7 m | Guard strike, Low sweep (neutralise), Guard trap (disarm), Thrust (eliminate) |
+
+To add a knife: append a `KnifeDefinition` to `KNIVES` and run `npm test`
+(the knife test validates every entry). The loadout picker and the briefing
+list it automatically.
+
+## Takedowns and focus
+
+The candidate is the nearest active NPC within the knife's reach (+0.4 m for
+a stunned NPC) that the player looks at (±55°) with line of sight:
+
+- **behind** it (outside its ±100° front arc) → rear moves;
+- **stunned** → rear moves from any side;
+- **in front of an armed guard** → front moves (disarms), if the knife has one;
+- the target only offers eliminate moves.
+
+**Focus** (TAKEDOWN/DISARM button or E) slows the world to ×0.2 for 2.5 real
+seconds and freezes the player; the candidate is re-checked every step and
+focus closes if it is lost or time runs out. A move can also be chosen
+directly with keys 1–4. The sequence moves the player to an anchor 0.75 m
+from the NPC on the player's side, plays the move's viewmodel keys and
+applies the outcome at `impact`, where its noise radius alerts nearby NPCs.
+
+A **disarm** knocks the guard's baton away and stuns it: finish it (any rear
+move) before the stun runs out, or it raises the alarm. Face to face, a guard
+detects the player in well under a second, so disarms are for ambushes
+(a guard walking around a corner or coming to investigate).
+
+Blood particles, the floor pool and the red vignette play only for
+eliminations and only with the **Blood effects** setting on (Settings →
+Operations, or the pause menu).
 
 ## Adding a level
 
@@ -86,12 +138,14 @@ Phase M2 adds per-knife choreographies as more `TakedownChoreography` data.
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the
-right side to look, and use the CROUCH, ELIMINATE and NEUTRALIZE buttons.
-Desktop: WASD, Shift to run, mouse to look (pointer lock), C to crouch,
-E to eliminate, Q to neutralise, Esc to pause.
+right side to look, CROUCH, and TAKEDOWN / DISARM to open focus, then tap a
+move card. Desktop: WASD, Shift to run, mouse to look (pointer lock), C to
+crouch, E for focus, 1–4 to choose a move, Esc to close focus (or pause),
+P to pause.
 
-## Known limits (M1)
+## Known limits (M2)
 
-Grey-box art with placeholder figures. No audio. Being detected ends the
-mission because there is no combat or counter yet. Mission results are not
-saved. Performance has not been measured on real phones.
+Grey-box art with placeholder figures and knife models. No audio. Being
+detected ends the mission because there is no combat or counter yet (M3).
+The loadout is a setting, not tied to the inventory, and mission results are
+not saved (M5). Performance has not been measured on real phones.

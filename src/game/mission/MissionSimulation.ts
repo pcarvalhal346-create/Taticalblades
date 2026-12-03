@@ -1,9 +1,10 @@
-import { angleDiff, clamp, forwardX, forwardZ, moveCircle, pointInRect, wrapAngle, type Circle, type Vec2 } from './geometry';
+import { angleDiff, clamp, forwardX, forwardZ, moveCircle, pointInRect, wrapAngle, yawTowards, type Circle, type Vec2 } from './geometry';
+import { resolveKnife, type KnifeDefinition, type MoveContext, type MoveOutcome, type ResolvedMove } from './knives';
 import type { LevelDefinition } from './level';
 import { NavGrid } from './navigation';
 import { Npc, NPC_TUNING } from './Npc';
 import { noiseRadius, type Gait, type Stance } from './perception';
-import { TAKEDOWNS, takedownAnchor, takedownOptions, type TakedownKind } from './takedowns';
+import { approachContext, movesFor, takedownAnchor } from './takedowns';
 
 /** Player control for one step (produced by the input layer). */
 export interface PlayerControl {
@@ -17,12 +18,14 @@ export interface PlayerControl {
   yaw: number;
 }
 
-export type MissionStatus = 'playing' | 'takedown' | 'complete' | 'failed';
+/** focus: time slowed while the player picks a move for the current candidate. */
+export type MissionStatus = 'playing' | 'focus' | 'takedown' | 'complete' | 'failed';
 
 export interface MissionStats {
   time: number;
   eliminated: number;
   neutralized: number;
+  disarms: number;
   /** Times an NPC became suspicious because it saw the player. */
   spotted: number;
   bodiesFound: number;
@@ -34,21 +37,46 @@ export type MissionEvent =
   | { type: 'spotted'; npcId: string }
   | { type: 'heard'; npcId: string }
   | { type: 'body-found'; npcId: string; bodyId: string }
-  | { type: 'takedown-start'; npcId: string; kind: TakedownKind; target: boolean }
-  | { type: 'takedown-impact'; npcId: string; kind: TakedownKind; target: boolean }
-  | { type: 'takedown-end'; npcId: string; kind: TakedownKind }
+  | { type: 'focus-open'; npcId: string }
+  | { type: 'focus-close' }
+  | { type: 'takedown-start'; npcId: string; moveId: string; outcome: MoveOutcome; target: boolean }
+  | { type: 'takedown-impact'; npcId: string; moveId: string; outcome: MoveOutcome; target: boolean }
+  | { type: 'takedown-end'; npcId: string; moveId: string; outcome: MoveOutcome }
   | { type: 'objective'; id: 'target' | 'extract' }
   | { type: 'complete' }
   | { type: 'failed'; reason: string; npcId: string | null };
 
 export interface ActiveTakedown {
   npcId: string;
-  kind: TakedownKind;
+  move: ResolvedMove;
   t: number;
   from: { x: number; z: number; yaw: number };
   anchor: { x: number; z: number; yaw: number };
+  /** The player was behind the NPC (fall direction). */
+  fromBehind: boolean;
   impacted: boolean;
 }
+
+export interface FocusState {
+  npcId: string;
+  /** Real seconds left to choose. */
+  left: number;
+  readonly total: number;
+}
+
+/** A takedown opportunity: the NPC, how it is approached, and the usable moves. */
+export interface TakedownCandidate {
+  npc: Npc;
+  context: MoveContext;
+  moves: ResolvedMove[];
+}
+
+/** Focus mode: the world runs slower while the player chooses a move. */
+export const FOCUS_TUNING = {
+  timeScale: 0.2,
+  /** Real seconds before focus closes on its own. */
+  window: 2.5,
+} as const;
 
 export const PLAYER_TUNING = {
   radius: 0.35,
@@ -82,7 +110,10 @@ export class MissionSimulation {
   failReason = '';
   targetDown = false;
   takedown: ActiveTakedown | null = null;
-  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, spotted: 0, bodiesFound: 0, heard: 0 };
+  focus: FocusState | null = null;
+  /** The equipped knife's moves with timings resolved. */
+  readonly moves: readonly ResolvedMove[];
+  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0 };
 
   private events: MissionEvent[] = [];
   private noiseTimer = 0;
@@ -91,7 +122,8 @@ export class MissionSimulation {
   private readonly scratch: Vec2 = { x: 0, z: 0 };
   private readonly bodies: Array<{ id: string; x: number; z: number }> = [];
 
-  constructor(readonly level: LevelDefinition) {
+  constructor(readonly level: LevelDefinition, readonly knife: KnifeDefinition) {
+    this.moves = resolveKnife(knife);
     this.nav = new NavGrid(level.bounds, level.obstacles, 0.5, NPC_TUNING.radius + 0.05);
     this.npcs = level.npcs.map((s) => new Npc(s));
     this.player = { x: level.playerSpawn.x, z: level.playerSpawn.z, yaw: level.playerSpawn.yaw, stance: 'stand', gait: 'idle', speed: 0 };
@@ -99,6 +131,11 @@ export class MissionSimulation {
 
   get finished(): boolean {
     return this.status === 'complete' || this.status === 'failed';
+  }
+
+  /** World time multiplier (slowed during focus), for presentation. */
+  get timeScale(): number {
+    return this.status === 'focus' ? FOCUS_TUNING.timeScale : 1;
   }
 
   get targets(): Npc[] {
@@ -120,34 +157,71 @@ export class MissionSimulation {
     return pointInRect(this.player.x, this.player.z, this.level.extraction);
   }
 
-  /** The nearest NPC that can be taken down right now, with its options. */
-  takedownCandidate(): { npc: Npc; kinds: TakedownKind[] } | null {
-    if (this.status !== 'playing') return null;
-    let best: { npc: Npc; kinds: TakedownKind[] } | null = null;
+  /**
+   * The nearest NPC that can be taken down right now, with its context and
+   * usable moves. During focus only the focused NPC is considered.
+   */
+  takedownCandidate(): TakedownCandidate | null {
+    if (this.status !== 'playing' && this.status !== 'focus') return null;
+    let best: TakedownCandidate | null = null;
     let bestD = Infinity;
     for (const npc of this.npcs) {
       if (!npc.active) continue;
-      const kinds = takedownOptions({ player: this.player, npc: { x: npc.x, z: npc.z, yaw: npc.yaw, role: npc.role, available: true } }, this.level.obstacles);
-      if (!kinds.length) continue;
+      if (this.focus && npc.id !== this.focus.npcId) continue;
+      const context = approachContext(
+        { player: this.player, npc: { x: npc.x, z: npc.z, yaw: npc.yaw, role: npc.role, armed: npc.armed, stunned: npc.stunned }, reach: this.knife.reach },
+        this.level.obstacles,
+      );
+      if (!context) continue;
+      const moves = movesFor(this.moves, context, npc.role);
+      if (!moves.length) continue;
       const d = Math.hypot(npc.x - this.player.x, npc.z - this.player.z);
       if (d < bestD) {
         bestD = d;
-        best = { npc, kinds };
+        best = { npc, context, moves };
       }
     }
     return best;
   }
 
-  /** Start a takedown on the current candidate. False when not possible. */
-  beginTakedown(kind: TakedownKind): boolean {
+  /** Slow time and offer the candidate's moves. False when there is no candidate. */
+  openFocus(): boolean {
+    if (this.status !== 'playing') return false;
     const c = this.takedownCandidate();
-    if (!c || !c.kinds.includes(kind)) return false;
-    c.npc.subdue();
-    this.takedown = { npcId: c.npc.id, kind, t: 0, from: { x: this.player.x, z: this.player.z, yaw: this.player.yaw }, anchor: takedownAnchor(c.npc), impacted: false };
+    if (!c) return false;
+    this.focus = { npcId: c.npc.id, left: FOCUS_TUNING.window, total: FOCUS_TUNING.window };
+    this.status = 'focus';
+    this.player.gait = 'idle';
+    this.player.speed = 0;
+    this.emit({ type: 'focus-open', npcId: c.npc.id });
+    return true;
+  }
+
+  closeFocus(): void {
+    if (this.status !== 'focus') return;
+    this.focus = null;
+    this.status = 'playing';
+    this.emit({ type: 'focus-close' });
+  }
+
+  /** Perform one of the candidate's moves (from focus or directly). False when not possible. */
+  chooseMove(moveId: string): boolean {
+    const c = this.takedownCandidate();
+    const move = c?.moves.find((m) => m.id === moveId);
+    if (!c || !move) return false;
+    if (this.status === 'focus') {
+      this.focus = null;
+      this.emit({ type: 'focus-close' });
+    }
+    const npc = c.npc;
+    const fromNpc = yawTowards(this.player.x - npc.x, this.player.z - npc.z);
+    const fromBehind = Math.abs(angleDiff(npc.yaw, fromNpc)) > Math.PI / 2;
+    npc.subdue();
+    this.takedown = { npcId: npc.id, move, t: 0, from: { x: this.player.x, z: this.player.z, yaw: this.player.yaw }, anchor: takedownAnchor(npc, this.player), fromBehind, impacted: false };
     this.status = 'takedown';
     this.player.gait = 'idle';
     this.player.speed = 0;
-    this.emit({ type: 'takedown-start', npcId: c.npc.id, kind, target: c.npc.role === 'target' });
+    this.emit({ type: 'takedown-start', npcId: npc.id, moveId: move.id, outcome: move.outcome, target: npc.role === 'target' });
     return true;
   }
 
@@ -159,15 +233,22 @@ export class MissionSimulation {
 
   step(dt: number, control: PlayerControl): void {
     if (this.finished) return;
-    this.stats.time += dt;
+    let worldDt = dt;
+    if (this.status === 'focus') {
+      const focus = this.focus!;
+      focus.left -= dt;
+      worldDt = dt * FOCUS_TUNING.timeScale;
+      if (focus.left <= 0 || !this.takedownCandidate()) this.closeFocus();
+    }
+    this.stats.time += worldDt;
     if (this.status === 'takedown') this.stepTakedown(dt);
-    else this.stepPlayer(dt, control);
+    else if (this.status === 'playing') this.stepPlayer(dt, control);
 
     this.bodies.length = 0;
     for (const n of this.npcs) if (n.isDown) this.bodies.push({ id: n.id, x: n.x, z: n.z });
     const world = { solids: this.level.obstacles, nav: this.nav, player: this.player, bodies: this.bodies };
     for (const npc of this.npcs) {
-      const r = npc.step(dt, world);
+      const r = npc.step(worldDt, world);
       if (r.spotted) {
         this.stats.spotted++;
         this.emit({ type: 'spotted', npcId: npc.id });
@@ -180,7 +261,7 @@ export class MissionSimulation {
         this.emit({ type: 'body-found', npcId: npc.id, bodyId: r.bodyFound });
       }
       if (r.alerted) {
-        this.fail(`${npc.role === 'target' ? npc.name : 'A guard'} raised the alarm.`, npc.id);
+        this.fail(npc.recovered ? 'A disarmed guard recovered and raised the alarm.' : `${npc.role === 'target' ? npc.name : 'A guard'} raised the alarm.`, npc.id);
         return;
       }
     }
@@ -244,31 +325,43 @@ export class MissionSimulation {
 
   private stepTakedown(dt: number): void {
     const td = this.takedown!;
-    const choreo = TAKEDOWNS[td.kind];
+    const move = td.move;
     const npc = this.npc(td.npcId)!;
     td.t += dt;
-    const u = clamp(td.t / choreo.approach, 0, 1);
+    const u = clamp(td.t / move.approach, 0, 1);
     const e = u * u * (3 - 2 * u);
     const p = this.player;
     p.x = td.from.x + (td.anchor.x - td.from.x) * e;
     p.z = td.from.z + (td.anchor.z - td.from.z) * e;
     p.yaw = wrapAngle(td.from.yaw + angleDiff(td.from.yaw, td.anchor.yaw) * e);
     p.speed = 0;
-    if (!td.impacted && td.t >= choreo.impact) {
+    if (!td.impacted && td.t >= move.impact) {
       td.impacted = true;
-      npc.takeDown(td.kind, this.stats.time);
-      if (td.kind === 'eliminate') this.stats.eliminated++;
-      else this.stats.neutralized++;
-      this.emit({ type: 'takedown-impact', npcId: npc.id, kind: td.kind, target: npc.role === 'target' });
-      if (npc.role === 'target' && td.kind === 'eliminate' && this.targets.every((t) => t.isDown)) {
+      if (move.outcome === 'disarm') {
+        npc.disarm(this.stats.time);
+        this.stats.disarms++;
+      } else {
+        npc.takeDown(move.outcome, this.stats.time, move.reaction, td.fromBehind);
+        if (move.outcome === 'eliminate') this.stats.eliminated++;
+        else this.stats.neutralized++;
+      }
+      this.emit({ type: 'takedown-impact', npcId: npc.id, moveId: move.id, outcome: move.outcome, target: npc.role === 'target' });
+      // The impact itself can be heard (louder knives, louder moves).
+      for (const other of this.npcs) {
+        if (other !== npc && other.hear(npc.x, npc.z, move.noise, this.level.obstacles)) {
+          this.stats.heard++;
+          this.emit({ type: 'heard', npcId: other.id });
+        }
+      }
+      if (npc.role === 'target' && move.outcome === 'eliminate' && this.targets.every((t) => t.isDown)) {
         this.targetDown = true;
         this.emit({ type: 'objective', id: 'target' });
       }
     }
-    if (td.t >= choreo.duration) {
+    if (td.t >= move.duration) {
       this.takedown = null;
       this.status = 'playing';
-      this.emit({ type: 'takedown-end', npcId: npc.id, kind: td.kind });
+      this.emit({ type: 'takedown-end', npcId: npc.id, moveId: move.id, outcome: move.outcome });
     }
   }
 
@@ -276,6 +369,7 @@ export class MissionSimulation {
     this.status = 'failed';
     this.failReason = reason;
     this.takedown = null;
+    this.focus = null;
     this.emit({ type: 'failed', reason, npcId });
   }
 
