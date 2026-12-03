@@ -2942,7 +2942,7 @@
       "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-9d27-7173-bf80-d782fe4bc77b/output/preview.png?Expires=4949856000&Signature=ekNa5kNOUIlq1TUbdMpbybCmTdAsVq~-WHQ5Ly8QHp1~Wwpohhu~UogMPlinZwY4xlu9J8puGiIwSSr8TRGZpO6UXSEjc3QfROye8Hs4U5QGwPVwsFeywn-AmZfEFr5LGUB6kmgyfGV359EwA2reh3atMBTBQz35g274otwAGMhiNYA9Hm7tNJAl6djC1DXjVZdAAnJTA0rEvdPckt5XjEBGOKO9INrIijhdqVmwTy7j3AhsEzuxAn0YNyQq8AldikM4Q3svK9PC4mUZ8N78B-W4A6WKUoChMD-C0QTSf84edWpdhjzy2iZss7pP~L0kNWVcN72k7VRxbVe6fRQvVA__&Key-Pair-Id=K1VGYTHIYLM9UM",
       "output": {
         "path": "models/karts/kart_purple_skull.glb",
-        "bytes": 629156,
+        "bytes": 640380,
         "trianglesBefore": 8196,
         "triangles": 8196,
         "bounds": {
@@ -2963,7 +2963,46 @@
       "rigged": false,
       "animations": {},
       "completedAt": "2026-12-03T01:30:26.188Z",
-      "status": "generated"
+      "status": "generated",
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.538,
+          "y": -0.214,
+          "z": -0.477,
+          "radius": 0.187,
+          "halfWidth": 0.199,
+          "tris": 498
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.525,
+          "y": -0.263,
+          "z": 0.476,
+          "radius": 0.135,
+          "halfWidth": 0.199,
+          "tris": 348
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.548,
+          "y": -0.262,
+          "z": -0.447,
+          "radius": 0.135,
+          "halfWidth": 0.161,
+          "tris": 410
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.528,
+          "y": -0.263,
+          "z": 0.449,
+          "radius": 0.135,
+          "halfWidth": 0.164,
+          "tris": 423
+        }
+      ],
+      "bodyTris": 6517
     },
     "kart_blue_turbo": {
       "id": "kart_blue_turbo",
@@ -2986,7 +3025,7 @@
       "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-a0a6-75bf-ab89-96d96dd007c7/output/preview.png?Expires=4949856000&Signature=q2peA8hOCTaRJu9cNwIUsuuJcb95YXiTQiOhJkqzV4Msl2-3H~Q0XiuhOEg5lvW5hCIG61YQjmXr9bpkYOtpCDtTCmZJhFBQ7~LXFrJhKmTV9EuwfwYdVA~3gJ~9ggoR0uD6DYVrwG~nkeqzC-BjU-GaYI7Kbl0SYIFm21F8zJ6ngId-7-5WJrRukigWvoZrAk27UBSb40CAxkF1RGa40C4AAFX93wLQN7-xMneR~ou~ZBZb-UhbTAUV-jrOC932YT7rsLNYBVI7ikx9RxirjMWVUPkqpKsosB64nKAisyG7uMaZViV0Z4OZiIBJmUSXGOenbzNLCFjXMhdyeTlSGw__&Key-Pair-Id=K1VGYTHIYLM9UM",
       "output": {
         "path": "models/karts/kart_blue_turbo.glb",
-        "bytes": 529032,
+        "bytes": 540312,
         "trianglesBefore": 8231,
         "triangles": 8231,
         "bounds": {
@@ -3007,7 +3046,46 @@
       "rigged": false,
       "animations": {},
       "completedAt": "2026-12-03T01:30:27.337Z",
-      "status": "generated"
+      "status": "generated",
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.709,
+          "y": -0.23,
+          "z": -0.444,
+          "radius": 0.218,
+          "halfWidth": 0.185,
+          "tris": 448
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.72,
+          "y": -0.232,
+          "z": 0.444,
+          "radius": 0.218,
+          "halfWidth": 0.185,
+          "tris": 467
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.433,
+          "y": -0.26,
+          "z": -0.445,
+          "radius": 0.166,
+          "halfWidth": 0.185,
+          "tris": 487
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.42,
+          "y": -0.25,
+          "z": 0.444,
+          "radius": 0.177,
+          "halfWidth": 0.185,
+          "tris": 514
+        }
+      ],
+      "bodyTris": 6315
     },
     "kart_red_flame": {
       "id": "kart_red_flame",
@@ -3030,7 +3108,7 @@
       "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-83ad-750b-b23e-19bc65e923f8/output/preview.png?Expires=4949856000&Signature=JmaZ6qjxoqmE5pzBrgKA-GdySyxyBTd8~cCYTGqHt0G-XKz6sXX1EaFY2nEegHhXkZs3DtcbtVEXivCUYTHrJ9Q6lqCAB~bkmi4f8VaMkfkrkvI8S6machGqJ7q6t6H6DaKczPBGeU5Wh2K9E~FH6IKugdoeRafRjqIIyFkUrlVE9mitzONbgp1egl9CQxC8nPkVm1ITxnt~W~HiwWfIPb02VyVh6BHp0id4GRc17CMwFCtWa9mR54QoZ~TX21AgKQIc1M-kqlLW-mbG34QjunxF0rWn1r9~EDLVcm7l89OmEGB7BQe783qBU6GZO3VLXy4T0LTZ0XGk3HDyLWfQGA__&Key-Pair-Id=K1VGYTHIYLM9UM",
       "output": {
         "path": "models/karts/kart_red_flame.glb",
-        "bytes": 636644,
+        "bytes": 647084,
         "trianglesBefore": 8231,
         "triangles": 8231,
         "bounds": {
@@ -3051,7 +3129,46 @@
       "rigged": false,
       "animations": {},
       "completedAt": "2026-12-03T01:30:19.530Z",
-      "status": "generated"
+      "status": "generated",
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.654,
+          "y": -0.252,
+          "z": -0.386,
+          "radius": 0.125,
+          "halfWidth": 0.154,
+          "tris": 322
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.68,
+          "y": -0.256,
+          "z": 0.385,
+          "radius": 0.125,
+          "halfWidth": 0.154,
+          "tris": 271
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.404,
+          "y": -0.213,
+          "z": -0.395,
+          "radius": 0.125,
+          "halfWidth": 0.164,
+          "tris": 380
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.397,
+          "y": -0.213,
+          "z": 0.394,
+          "radius": 0.125,
+          "halfWidth": 0.164,
+          "tris": 383
+        }
+      ],
+      "bodyTris": 6875
     },
     "kart_orange_wrench": {
       "id": "kart_orange_wrench",
@@ -3074,7 +3191,7 @@
       "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-9d53-7150-ae78-67234df828a0/output/preview.png?Expires=4949856000&Signature=XjMPsvA3wd~g0nqOTSVS928aBpLECjNHVUWF5ZriUrhBXgOJCnVyYJXei1uzqieTNJJr2s619NLNkrFCmGUOtpDhb8j3pxkNVx4WjMMy55Q1Bo6XlvPHuRtmPkacLxGmGJ5NCdtDH4dD5azxkZQOu2RWXQ1p1F50~2p7NkClV21jJMGdOND52Y6-umSpKc2XUZttJkTrQ~uBm97CFeoejYxBLFNOWgy2zMq2n-55IvD~-9YYEvisjvIPo7II2qjz0RBiqu47J66QfkGNcoe9NFNFp8d4OXxXxsPw57i7KFekm45vwGtQAidqJAl88czS7ayamSI3Ttbkbtn3DDim8g__&Key-Pair-Id=K1VGYTHIYLM9UM",
       "output": {
         "path": "models/karts/kart_orange_wrench.glb",
-        "bytes": 589648,
+        "bytes": 601756,
         "trianglesBefore": 8132,
         "triangles": 8132,
         "bounds": {
@@ -3095,7 +3212,46 @@
       "rigged": false,
       "animations": {},
       "completedAt": "2026-12-03T01:30:26.464Z",
-      "status": "generated"
+      "status": "generated",
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.757,
+          "y": -0.162,
+          "z": -0.452,
+          "radius": 0.239,
+          "halfWidth": 0.189,
+          "tris": 369
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.664,
+          "y": -0.251,
+          "z": 0.455,
+          "radius": 0.146,
+          "halfWidth": 0.188,
+          "tris": 359
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.488,
+          "y": -0.107,
+          "z": -0.444,
+          "radius": 0.26,
+          "halfWidth": 0.179,
+          "tris": 739
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.46,
+          "y": -0.147,
+          "z": 0.446,
+          "radius": 0.218,
+          "halfWidth": 0.177,
+          "tris": 530
+        }
+      ],
+      "bodyTris": 6135
     },
     "char_skull_punk": {
       "id": "char_skull_punk",

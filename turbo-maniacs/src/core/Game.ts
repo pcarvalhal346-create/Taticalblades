@@ -286,12 +286,21 @@ export class Game {
     );
   }
 
-  /** Humans + AI opponents (8 karts total), every character appears once. */
+  /**
+   * Humans + AI opponents (8 karts total, no character twice). The roster is
+   * larger than the grid, so rivals are drawn at random; a Grand Prix keeps
+   * the field it was created with for all four races.
+   */
   private raceField(): string[] {
     const f = this.flow;
     if (f.mode === 'timetrial') return [...f.chars];
     if (f.mode === 'versus' && !f.ai) return [...f.chars];
+    if (f.gp) return [...f.gp.field];
     const others = ROSTER.map((r) => r.id).filter((id) => !f.chars.includes(id));
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j]!, others[i]!];
+    }
     return [...f.chars, ...others.slice(0, 8 - f.chars.length)];
   }
 

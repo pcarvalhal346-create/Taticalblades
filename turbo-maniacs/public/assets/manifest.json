@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T01:31:25.846Z",
+  "generatedAt": "2026-12-03T01:37:56.117Z",
   "summary": {
     "total": 64,
     "generated": 64,
@@ -1044,7 +1044,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8196,
-      "bytes": 629156,
+      "bytes": 640380,
       "bounds": {
         "min": [
           -0.952,
@@ -1057,7 +1057,44 @@
           0.635
         ]
       },
-      "wheels": null,
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.538,
+          "y": -0.214,
+          "z": -0.477,
+          "radius": 0.187,
+          "halfWidth": 0.199,
+          "tris": 498
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.525,
+          "y": -0.263,
+          "z": 0.476,
+          "radius": 0.135,
+          "halfWidth": 0.199,
+          "tris": 348
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.548,
+          "y": -0.262,
+          "z": -0.447,
+          "radius": 0.135,
+          "halfWidth": 0.161,
+          "tris": 410
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.528,
+          "y": -0.263,
+          "z": 0.449,
+          "radius": 0.135,
+          "halfWidth": 0.164,
+          "tris": 423
+        }
+      ],
       "forward": null,
       "meshy": {
         "previewTaskId": "01a23984-b5da-76ee-9483-4a70339515e0",
@@ -1083,7 +1120,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8231,
-      "bytes": 529032,
+      "bytes": 540312,
       "bounds": {
         "min": [
           -0.947,
@@ -1096,7 +1133,44 @@
           0.592
         ]
       },
-      "wheels": null,
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.709,
+          "y": -0.23,
+          "z": -0.444,
+          "radius": 0.218,
+          "halfWidth": 0.185,
+          "tris": 448
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.72,
+          "y": -0.232,
+          "z": 0.444,
+          "radius": 0.218,
+          "halfWidth": 0.185,
+          "tris": 467
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.433,
+          "y": -0.26,
+          "z": -0.445,
+          "radius": 0.166,
+          "halfWidth": 0.185,
+          "tris": 487
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.42,
+          "y": -0.25,
+          "z": 0.444,
+          "radius": 0.177,
+          "halfWidth": 0.185,
+          "tris": 514
+        }
+      ],
       "forward": null,
       "meshy": {
         "previewTaskId": "01a23984-b67a-7521-9fdc-1e53f323001f",
@@ -1122,7 +1196,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8231,
-      "bytes": 636644,
+      "bytes": 647084,
       "bounds": {
         "min": [
           -0.951,
@@ -1135,7 +1209,44 @@
           0.525
         ]
       },
-      "wheels": null,
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.654,
+          "y": -0.252,
+          "z": -0.386,
+          "radius": 0.125,
+          "halfWidth": 0.154,
+          "tris": 322
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.68,
+          "y": -0.256,
+          "z": 0.385,
+          "radius": 0.125,
+          "halfWidth": 0.154,
+          "tris": 271
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.404,
+          "y": -0.213,
+          "z": -0.395,
+          "radius": 0.125,
+          "halfWidth": 0.164,
+          "tris": 380
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.397,
+          "y": -0.213,
+          "z": 0.394,
+          "radius": 0.125,
+          "halfWidth": 0.164,
+          "tris": 383
+        }
+      ],
       "forward": null,
       "meshy": {
         "previewTaskId": "01a23984-b5e4-70ca-94f4-cc7fe412a219",
@@ -1161,7 +1272,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8132,
-      "bytes": 589648,
+      "bytes": 601756,
       "bounds": {
         "min": [
           -0.951,
@@ -1174,7 +1285,44 @@
           0.607
         ]
       },
-      "wheels": null,
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.757,
+          "y": -0.162,
+          "z": -0.452,
+          "radius": 0.239,
+          "halfWidth": 0.189,
+          "tris": 369
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.664,
+          "y": -0.251,
+          "z": 0.455,
+          "radius": 0.146,
+          "halfWidth": 0.188,
+          "tris": 359
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.488,
+          "y": -0.107,
+          "z": -0.444,
+          "radius": 0.26,
+          "halfWidth": 0.179,
+          "tris": 739
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.46,
+          "y": -0.147,
+          "z": 0.446,
+          "radius": 0.218,
+          "halfWidth": 0.177,
+          "tris": 530
+        }
+      ],
       "forward": null,
       "meshy": {
         "previewTaskId": "01a23984-b5e0-718d-ac4a-76e7caed04b8",

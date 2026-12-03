@@ -9,7 +9,7 @@ import { STAT_BUDGET, statTotal } from '../src/vehicles/KartStats';
 import { KartPhysics } from '../src/vehicles/KartPhysics';
 
 describe('grand prix', () => {
-  const field = ROSTER.map((r) => r.id);
+  const field = ROSTER.filter((r) => !r.kartAsset.match(/purple_skull|blue_turbo|red_flame|orange_wrench/)).map((r) => r.id);
   it('accumulates points over 4 races and awards trophies', () => {
     const gp = new GrandPrix(CUPS[0]!, 'normal', ['nitro-jack'], field);
     expect(gp.totalRaces).toBe(4);
@@ -52,8 +52,9 @@ describe('items', () => {
 });
 
 describe('roster', () => {
-  it('has 8 balanced characters', () => {
-    expect(ROSTER).toHaveLength(8);
+  it('has 12 balanced characters with unique ids', () => {
+    expect(ROSTER).toHaveLength(12);
+    expect(new Set(ROSTER.map((r) => r.id)).size).toBe(ROSTER.length);
     for (const c of ROSTER) expect(statTotal(c.stats)).toBe(STAT_BUDGET);
   });
 });
