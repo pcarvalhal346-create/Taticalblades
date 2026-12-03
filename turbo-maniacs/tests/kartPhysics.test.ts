@@ -16,6 +16,7 @@ function flatEnv(opts: { wallX?: number; surface?: (x: number, z: number) => Sur
       out.distance = d;
       out.nx = 0; out.ny = 1; out.nz = 0;
       out.surface = opts.surface ? opts.surface(x, z) : 'road';
+      out.kick = out.surface === 'ramp' ? 5 : 0;
       return out;
     },
     move(kart, dx, dy, dz, _ghost, out) {
@@ -26,9 +27,6 @@ function flatEnv(opts: { wallX?: number; surface?: (x: number, z: number) => Sur
         contacts.push({ nx: -1, nz: 0, hazard: -1 });
       }
       return contacts;
-    },
-    rampKick(s) {
-      return s === 'ramp' ? 5 : 0;
     },
   };
 }

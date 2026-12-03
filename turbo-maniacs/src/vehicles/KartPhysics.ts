@@ -27,7 +27,6 @@ export function emptyInput(): KartInput {
 export interface KartEnv {
   probeGround(x: number, y: number, z: number, maxDist: number, out: GroundHit): GroundHit;
   move(kart: KartPhysics, dx: number, dy: number, dz: number, ghost: boolean, out: { x: number; y: number; z: number }): WallContact[];
-  rampKick(surface: SurfaceType): number;
 }
 
 export type BoostSource = 'mini' | 'pad' | 'item' | 'start' | 'trick';
@@ -107,7 +106,8 @@ export class KartPhysics {
   driftVisualYaw = 0;
   lastSteer = 0;
 
-  private readonly hit: GroundHit = { hit: false, distance: 0, nx: 0, ny: 1, nz: 0, surface: 'road' };
+  private readonly hit: GroundHit = { hit: false, distance: 0, nx: 0, ny: 1, nz: 0, surface: 'road', kick: 0 };
+  private groundKick = 0;
   private readonly moveOut = { x: 0, y: 0, z: 0 };
   collider: unknown = null;
 
@@ -235,6 +235,7 @@ export class KartPhysics {
       this.grounded = true;
       this.airTime = 0;
       this.surface = g.surface;
+      this.groundKick = g.kick;
       this.nx = damp(this.nx, g.nx, 14, dt);
       this.ny = damp(this.ny, g.ny, 14, dt);
       this.nz = damp(this.nz, g.nz, 14, dt);
@@ -244,7 +245,7 @@ export class KartPhysics {
     } else {
       if (wasGrounded) {
         // leaving the ground: ramps add a kick
-        const kick = env.rampKick(this.surface);
+        const kick = this.groundKick;
         if (kick > 0) {
           this.vy = Math.max(this.vy, 0) + kick;
           this.rampLaunch = 0.45;

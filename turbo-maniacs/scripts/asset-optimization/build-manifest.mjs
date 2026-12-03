@@ -13,6 +13,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export function buildManifest() {
   const statePath = join(ROOT, 'scripts', 'meshy', 'state.json');
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : { assets: {} };
+  const ovPath = join(ROOT, 'scripts', 'asset-optimization', 'wheel-overrides.json');
+  const overrides = existsSync(ovPath) ? JSON.parse(readFileSync(ovPath, 'utf8')) : {};
   const assets = ASSET_SPECS.map((spec) => {
     const a = state.assets[spec.id];
     const file = a?.output?.path ? join(ROOT, 'public', a.output.path) : null;
@@ -31,6 +33,9 @@ export function buildManifest() {
       triangles: generated ? a.output.triangles : null,
       bytes: generated ? a.output.bytes : null,
       bounds: generated ? a.output.bounds : null,
+      // karts: wheel nodes split out by split-kart-wheels.mjs and the mesh axis the kart faces
+      wheels: generated && a.wheels ? a.wheels : null,
+      forward: overrides[spec.id]?.forward ?? null,
       meshy: a
         ? {
             previewTaskId: a.stages?.preview?.taskId ?? null,

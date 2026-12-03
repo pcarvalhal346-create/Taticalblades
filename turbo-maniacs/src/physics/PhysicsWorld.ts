@@ -25,6 +25,8 @@ export interface GroundHit {
   ny: number;
   nz: number;
   surface: SurfaceType;
+  /** Upward kick (m/s) granted when leaving this collider (ramps). */
+  kick: number;
 }
 
 export interface WallContact {
@@ -45,6 +47,7 @@ export class PhysicsWorld {
   readonly world: RAPIER.World;
   private readonly surfaces = new Map<number, SurfaceType>();
   private readonly hazardIds = new Map<number, number>();
+  private readonly kicks = new Map<number, number>();
   private readonly controller: RAPIER.KinematicCharacterController;
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   private readonly groundGroups = groups(GROUP_KART, GROUP_GROUND);
@@ -103,6 +106,10 @@ export class PhysicsWorld {
     return this.world.createCollider(desc);
   }
 
+  setKick(collider: RAPIER.Collider, kick: number): void {
+    this.kicks.set(collider.handle, kick);
+  }
+
   registerHazard(collider: RAPIER.Collider, hazardId: number): void {
     this.hazardIds.set(collider.handle, hazardId);
   }
@@ -137,6 +144,7 @@ export class PhysicsWorld {
       out.distance = maxDist;
       out.nx = 0; out.ny = 1; out.nz = 0;
       out.surface = 'offroad';
+      out.kick = 0;
       return out;
     }
     out.hit = true;
@@ -147,7 +155,27 @@ export class PhysicsWorld {
     // Heightfields/trimeshes can return the back-face normal; ground always faces up.
     if (out.ny < 0) { out.nx = -out.nx; out.ny = -out.ny; out.nz = -out.nz; }
     out.surface = this.surfaces.get(hit.collider.handle) ?? 'road';
+    out.kick = this.kicks.get(hit.collider.handle) ?? 0;
     return out;
+  }
+
+  private readonly camRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  private readonly camGroups = groups(GROUP_KART, GROUP_WALL | GROUP_GROUND);
+
+  /** Distance to the first wall/ground along a ray (Infinity if none). */
+  castCameraRay(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxLen: number): number {
+    this.camRay.origin.x = o.x; this.camRay.origin.y = o.y; this.camRay.origin.z = o.z;
+    this.camRay.dir.x = d.x; this.camRay.dir.y = d.y; this.camRay.dir.z = d.z;
+    const hit = this.world.castRay(this.camRay, maxLen, true, undefined, this.camGroups);
+    return hit ? hit.timeOfImpact : Infinity;
+  }
+
+  /** Ground height below a point (null if nothing within maxDist). */
+  groundHeightBelow(x: number, y: number, z: number, maxDist: number): number | null {
+    this.camRay.origin.x = x; this.camRay.origin.y = y; this.camRay.origin.z = z;
+    this.camRay.dir.x = 0; this.camRay.dir.y = -1; this.camRay.dir.z = 0;
+    const hit = this.world.castRay(this.camRay, maxDist, true, undefined, this.groundGroups);
+    return hit ? y - hit.timeOfImpact : null;
   }
 
   /**

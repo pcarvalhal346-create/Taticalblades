@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T00:27:55.398Z",
+  "generatedAt": "2026-12-03T00:31:11.290Z",
   "summary": {
     "total": 56,
     "generated": 56,
@@ -22,7 +22,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 7963,
-      "bytes": 640600,
+      "bytes": 653268,
       "bounds": {
         "min": [
           -0.951,
@@ -35,6 +35,45 @@
           0.612
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.73,
+          "y": -0.262,
+          "z": -0.455,
+          "radius": 0.146,
+          "halfWidth": 0.188,
+          "tris": 480
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.742,
+          "y": -0.286,
+          "z": 0.456,
+          "radius": 0.125,
+          "halfWidth": 0.188,
+          "tris": 309
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.566,
+          "y": -0.266,
+          "z": -0.447,
+          "radius": 0.146,
+          "halfWidth": 0.178,
+          "tris": 378
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.577,
+          "y": -0.257,
+          "z": 0.446,
+          "radius": 0.156,
+          "halfWidth": 0.174,
+          "tris": 420
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e38a-7403-8a93-d3cd71359c77",
         "refineTaskId": "01a23941-0213-75f4-b440-f982cba0050e",
@@ -59,7 +98,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 7882,
-      "bytes": 428260,
+      "bytes": 438524,
       "bounds": {
         "min": [
           -0.952,
@@ -72,6 +111,45 @@
           0.492
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.598,
+          "y": -0.3,
+          "z": -0.366,
+          "radius": 0.182,
+          "halfWidth": 0.153,
+          "tris": 299
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.619,
+          "y": -0.3,
+          "z": 0.368,
+          "radius": 0.182,
+          "halfWidth": 0.151,
+          "tris": 298
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.599,
+          "y": -0.301,
+          "z": -0.366,
+          "radius": 0.182,
+          "halfWidth": 0.153,
+          "tris": 438
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.581,
+          "y": -0.301,
+          "z": 0.37,
+          "radius": 0.182,
+          "halfWidth": 0.153,
+          "tris": 427
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e3a2-76db-995e-21a1154e9024",
         "refineTaskId": "01a23940-e725-773c-9236-96a814cd8641",
@@ -96,7 +174,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8159,
-      "bytes": 620520,
+      "bytes": 635404,
       "bounds": {
         "min": [
           -0.965,
@@ -105,10 +183,49 @@
         ],
         "max": [
           0.951,
-          0.508,
+          0.509,
           0.497
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.59,
+          "y": -0.296,
+          "z": -0.37,
+          "radius": 0.218,
+          "halfWidth": 0.151,
+          "tris": 769
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.588,
+          "y": -0.287,
+          "z": 0.37,
+          "radius": 0.229,
+          "halfWidth": 0.153,
+          "tris": 1017
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.62,
+          "y": -0.283,
+          "z": -0.372,
+          "radius": 0.229,
+          "halfWidth": 0.153,
+          "tris": 917
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.608,
+          "y": -0.285,
+          "z": 0.371,
+          "radius": 0.229,
+          "halfWidth": 0.154,
+          "tris": 1108
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-9c6e-7426-942a-345a92a58490",
         "refineTaskId": "01a23942-9e9a-73ff-9602-330794d28af1",
@@ -133,7 +250,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8120,
-      "bytes": 514916,
+      "bytes": 526472,
       "bounds": {
         "min": [
           -0.951,
@@ -146,6 +263,45 @@
           0.606
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.726,
+          "y": -0.466,
+          "z": -0.451,
+          "radius": 0.156,
+          "halfWidth": 0.185,
+          "tris": 279
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.731,
+          "y": -0.456,
+          "z": 0.451,
+          "radius": 0.166,
+          "halfWidth": 0.185,
+          "tris": 334
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.544,
+          "y": -0.375,
+          "z": -0.454,
+          "radius": 0.25,
+          "halfWidth": 0.189,
+          "tris": 709
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.555,
+          "y": -0.366,
+          "z": 0.454,
+          "radius": 0.26,
+          "halfWidth": 0.189,
+          "tris": 809
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-9eaa-7569-856f-9a6653d593d4",
         "refineTaskId": "01a23942-bed3-7339-afd3-35ab4b8dc2f0",
@@ -170,7 +326,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8072,
-      "bytes": 429836,
+      "bytes": 443616,
       "bounds": {
         "min": [
           -0.95,
@@ -183,6 +339,45 @@
           0.547
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.476,
+          "y": -0.302,
+          "z": -0.41,
+          "radius": 0.229,
+          "halfWidth": 0.171,
+          "tris": 1074
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.474,
+          "y": -0.303,
+          "z": 0.41,
+          "radius": 0.229,
+          "halfWidth": 0.171,
+          "tris": 1008
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.646,
+          "y": -0.289,
+          "z": -0.404,
+          "radius": 0.239,
+          "halfWidth": 0.164,
+          "tris": 1227
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.637,
+          "y": -0.291,
+          "z": 0.401,
+          "radius": 0.239,
+          "halfWidth": 0.16,
+          "tris": 1197
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-ecb5-706b-b8b5-5cc7aff19c78",
         "refineTaskId": "01a23942-d3c7-7120-bdc9-80edd43a1d4e",
@@ -206,8 +401,8 @@
       "collider": "box",
       "rigged": false,
       "animations": {},
-      "triangles": 8201,
-      "bytes": 393564,
+      "triangles": 7478,
+      "bytes": 395860,
       "bounds": {
         "min": [
           -0.952,
@@ -216,10 +411,49 @@
         ],
         "max": [
           0.951,
-          0.781,
+          0.242,
           0.941
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.68,
+          "y": -0.69,
+          "z": -0.08,
+          "radius": 0.104,
+          "halfWidth": 0.144,
+          "tris": 205
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.68,
+          "y": -0.69,
+          "z": 0.08,
+          "radius": 0.104,
+          "halfWidth": 0.144,
+          "tris": 249
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.68,
+          "y": -0.69,
+          "z": -0.08,
+          "radius": 0.104,
+          "halfWidth": 0.144,
+          "tris": 238
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.68,
+          "y": -0.69,
+          "z": 0.08,
+          "radius": 0.104,
+          "halfWidth": 0.144,
+          "tris": 269
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-ed2f-736b-8bd2-99d9cfd99315",
         "refineTaskId": "01a23942-9c66-71bf-b1b3-fff4ae8bf731",
@@ -244,7 +478,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 7879,
-      "bytes": 646404,
+      "bytes": 660484,
       "bounds": {
         "min": [
           -0.95,
@@ -257,6 +491,45 @@
           0.635
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.548,
+          "y": -0.327,
+          "z": -0.477,
+          "radius": 0.26,
+          "halfWidth": 0.199,
+          "tris": 929
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.558,
+          "y": -0.318,
+          "z": 0.476,
+          "radius": 0.27,
+          "halfWidth": 0.199,
+          "tris": 1099
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.701,
+          "y": -0.327,
+          "z": -0.477,
+          "radius": 0.26,
+          "halfWidth": 0.198,
+          "tris": 1032
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.706,
+          "y": -0.325,
+          "z": 0.475,
+          "radius": 0.26,
+          "halfWidth": 0.198,
+          "tris": 1065
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-ee65-75bc-ad10-189788f9a6f7",
         "refineTaskId": "01a23943-2896-71c8-bc84-df0c9275f606",
@@ -281,7 +554,7 @@
       "rigged": false,
       "animations": {},
       "triangles": 8281,
-      "bytes": 459436,
+      "bytes": 475780,
       "bounds": {
         "min": [
           -0.951,
@@ -294,6 +567,45 @@
           0.479
         ]
       },
+      "wheels": [
+        {
+          "name": "wheel_nn",
+          "x": -0.631,
+          "y": -0.209,
+          "z": -0.358,
+          "radius": 0.198,
+          "halfWidth": 0.15,
+          "tris": 1065
+        },
+        {
+          "name": "wheel_np",
+          "x": -0.636,
+          "y": -0.209,
+          "z": 0.358,
+          "radius": 0.198,
+          "halfWidth": 0.148,
+          "tris": 1042
+        },
+        {
+          "name": "wheel_pn",
+          "x": 0.457,
+          "y": -0.208,
+          "z": -0.355,
+          "radius": 0.198,
+          "halfWidth": 0.146,
+          "tris": 966
+        },
+        {
+          "name": "wheel_pp",
+          "x": 0.459,
+          "y": -0.197,
+          "z": 0.355,
+          "radius": 0.208,
+          "halfWidth": 0.144,
+          "tris": 1369
+        }
+      ],
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23942-53ba-711a-92d0-d7b481b32a77",
         "refineTaskId": "01a23943-1e45-7255-8117-1268b0806837",
@@ -331,6 +643,8 @@
           0.535
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393a-01c2-7300-b3c9-02fe849f3f5c",
         "refineTaskId": "01a2393b-06b7-76aa-8814-0a7f6096a450",
@@ -368,6 +682,8 @@
           0.547
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23942-e09f-770a-a1c9-e2d8948cccc4",
         "refineTaskId": "01a23944-0007-7020-919b-148743726da7",
@@ -408,6 +724,8 @@
           0.003
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e2b9-7272-b557-c3df9f2cd7d1",
         "refineTaskId": "01a23940-e59c-74cf-8d26-614432ca6e95",
@@ -448,6 +766,8 @@
           0.004
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e2c1-749d-9a83-3531e1c038ed",
         "refineTaskId": "01a23941-0102-7624-99a6-e89461e8c4fb",
@@ -488,6 +808,8 @@
           0.007
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-1a80-7591-945b-07b88091b2f3",
         "refineTaskId": "01a23944-8ceb-74d5-b7d7-000dd0dc3168",
@@ -528,6 +850,8 @@
           0.003
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-4e03-7263-8558-25bd81ffb08e",
         "refineTaskId": "01a23944-8be5-72c5-9cd8-f0495d262710",
@@ -568,6 +892,8 @@
           0.005
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-5045-7747-aa21-1b399f79e81f",
         "refineTaskId": "01a23944-6e2f-7723-99bd-8bdcb36b61ca",
@@ -608,6 +934,8 @@
           0.003
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-7247-751a-ac84-f673f05bc5b8",
         "refineTaskId": "01a23944-585a-728f-8165-98d47b1d4eea",
@@ -648,6 +976,8 @@
           0.005
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-862a-7299-a607-c8cc3ea60ce6",
         "refineTaskId": "01a23944-dc73-74fc-b9f7-f6353b3a96ee",
@@ -688,6 +1018,8 @@
           0.005
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-b624-7118-9664-bd2a924982d4",
         "refineTaskId": "01a23944-b905-7154-906c-e8b564ee869a",
@@ -725,6 +1057,8 @@
           0.935
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e318-778c-9410-ef2840012644",
         "refineTaskId": "01a23940-93a1-736b-9468-aa862d796ba7",
@@ -762,6 +1096,8 @@
           0.464
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e2b8-7134-9573-27318bde6ee0",
         "refineTaskId": "01a23940-7607-70fb-a9ff-825e300a2e58",
@@ -799,6 +1135,8 @@
           0.865
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23943-bf79-73bc-b9e9-eae3bf24fc50",
         "refineTaskId": "01a23944-6e9f-77d9-aff5-f8a5129f4fa1",
@@ -836,6 +1174,8 @@
           0.911
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23944-b269-722a-9361-da245187091b",
         "refineTaskId": "01a23945-0e2e-7773-94ad-159c2f44832d",
@@ -873,6 +1213,8 @@
           0.792
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-0555-7368-a856-e13bdbe45f15",
         "refineTaskId": "01a23945-7e31-77b8-985d-c14590116777",
@@ -910,6 +1252,8 @@
           0.83
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-bb18-722e-9adf-523d89c86b7e",
         "refineTaskId": "01a2394a-4f86-70fc-9226-84d45c65ab79",
@@ -947,6 +1291,8 @@
           0.477
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-5b23-73ff-93f7-486fd0212bc7",
         "refineTaskId": "01a23946-2672-7048-966c-4f240c2fcd4a",
@@ -984,6 +1330,8 @@
           0.95
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393c-52b2-77ed-a0da-b4dfa81fc92f",
         "refineTaskId": "01a2393d-5855-74a8-99ac-0e2a05842006",
@@ -1021,6 +1369,8 @@
           0.566
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-c5bb-7313-9ff2-5504fea95fb6",
         "refineTaskId": "01a2394a-3c76-703f-8047-de60ed99ccd3",
@@ -1058,6 +1408,8 @@
           0.565
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e683-75c1-aa93-f5895af50487",
         "refineTaskId": "01a23940-9517-7694-a6ec-b3ae679de3bb",
@@ -1095,6 +1447,8 @@
           0.937
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393f-e6fd-76a1-9257-e4da8ef27d97",
         "refineTaskId": "01a23940-cc31-7232-a548-ed72e65ff26e",
@@ -1132,6 +1486,8 @@
           0.945
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23940-f069-70be-986b-6cd969b4335a",
         "refineTaskId": "01a23941-a116-7680-94a8-8328d62ed5fd",
@@ -1169,6 +1525,8 @@
           0.397
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-9b3d-73b3-8b49-9bb303af1318",
         "refineTaskId": "01a23942-2e93-76fc-be40-43b238d55d0e",
@@ -1206,6 +1564,8 @@
           0.733
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-8e67-7406-a95d-ce5d9862efd8",
         "refineTaskId": "01a23947-044a-7234-8e43-e6b1b375a1d4",
@@ -1243,6 +1603,8 @@
           0.321
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-b018-74c7-8b62-0c679c22376c",
         "refineTaskId": "01a23946-b1ea-772b-905f-ecfe25dc6257",
@@ -1280,6 +1642,8 @@
           0.892
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23941-9bfa-7367-a9cd-585b7e714600",
         "refineTaskId": "01a23942-2f5e-7023-842b-896dc3b65813",
@@ -1317,6 +1681,8 @@
           0.521
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2393e-5962-749c-82e8-9cefafa0119b",
         "refineTaskId": "01a2393e-d324-71b1-bf4b-6fc649ee3e5a",
@@ -1354,6 +1720,8 @@
           0.265
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-b36f-777a-b1d5-c9bd179b522d",
         "refineTaskId": "01a23946-d16e-76ac-b0b8-ce6735a21c0a",
@@ -1391,6 +1759,8 @@
           0.821
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-db96-7430-bebc-6561ef2e3c47",
         "refineTaskId": "01a23946-fa90-768a-8572-0e30b3d7941b",
@@ -1428,6 +1798,8 @@
           0.626
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-dd96-7722-92a2-2f61eea5673a",
         "refineTaskId": "01a23946-fdf8-71b1-b44f-645cedba6249",
@@ -1465,6 +1837,8 @@
           0.287
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-d2e0-7498-b822-7cc59415181a",
         "refineTaskId": "01a2394a-4a51-770c-935f-d9d5bf8bf396",
@@ -1502,6 +1876,8 @@
           0.948
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23945-e25c-76c0-bcd8-05f297543ec7",
         "refineTaskId": "01a23947-1f12-717f-a81f-96b6b80b105a",
@@ -1539,6 +1915,8 @@
           0.911
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23946-2fd2-715e-abcd-096b95cb3c1e",
         "refineTaskId": "01a23947-4d82-7303-abbd-c2a5ec7ff0f9",
@@ -1576,6 +1954,8 @@
           0.341
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23947-7ff7-72a6-8c32-be82e8bc4e9d",
         "refineTaskId": "01a23947-f738-70c5-9b5d-d96ab452c951",
@@ -1613,6 +1993,8 @@
           0.946
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-db8c-74ee-ade7-08cfe6127fae",
         "refineTaskId": "01a2394a-6f37-72e6-8cec-9ef53e9b80ca",
@@ -1650,6 +2032,8 @@
           0.938
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-4727-77f6-a29d-0aeee67c749c",
         "refineTaskId": "01a23949-2f6f-76c3-8833-8b029a4ad6c4",
@@ -1687,6 +2071,8 @@
           0.433
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-473c-7204-a3da-6bc982caa1c5",
         "refineTaskId": "01a23948-f844-75c9-8707-d82967d998d3",
@@ -1724,6 +2110,8 @@
           0.911
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2394a-1689-7735-af07-6a61905909c4",
         "refineTaskId": "01a2394a-fee0-71aa-9d7a-bf4e00c78ac1",
@@ -1761,6 +2149,8 @@
           0.912
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-a8b8-74e0-80c6-29b09087c0df",
         "refineTaskId": "01a23949-3cc7-73bd-926d-0d6b7fd9040a",
@@ -1798,6 +2188,8 @@
           0.115
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-a976-71d9-a689-86834e92c800",
         "refineTaskId": "01a23949-58d5-7295-a41b-2f46cfc01be3",
@@ -1835,6 +2227,8 @@
           0.429
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-e8ed-71d1-8adf-50c5e5ba5b68",
         "refineTaskId": "01a23949-600b-73d8-b921-a3b028b3e073",
@@ -1872,6 +2266,8 @@
           0.456
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-e9f1-74c1-a3fd-e765fd2a7069",
         "refineTaskId": "01a23949-99c5-7533-93fe-ab03a462cc16",
@@ -1909,6 +2305,8 @@
           0.583
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2394a-22d6-72cc-a2d0-970b98e4e493",
         "refineTaskId": "01a2394a-f069-7627-b0fc-12f912196d4e",
@@ -1946,6 +2344,8 @@
           0.313
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2394a-6ca2-75e5-ae76-3d8197f8364c",
         "refineTaskId": "01a2394b-1db0-75c7-b4c9-854c7adee30a",
@@ -1983,6 +2383,8 @@
           0.629
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23948-fae2-7718-9ce7-5a2c1e8489d4",
         "refineTaskId": "01a23949-a9e7-731e-a70a-beec03b29d5d",
@@ -2020,6 +2422,8 @@
           0.887
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-1a2e-7757-9f58-fd5113ebf5b3",
         "refineTaskId": "01a23949-e6ee-7026-9f5a-c14fd7cceef1",
@@ -2057,6 +2461,8 @@
           0.946
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a23949-5893-7527-bc05-36cbbf721427",
         "refineTaskId": "01a23949-d059-76c9-826b-3b6577c903e7",
@@ -2094,6 +2500,8 @@
           0.948
         ]
       },
+      "wheels": null,
+      "forward": null,
       "meshy": {
         "previewTaskId": "01a2394a-978b-71dc-abac-0d3f6fc9cd78",
         "refineTaskId": "01a2394b-7ecb-7194-9b3d-c60872cbb0bd",
