@@ -29,14 +29,15 @@ export class MissionsScreen implements Screen {
       return el('article', { class: 'tb-mission-card' }, [
         el('div', { class: 'tb-mission-card__head' }, [
           el('span', { class: 'tb-mission-card__icon', html: ICONS.target }),
-          el('div', {}, [el('span', { class: 'tb-label', text: 'Prototype · grey-box' }), el('h2', { text: m.name })]),
+          el('div', {}, [el('span', { class: 'tb-label', text: m.label ?? 'Operation' }), el('h2', { text: m.name })]),
         ]),
-        el('p', { class: 'tb-muted', text: m.briefing }),
+        el('p', { class: 'tb-muted', text: m.summary ?? m.briefing }),
         el('dl', { class: 'tb-kv tb-kv--compact' }, [
           el('dt', { text: 'Target' }),
           el('dd', { text: target ? `Code name ${target.name}` : '—' }),
           el('dt', { text: 'Guards' }),
           el('dd', { text: `${guards} (armed with batons)` }),
+          ...(m.intel?.length ? [el('dt', { text: 'Intel' }), el('dd', { text: `${m.intel.length} items to find` })] : []),
           el('dt', { text: 'Knife' }),
           el('dd', { text: `${knife.name} (placeholder model)` }),
         ]),
@@ -56,8 +57,8 @@ export class MissionsScreen implements Screen {
       this.loadout(knife),
       el('div', { class: 'tb-mission-grid' }, [
         ...cards,
-        locked('Story missions', 'Phase M4', 'Authored maps with targets, routines and multiple routes.'),
         locked('Armoury link', 'Phase M5', 'Loadout from your inventory, mission rewards and saved results.'),
+        locked('More operations', 'Phase M6', 'New maps, enemy types and knives, tuned on real devices.'),
       ]),
     );
   }

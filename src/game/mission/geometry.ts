@@ -19,9 +19,16 @@ export interface Rect {
   maxZ: number;
 }
 
-/** A solid obstacle: a rectangle extruded from the ground to `height` metres. */
+/**
+ * A solid obstacle: a rectangle extruded from `base` (default 0, the ground)
+ * to `height` metres. A raised solid (base > 0, e.g. a pipe rack) can be
+ * passed underneath when low enough; a see-through solid (a chain-link fence)
+ * blocks movement but not sight or sound.
+ */
 export interface Solid extends Rect {
   height: number;
+  base?: number;
+  seeThrough?: boolean;
 }
 
 /** A movable round blocker (e.g. a standing person). */
@@ -80,6 +87,13 @@ export function pointInRect(x: number, z: number, r: Rect, margin = 0): boolean 
 
 export function distance(ax: number, az: number, bx: number, bz: number): number {
   return Math.hypot(bx - ax, bz - az);
+}
+
+/** A circle at (x, z) overlaps the rectangle. */
+export function circleOverlapsRect(x: number, z: number, radius: number, r: Rect): boolean {
+  const dx = x - clamp(x, r.minX, r.maxX);
+  const dz = z - clamp(z, r.minZ, r.maxZ);
+  return dx * dx + dz * dz < radius * radius;
 }
 
 /**
@@ -185,13 +199,14 @@ export function segmentRect(ax: number, az: number, bx: number, bz: number, r: R
 const hit = { tEnter: 0, tExit: 0 };
 
 /**
- * Fraction (0..1) along A→B where the first solid at least `minHeight` tall
- * is hit; 1 when the path is clear. Used for vision-cone rays.
+ * Fraction (0..1) along A→B where the first solid that spans `minHeight` is
+ * hit; 1 when the path is clear. `sight` ignores see-through solids (vision
+ * cones); thrown objects pass `sight = false`.
  */
-export function castRay(ax: number, az: number, bx: number, bz: number, solids: readonly Solid[], minHeight = 0): number {
+export function castRay(ax: number, az: number, bx: number, bz: number, solids: readonly Solid[], minHeight = 0, sight = false): number {
   let best = 1;
   for (const s of solids) {
-    if (s.height < minHeight) continue;
+    if (s.height < minHeight || (s.base ?? 0) > minHeight || (sight && s.seeThrough)) continue;
     const h = segmentRect(ax, az, bx, bz, s);
     if (h.tEnter < best) best = h.tEnter;
   }
@@ -200,16 +215,18 @@ export function castRay(ax: number, az: number, bx: number, bz: number, solids: 
 
 /**
  * 3D line of sight between two points over extruded rectangles: a solid
- * blocks the line where the line passes through its footprint below its
- * height. A 1 m crate hides a crouching figure but not a standing one.
+ * blocks the line where the line passes through its footprint between its
+ * base and its height. A 1 m crate hides a crouching figure but not a
+ * standing one; see-through solids never block.
  */
 export function hasLineOfSight(ax: number, az: number, ah: number, bx: number, bz: number, bh: number, solids: readonly Solid[]): boolean {
   for (const s of solids) {
+    if (s.seeThrough) continue;
     const h = segmentRect(ax, az, bx, bz, s);
     if (h.tEnter === Infinity) continue;
     const hEnter = ah + (bh - ah) * h.tEnter;
     const hExit = ah + (bh - ah) * h.tExit;
-    if (s.height > Math.min(hEnter, hExit)) return false;
+    if (s.height > Math.min(hEnter, hExit) && (s.base ?? 0) < Math.max(hEnter, hExit)) return false;
   }
   return true;
 }

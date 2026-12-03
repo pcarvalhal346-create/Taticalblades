@@ -16,6 +16,8 @@ export interface MissionTextures {
   asphalt: SurfaceSet;
   corrugated: SurfaceSet;
   planks: SurfaceSet;
+  /** Small ripples for harbour water (normal + roughness). */
+  water: SurfaceSet;
   all(): Array<DataTexture | CanvasTexture>;
 }
 
@@ -47,6 +49,18 @@ export function createMissionTextures(size: number): MissionTextures {
     for (let x = 0; x < size; x++) planksH[y * size + x] = seam * (0.6 + grain[y * size + x] * 0.4);
   }
 
+  // Soft wind ripples: crossing low swells plus fine noise.
+  const waterH = new Float32Array(size * size);
+  const chop = fbm(size, 8, 8, 3, 71);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const swell = 0.5 + 0.25 * Math.sin((u * 3 + v * 2) * Math.PI * 2) + 0.25 * Math.sin((u * -2 + v * 5) * Math.PI * 2);
+      waterH[y * size + x] = swell * 0.55 + chop[y * size + x] * 0.45;
+    }
+  }
+
   const set = (h: Float32Array, normal: number, rough: [number, number], ramp?: { dark: [number, number, number]; light: [number, number, number] }): SurfaceSet => ({
     normal: normalMapFromHeight(h, size, normal),
     roughness: grayTexture(remap(h, rough[0], rough[1]), size),
@@ -58,9 +72,10 @@ export function createMissionTextures(size: number): MissionTextures {
     asphalt: set(asphaltH, 0.7, [0.78, 1], { dark: [78, 79, 80], light: [116, 117, 118] }),
     corrugated: set(corrugatedH, 3.5, [0.55, 0.85]),
     planks: set(planksH, 2.5, [0.8, 1], { dark: [92, 72, 48], light: [156, 128, 90] }),
+    water: set(waterH, 1.4, [0.32, 0.55]),
     all() {
       const out: Array<DataTexture | CanvasTexture> = [];
-      for (const s of [this.concrete, this.asphalt, this.corrugated, this.planks]) out.push(s.normal, s.roughness, ...(s.map ? [s.map] : []));
+      for (const s of [this.concrete, this.asphalt, this.corrugated, this.planks, this.water]) out.push(s.normal, s.roughness, ...(s.map ? [s.map] : []));
       return out;
     },
   };
@@ -142,6 +157,28 @@ export function zoneTexture(size = 256): CanvasTexture {
   ctx.lineWidth = size * 0.035;
   ctx.setLineDash([size * 0.08, size * 0.05]);
   ctx.strokeRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** Chain-link mesh (alpha-tested): diamond wire pattern, one tile ≈ 0.5 m. */
+export function chainLinkTexture(size = 128): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.strokeStyle = 'rgba(200,204,206,1)';
+  ctx.lineWidth = Math.max(2, size * 0.045);
+  const cells = 4;
+  const c = size / cells;
+  ctx.beginPath();
+  for (let i = -cells; i <= cells * 2; i++) {
+    ctx.moveTo(i * c, 0);
+    ctx.lineTo(i * c + size, size);
+    ctx.moveTo(i * c, size);
+    ctx.lineTo(i * c + size, 0);
+  }
+  ctx.stroke();
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;

@@ -1,11 +1,13 @@
-# Mission system (Operations, Phases M1–M3)
+# Mission system (Operations, Phases M1–M4)
 
 The stealth game runs on the same `Engine`/renderer as the inspection bench.
 Gameplay rules are pure TypeScript; the 3D scene only presents them.
 
 ```
 data/missions/        Level data (LevelDefinition): obstacles, NPCs, patrols,
-                      spawn, extraction, lamps, hide spots, throwables
+                      spawn, extraction, lamps, hide spots, throwables, doors,
+                      intel, exits, roofs. index.ts lists the playable missions
+                      (Low Tide, Test Compound).
 data/knives.ts        Knife data (KnifeDefinition): shape, tempo, reach, moves
 game/mission/
   geometry.ts         XZ maths: yaw convention, circle-vs-box collision,
@@ -23,7 +25,7 @@ game/mission/
   rating.ts           Ranks and score
 scenes/mission/       MissionScene (GameScene), MissionWorld (grey-box),
                       NpcFigure, VisionCone, Viewmodel, ImpactEffects,
-                      ThrowEffects
+                      ThrowEffects (water, doors, intel markers in MissionWorld)
 input/MissionInput    Touch joystick/look, keyboard, pointer lock
 ui/MissionHud         HUD, briefing, pause, results
 systems/MissionRunner Lifecycle: start, pause, restart, exit, bus events
@@ -171,13 +173,37 @@ Blood particles, the floor pool and the red vignette play only for
 eliminations and only with the **Blood effects** setting on (Settings →
 Operations, or the pause menu).
 
+## Authored missions (Phase M4)
+
+**Low Tide** (`data/missions/lowTide.ts`) is the first authored mission: a
+fictional freight depot at night. The target, HERON, walks a four-stop
+routine (site office → container yard → a call at the end of the pier →
+a smoke break behind the warehouse, ~3 min a loop) with an escort.
+
+| Feature | Data | Rules |
+|---|---|---|
+| Routine | `PatrolPoint.label` on the target's patrol | Once intel reveals it, the stops are marked on the ground and the HUD shows "Now / Next: …". |
+| Escort | `NpcSpawn.follow { id, distance }` | Stays behind-right of its leader, scans the flank while it stands still, catches up when left behind; investigates noise and returns to the leader; holds its ground once the leader is down. |
+| Intel | `intel[]` (`revealsRoutine`, `unlocksDoor`) | Picked up within 1.3 m. +150 score each; listed in the pause menu. Emits `MISSION_INTEL_FOUND`. |
+| Locked door | `doors[]` (a solid) | Blocks the player, sight and sound until its intel is found, then rolls up. NPCs never path through doors. |
+| Raised solid | `Solid.base` (`pipeRack()`) | Base ≥ 1.2 m: pass crouched only, and the player is held crouched (no running) while under it — "Low clearance". Base ≥ 1.9 m (lintels) is walked under. NPCs cannot pass under pipe racks. |
+| See-through solid | `Solid.seeThrough` (`span('fence', …)`) | Chain-link: blocks movement and thrown bolts, not sight or sound. |
+| Water | `kind: 'water'` | Blocks movement, not sight. Drawn as a lowered surface with quay edges; a bounds side mostly lined with water opens onto the sea. |
+| Extra exits | `exits[]` | Any exit completes the mission once the target is down. |
+| Roofs | `roofs[]` | Visual only (walk-in buildings are `shell` walls). |
+
+Three routes reach the target: the lit north yard; the warehouse, through the
+north service door (code in the gate booth) and its dark aisles; and the
+dark west passage, crawling under the pipe rack in the fence.
+
 ## Adding a level
 
 1. Create `src/data/missions/<id>.ts` with a `LevelDefinition`. Use `box()`
    for obstacles and keep patrol points ≥ 0.4 m from them.
 2. Add it to `MISSIONS`.
-3. `npm test`: the level-data test validates every mission and checks that
-   each patrol leg and the extraction are reachable.
+3. `npm test`: the level-data test validates every mission (doors need an
+   intel that unlocks them, escorts need a leader, intel and hide spots in
+   bounds…) and checks that each patrol leg and the extraction are reachable.
 
 ## Controls
 
@@ -188,10 +214,13 @@ mouse to look (pointer lock), C to crouch, E for focus, 1–4 to choose a
 move, F to carry or drop a body, G to throw a bolt, Esc to close focus
 (or pause), P to pause.
 
-## Known limits (M3)
+## Known limits (M4)
 
-Grey-box art with placeholder figures and knife models. No audio, so radio
-check-ins, alarms and thrown bolts are shown, not heard. Light is a fixed
+Procedural art (no licensed or Meshy models yet) with placeholder figures
+and knife models. No audio, so radio check-ins, alarms and thrown bolts are
+shown, not heard. Interiors are lit only by the shared light model (no
+interior lamps). Escorts do not react to a downed leader beyond normal body
+discovery. Light is a fixed
 model of the level's lamps (no dynamic lights, no shadows from figures).
 There is no open combat: after a missed counter the only answer is to hide
 until the alert ends. Guards do not carry bodies or call reinforcements.

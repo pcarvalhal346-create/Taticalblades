@@ -66,5 +66,7 @@ export interface GameEvents {
   MISSION_STARTED: { missionId: string; knifeId: string };
   MISSION_ENDED: { missionId: string; outcome: 'complete' | 'failed' | 'abandoned'; rank: string | null; time: number };
   MISSION_PHASE_CHANGED: { missionId: string; phase: 'normal' | 'caution' | 'alert' };
+  /** Phase M4: a piece of intel was collected (stable id per level). */
+  MISSION_INTEL_FOUND: { missionId: string; intelId: string };
   TAKEDOWN_PERFORMED: { missionId: string; npcId: string; kind: 'eliminate' | 'neutralize' | 'disarm'; knifeId: string; moveId: string; target: boolean };
 }

@@ -1,6 +1,6 @@
-import { angleDiff, castRay, clamp, distance, forwardX, forwardZ, moveCircle, pointInRect, turnTowards, wrapAngle, yawTowards, type Circle, type Vec2 } from './geometry';
+import { angleDiff, castRay, circleOverlapsRect, clamp, distance, forwardX, forwardZ, moveCircle, pointInRect, turnTowards, wrapAngle, yawTowards, type Circle, type Solid, type Vec2 } from './geometry';
 import { resolveKnife, type KnifeDefinition, type MoveContext, type MoveOutcome, type ResolvedMove } from './knives';
-import type { LevelDefinition } from './level';
+import { CROUCH_CLEARANCE, HEAD_CLEARANCE, type IntelDefinition, type LevelDefinition } from './level';
 import { NavGrid } from './navigation';
 import { Npc, NPC_TUNING, type AlertPhase } from './Npc';
 import { lightAt, noiseRadius, type Gait, type Stance } from './perception';
@@ -39,6 +39,8 @@ export interface MissionStats {
   distractions: number;
   /** Detections turned around in the counter window. */
   counters: number;
+  /** Intel collected (Phase M4). */
+  intel: number;
 }
 
 export type MissionEvent =
@@ -57,6 +59,8 @@ export type MissionEvent =
   | { type: 'body-hidden'; npcId: string }
   | { type: 'throw' }
   | { type: 'distraction'; x: number; z: number; radius: number }
+  | { type: 'intel'; id: string; title: string }
+  | { type: 'door'; id: string; name: string }
   | { type: 'objective'; id: 'target' | 'extract' }
   | { type: 'complete' }
   | { type: 'failed'; reason: string; npcId: string | null };
@@ -134,6 +138,8 @@ export const CARRY_TUNING = {
 
 export const PLAYER_TUNING = {
   radius: 0.35,
+  /** Intel is picked up within this distance. */
+  intelRange: 1.3,
   crouchSpeed: 1.4,
   walkSpeed: 2.4,
   runSpeed: 4.6,
@@ -151,6 +157,8 @@ export interface PlayerState {
   speed: number;
   /** Light level where the player stands, 0…1. */
   light: number;
+  /** Under a raised obstacle: the player cannot stand up (Phase M4). */
+  lowClearance: boolean;
 }
 
 /**
@@ -169,7 +177,7 @@ export class MissionSimulation {
   focus: FocusState | null = null;
   /** The equipped knife's moves with timings resolved. */
   readonly moves: readonly ResolvedMove[];
-  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0 };
+  readonly stats: MissionStats = { time: 0, eliminated: 0, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0, intel: 0 };
   phase: AlertPhase = 'normal';
   /** Seconds left in the current caution/alert phase. */
   phaseLeft = 0;
@@ -179,6 +187,16 @@ export class MissionSimulation {
   carrying: string | null = null;
   throwables: number;
   readonly projectiles: Thrown[] = [];
+  /**
+   * What blocks the player, sight and sound: the level's obstacles plus the
+   * doors still locked. Mutated in place when a door unlocks (the scene's
+   * vision cones hold the same array).
+   */
+  readonly solids: Solid[] = [];
+  /** Intel ids collected, doors unlocked, NPC routines revealed. */
+  readonly intelFound = new Set<string>();
+  readonly unlockedDoors = new Set<string>();
+  readonly revealedRoutines = new Set<string>();
 
   private events: MissionEvent[] = [];
   private noiseTimer = 0;
@@ -187,12 +205,18 @@ export class MissionSimulation {
   private readonly scratch: Vec2 = { x: 0, z: 0 };
   private readonly bodies: Array<{ id: string; x: number; z: number }> = [];
   private readonly radioReported = new Set<string>();
+  /** Solids a standing / crouching player collides with (raised ones they fit under are left out). */
+  private readonly standSolids: Solid[] = [];
+  private readonly crouchSolids: Solid[] = [];
 
   constructor(readonly level: LevelDefinition, readonly knife: KnifeDefinition) {
     this.moves = resolveKnife(knife);
-    this.nav = new NavGrid(level.bounds, level.obstacles, 0.5, NPC_TUNING.radius + 0.05);
+    // NPCs never use the service doors: they stay solid for navigation.
+    this.nav = new NavGrid(level.bounds, [...level.obstacles, ...(level.doors ?? [])], 0.5, NPC_TUNING.radius + 0.05);
     this.npcs = level.npcs.map((s) => new Npc(s));
-    this.player = { x: level.playerSpawn.x, z: level.playerSpawn.z, yaw: level.playerSpawn.yaw, stance: 'stand', gait: 'idle', speed: 0, light: 1 };
+    for (const n of this.npcs) if (n.spawn.follow) n.leader = this.npc(n.spawn.follow.id) ?? null;
+    this.rebuildSolids();
+    this.player = { x: level.playerSpawn.x, z: level.playerSpawn.z, yaw: level.playerSpawn.yaw, stance: 'stand', gait: 'idle', speed: 0, light: 1, lowClearance: false };
     this.player.light = lightAt(this.player.x, this.player.z, level.lamps);
     this.throwables = level.throwables ?? THROW_TUNING.defaultCount;
   }
@@ -256,7 +280,7 @@ export class MissionSimulation {
     const ex = p.x + forwardX(p.yaw) * max;
     const ez = p.z + forwardZ(p.yaw) * max;
     // Flies over low cover; stops short of anything taller.
-    const hit = castRay(p.x, p.z, ex, ez, this.level.obstacles, 1.3);
+    const hit = castRay(p.x, p.z, ex, ez, this.solids, 1.3);
     const dist = Math.max(0.8, hit * max - 0.4);
     const b = this.level.bounds;
     const toX = clamp(p.x + forwardX(p.yaw) * dist, b.minX + 0.3, b.maxX - 0.3);
@@ -284,7 +308,43 @@ export class MissionSimulation {
   }
 
   inExtraction(): boolean {
-    return pointInRect(this.player.x, this.player.z, this.level.extraction);
+    const p = this.player;
+    return pointInRect(p.x, p.z, this.level.extraction) || (this.level.exits ?? []).some((e) => pointInRect(p.x, p.z, e));
+  }
+
+  /** Intel definitions the player has collected. */
+  collectedIntel(): IntelDefinition[] {
+    return (this.level.intel ?? []).filter((i) => this.intelFound.has(i.id));
+  }
+
+  private rebuildSolids(): void {
+    this.solids.length = 0;
+    this.solids.push(...this.level.obstacles);
+    for (const d of this.level.doors ?? []) if (!this.unlockedDoors.has(d.id)) this.solids.push(d);
+    this.standSolids.length = 0;
+    this.crouchSolids.length = 0;
+    for (const s of this.solids) {
+      const base = s.base ?? 0;
+      if (base < HEAD_CLEARANCE) this.standSolids.push(s);
+      if (base < CROUCH_CLEARANCE) this.crouchSolids.push(s);
+    }
+  }
+
+  private stepIntel(): void {
+    const p = this.player;
+    for (const it of this.level.intel ?? []) {
+      if (this.intelFound.has(it.id) || distance(it.x, it.z, p.x, p.z) > PLAYER_TUNING.intelRange) continue;
+      this.intelFound.add(it.id);
+      this.stats.intel++;
+      this.emit({ type: 'intel', id: it.id, title: it.title });
+      if (it.revealsRoutine) this.revealedRoutines.add(it.revealsRoutine);
+      const door = it.unlocksDoor ? this.level.doors?.find((d) => d.id === it.unlocksDoor) : undefined;
+      if (door && !this.unlockedDoors.has(door.id)) {
+        this.unlockedDoors.add(door.id);
+        this.rebuildSolids();
+        this.emit({ type: 'door', id: door.id, name: door.name });
+      }
+    }
   }
 
   /**
@@ -347,7 +407,7 @@ export class MissionSimulation {
     const player = spotting ? { x: p.x, z: p.z, yaw: yawTowards(npc.x - p.x, npc.z - p.z) } : p;
     return approachContext(
       { player, npc: { x: npc.x, z: npc.z, yaw: npc.yaw, role: npc.role, armed: npc.armed, stunned: npc.stunned || spotting }, reach: this.knife.reach },
-      this.level.obstacles,
+      this.solids,
     );
   }
 
@@ -399,11 +459,12 @@ export class MissionSimulation {
     if (this.status === 'takedown') this.stepTakedown(dt);
     else if (this.status === 'playing') this.stepPlayer(dt, control);
     this.player.light = lightAt(this.player.x, this.player.z, this.level.lamps);
+    this.stepIntel();
     this.stepProjectiles(worldDt);
 
     this.bodies.length = 0;
     for (const n of this.npcs) if (n.isDown && !n.hidden) this.bodies.push({ id: n.id, x: n.x, z: n.z });
-    const world = { solids: this.level.obstacles, nav: this.nav, player: this.player, bodies: this.bodies, phase: this.phase };
+    const world = { solids: this.solids, nav: this.nav, player: this.player, bodies: this.bodies, phase: this.phase };
     let seen = false;
     for (const npc of this.npcs) {
       const r = npc.step(worldDt, world);
@@ -532,7 +593,7 @@ export class MissionSimulation {
       pr.t += dt;
       if (pr.t < pr.duration) continue;
       this.projectiles.splice(i, 1);
-      for (const npc of this.npcs) npc.hear(pr.toX, pr.toZ, THROW_TUNING.noise, this.level.obstacles);
+      for (const npc of this.npcs) npc.hear(pr.toX, pr.toZ, THROW_TUNING.noise, this.solids);
       this.emit({ type: 'distraction', x: pr.toX, z: pr.toZ, radius: THROW_TUNING.noise });
     }
   }
@@ -565,8 +626,10 @@ export class MissionSimulation {
     }
     const moving = mag > 0.05;
     const carrying = this.carrying !== null;
-    const running = c.run && moving && my > -0.2 && !carrying;
-    p.stance = c.crouch && !running ? 'crouch' : 'stand';
+    // Under a raised obstacle the player stays crouched and cannot run.
+    p.lowClearance = this.underOverhang(p.x, p.z);
+    const running = c.run && moving && my > -0.2 && !carrying && !p.lowClearance;
+    p.stance = (c.crouch && !running) || p.lowClearance ? 'crouch' : 'stand';
     p.gait = !moving ? 'idle' : running ? 'run' : 'walk';
     let speed: number = running ? PLAYER_TUNING.runSpeed : p.stance === 'crouch' ? PLAYER_TUNING.crouchSpeed : PLAYER_TUNING.walkSpeed;
     if (carrying) speed = Math.min(speed, CARRY_TUNING.speed);
@@ -585,7 +648,7 @@ export class MissionSimulation {
     if (moving) {
       this.blockers.length = 0;
       for (const npc of this.npcs) if (!npc.isDown) this.blockers.push({ x: npc.x, z: npc.z, r: NPC_TUNING.radius });
-      moveCircle(pos, dx, dz, PLAYER_TUNING.radius, this.level.obstacles, this.blockers);
+      moveCircle(pos, dx, dz, PLAYER_TUNING.radius, p.stance === 'crouch' ? this.crouchSolids : this.standSolids, this.blockers);
     }
     p.speed = dt > 0 ? Math.hypot(pos.x - p.x, pos.z - p.z) / dt : 0;
     p.x = pos.x;
@@ -598,12 +661,20 @@ export class MissionSimulation {
     if (radius > 0 && this.noiseTimer >= PLAYER_TUNING.noiseInterval) {
       this.noiseTimer = 0;
       for (const npc of this.npcs) {
-        if (npc.hear(p.x, p.z, radius, this.level.obstacles)) {
+        if (npc.hear(p.x, p.z, radius, this.solids)) {
           this.stats.heard++;
           this.emit({ type: 'heard', npcId: npc.id });
         }
       }
     }
+  }
+
+  private underOverhang(x: number, z: number): boolean {
+    for (const s of this.solids) {
+      const base = s.base ?? 0;
+      if (base >= CROUCH_CLEARANCE && base < HEAD_CLEARANCE && circleOverlapsRect(x, z, PLAYER_TUNING.radius, s)) return true;
+    }
+    return false;
   }
 
   /** The carried body trails behind the player (kept out of walls). */
@@ -615,7 +686,7 @@ export class MissionSimulation {
     pos.z = body.z;
     const tx = p.x - forwardX(p.yaw) * CARRY_TUNING.trail;
     const tz = p.z - forwardZ(p.yaw) * CARRY_TUNING.trail;
-    moveCircle(pos, tx - body.x, tz - body.z, 0.25, this.level.obstacles);
+    moveCircle(pos, tx - body.x, tz - body.z, 0.25, this.crouchSolids);
     body.x = pos.x;
     body.z = pos.z;
     body.yaw = p.yaw;
@@ -647,7 +718,7 @@ export class MissionSimulation {
       this.emit({ type: 'takedown-impact', npcId: npc.id, moveId: move.id, outcome: move.outcome, target: npc.role === 'target' });
       // The impact itself can be heard (louder knives, louder moves).
       for (const other of this.npcs) {
-        if (other !== npc && other.hear(npc.x, npc.z, move.noise, this.level.obstacles)) {
+        if (other !== npc && other.hear(npc.x, npc.z, move.noise, this.solids)) {
           this.stats.heard++;
           this.emit({ type: 'heard', npcId: other.id });
         }

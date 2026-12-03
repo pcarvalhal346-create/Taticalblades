@@ -52,7 +52,7 @@ export class VisionCone {
       const a = n.yaw - half + (2 * half * i) / SEGMENTS;
       const ex = n.x - Math.sin(a) * range;
       const ez = n.z - Math.cos(a) * range;
-      const t = castRay(n.x, n.z, ex, ez, this.solids, 1.4);
+      const t = castRay(n.x, n.z, ex, ez, this.solids, 1.4, true);
       const k = (i + 1) * 3;
       p[k] = n.x + (ex - n.x) * t;
       p[k + 1] = y;

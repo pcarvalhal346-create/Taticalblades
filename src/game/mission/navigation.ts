@@ -18,7 +18,7 @@ export class NavGrid {
 
   constructor(
     readonly bounds: Rect,
-    obstacles: readonly (Rect & { height: number })[],
+    obstacles: readonly (Rect & { height: number; base?: number })[],
     readonly cell = 0.5,
     clearance = 0.4,
   ) {
@@ -31,7 +31,8 @@ export class NavGrid {
     this.cameFrom = new Int32Array(n);
     this.state = new Uint8Array(n);
     this.heap = new Int32Array(n);
-    const solid = obstacles.filter((o) => o.height > 0.3);
+    // Low clutter (< 0.3 m) is stepped over; lintels (base ≥ 1.9 m) are walked under.
+    const solid = obstacles.filter((o) => o.height > 0.3 && (o.base ?? 0) < 1.9);
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const x = bounds.minX + (c + 0.5) * cell;

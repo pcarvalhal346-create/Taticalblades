@@ -82,7 +82,8 @@ export class MissionRunner {
     s.setPaused(true);
     this.input?.setEnabled(false);
     const st = this.deps.settings.get();
-    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity });
+    const intel = (this.level?.intel ?? []).map((item) => ({ item, found: s.sim.intelFound.has(item.id) }));
+    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity }, intel);
     this.deps.engine.invalidate(2);
   }
 
@@ -224,6 +225,15 @@ export class MissionRunner {
       case 'body-hidden':
         hud.notify('Body hidden', 'ok');
         break;
+      case 'intel': {
+        const item = level.intel?.find((i) => i.id === e.id);
+        hud.notify(item?.revealsRoutine ? `Intel: ${e.title} — routine marked` : `Intel: ${e.title}`, 'ok');
+        this.deps.bus.emit('MISSION_INTEL_FOUND', { missionId: level.id, intelId: e.id });
+        break;
+      }
+      case 'door':
+        hud.notify(`${e.name} unlocked`, 'ok');
+        break;
       case 'takedown-impact': {
         const blood = e.outcome === 'eliminate' && this.deps.settings.get().bloodEffects;
         hud.flash(blood ? 'blood' : 'neutral');
@@ -239,7 +249,7 @@ export class MissionRunner {
         this.ended = true;
         this.input?.setEnabled(false);
         const completed = e.type === 'complete';
-        const rating = rateMission(scene.sim.stats, completed, scene.sim.targets.length);
+        const rating = rateMission(scene.sim.stats, completed, scene.sim.targets.length, level.intel?.length ?? 0);
         const stats = { ...scene.sim.stats };
         this.deps.bus.emit('MISSION_ENDED', { missionId: level.id, outcome: completed ? 'complete' : 'failed', rank: rating.rank, time: stats.time });
         clearTimeout(this.resultTimer);

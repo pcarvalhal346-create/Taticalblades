@@ -112,7 +112,7 @@ export class AppShell {
       ]),
       nav,
       this.sectionTitle,
-      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE M2' }), this.fullscreenButton]),
+      el('div', { class: 'tb-topbar__end' }, [el('div', { class: 'tb-topbar__build', text: 'PHASE M4' }), this.fullscreenButton]),
     ]);
 
     // ---- Navigation drawer (phones)

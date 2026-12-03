@@ -54,10 +54,10 @@ import { DevCatalogScreen } from './ui/screens/DevCatalogScreen';
 import { openBladeDetail, openItemDetail } from './ui/screens/details';
 import { MissionsScreen } from './ui/screens/MissionsScreen';
 import { MissionRunner } from './systems/MissionRunner';
-import { MISSIONS, missionById } from './data/missions/testCompound';
+import { MISSIONS, missionById } from './data/missions';
 import { KNIVES, knifeById } from './data/knives';
 
-const VERSION = `v${__APP_VERSION__} · Phase M2`;
+const VERSION = `v${__APP_VERSION__} · Phase M4`;
 const SCREEN_SECTIONS: NavSection[] = ['home', 'missions', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
 
 /** IndexedDB must never block start-up: give up after a few seconds. */

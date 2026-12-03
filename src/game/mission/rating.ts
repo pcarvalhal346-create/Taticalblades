@@ -21,8 +21,10 @@ export interface MissionRating {
  *  Shadow       – never spotted, no bodies found and no alarm
  *  Professional – mission completed
  *  Compromised  – mission failed
+ * Collected intel adds 150 points each; it never affects the rank.
  */
-export function rateMission(stats: MissionStats, completed: boolean, targets: number): MissionRating {
+/** @param intelTotal intel in the level (notes only; collected intel adds to the score) */
+export function rateMission(stats: MissionStats, completed: boolean, targets: number, intelTotal = 0): MissionRating {
   const notes: string[] = [];
   if (!completed) return { rank: 'compromised', score: 0, notes: ['Mission failed.'] };
   const extraLethal = Math.max(0, stats.eliminated - targets);
@@ -33,12 +35,13 @@ export function rateMission(stats: MissionStats, completed: boolean, targets: nu
   if (stats.alarms) notes.push(`${stats.alarms} alarm${stats.alarms === 1 ? '' : 's'} raised`);
   if (stats.bodiesHidden) notes.push(`${stats.bodiesHidden} bod${stats.bodiesHidden === 1 ? 'y' : 'ies'} hidden`);
   if (stats.radioMissed) notes.push(`${stats.radioMissed} missed check-in${stats.radioMissed === 1 ? '' : 's'}`);
+  if (intelTotal) notes.push(`Intel ${stats.intel}/${intelTotal}`);
   if (stats.disarms) notes.push(`${stats.disarms} disarm${stats.disarms === 1 ? '' : 's'}`);
   // An alarm (even one later escaped) rules out the stealth ranks.
   const unseen = stats.spotted === 0 && stats.bodiesFound === 0 && stats.alarms === 0;
   const rank: MissionRank = unseen && extraLethal === 0 ? 'ghost' : unseen ? 'shadow' : 'professional';
   const timeBonus = Math.max(0, 600 - Math.round(stats.time)) * 2;
-  const score = Math.max(0, 2000 + timeBonus - stats.spotted * 250 - stats.bodiesFound * 300 - extraLethal * 150 - stats.heard * 25 - stats.alarms * 500 - stats.radioMissed * 100);
+  const score = Math.max(0, 2000 + timeBonus - stats.spotted * 250 - stats.bodiesFound * 300 - extraLethal * 150 - stats.heard * 25 - stats.alarms * 500 - stats.radioMissed * 100 + stats.intel * 150);
   return { rank, score, notes };
 }
 

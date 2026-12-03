@@ -1,4 +1,4 @@
-import { distance, hasLineOfSight, turnTowards, yawTowards, type Solid, type Vec2 } from './geometry';
+import { distance, forwardX, forwardZ, hasLineOfSight, turnTowards, yawTowards, type Solid, type Vec2 } from './geometry';
 import type { NpcSpawn } from './level';
 import type { NavGrid } from './navigation';
 import { GUARD_PERCEPTION, TARGET_PERCEPTION, seesPoint, visibility, type PerceptionConfig, type Subject } from './perception';
@@ -41,6 +41,9 @@ export const NPC_TUNING = {
   noiseSuspicion: 0.22,
   bodySightDistance: 12,
   radius: 0.35,
+  /** Escorts re-plan their path to the leader this often (s) and keep up at this speed. */
+  followRepath: 0.6,
+  followSpeed: 1.7,
   /** Seconds a disarmed guard reels before raising the alarm. */
   stunTime: 3.2,
   /** Detection shown when the stun starts; it fills to 1 as the stun runs out. */
@@ -102,6 +105,8 @@ export class Npc {
   hidden = false;
   /** Body being carried by the player. */
   carried = false;
+  /** Escort: the NPC this one stays with (set by the simulation from `spawn.follow`). */
+  leader: Npc | null = null;
 
   private peak = 0;
   private sinceSeen = Infinity;
@@ -113,6 +118,7 @@ export class Npc {
   private searchYaw = 0;
   private readonly noticedBodies = new Set<string>();
   private readonly legCache = new Map<number, Vec2[] | null>();
+  private repathIn = 0;
 
   constructor(readonly spawn: NpcSpawn) {
     this.id = spawn.id;
@@ -139,6 +145,16 @@ export class Npc {
 
   get stunned(): boolean {
     return this.state === 'stunned';
+  }
+
+  /**
+   * The routine stop this NPC is at or heading to, for the HUD once intel
+   * reveals it: null for escorts and NPCs off their routine.
+   */
+  get routineStop(): { index: number; label: string; arrived: boolean } | null {
+    if (this.leader || (this.state !== 'patrol' && this.state !== 'return')) return null;
+    const p = this.spawn.patrol[this.patrolIndex];
+    return { index: this.patrolIndex, label: p.label ?? '', arrived: this.state === 'patrol' && this.waitLeft > 0 };
   }
 
   subdue(): void {
@@ -310,6 +326,10 @@ export class Npc {
   }
 
   private patrol(dt: number, world: NpcWorld): void {
+    if (this.leader) {
+      this.escort(dt, world);
+      return;
+    }
     const points = this.spawn.patrol;
     const here = points[this.patrolIndex];
     if (this.waitLeft > 0 || points.length === 1) {
@@ -328,6 +348,48 @@ export class Npc {
     if (this.followPath(dt, NPC_TUNING.walkSpeed)) this.waitLeft = points[this.patrolIndex].wait || 0.001;
   }
 
+  /** Where an escort stands: behind and to the side of its leader. */
+  private escortSlot(): Vec2 {
+    const l = this.leader!;
+    const d = this.spawn.follow?.distance ?? 2;
+    const fx = forwardX(l.yaw);
+    const fz = forwardZ(l.yaw);
+    // right = forward rotated −90° about Y.
+    return { x: l.x - fx * d * 0.8 - fz * d * 0.6, z: l.z - fz * d * 0.8 + fx * d * 0.6 };
+  }
+
+  /**
+   * Escort: keep to the slot next to the leader, scanning around while it
+   * stands still. Once the leader is down the escort holds its ground.
+   */
+  private escort(dt: number, world: NpcWorld): void {
+    const l = this.leader!;
+    if (!l.active) {
+      this.speed = 0;
+      return;
+    }
+    const slot = this.escortSlot();
+    const gap = distance(this.x, this.z, slot.x, slot.z);
+    const far = gap > 0.9;
+    this.repathIn -= dt;
+    if (far && this.repathIn <= 0) {
+      this.repathIn = NPC_TUNING.followRepath;
+      this.path = world.nav.findPath(this.x, this.z, slot.x, slot.z) ?? [];
+      this.pathIndex = 0;
+    }
+    if (far && this.pathIndex < this.path.length) {
+      // Catch up briskly when left behind (the leader turned or walked off).
+      const speed = gap > 2.5 ? NPC_TUNING.investigateSpeed : l.speed > 0 ? Math.max(NPC_TUNING.walkSpeed, Math.min(NPC_TUNING.followSpeed, l.speed * 1.2)) : NPC_TUNING.walkSpeed;
+      this.followPath(dt, speed);
+      return;
+    }
+    this.speed = 0;
+    // Walk alongside; while the leader stands still, watch its flank and
+    // sweep slowly toward its back (the slot is on the leader's right).
+    const target = l.speed > 0 ? l.yaw : l.yaw - Math.PI / 2 + Math.sin(this.stateTime * 0.8) * 1.2;
+    this.yaw = turnTowards(this.yaw, target, NPC_TUNING.turnRate * 0.5 * dt);
+  }
+
   private startPath(x: number, z: number, state: NpcState, nav: NavGrid): void {
     this.path = nav.findPath(this.x, this.z, x, z) ?? [];
     this.pathIndex = 0;
@@ -335,6 +397,11 @@ export class Npc {
   }
 
   private startReturn(nav: NavGrid): void {
+    if (this.leader?.active) {
+      const slot = this.escortSlot();
+      this.startPath(slot.x, slot.z, 'return', nav);
+      return;
+    }
     const p = this.spawn.patrol[this.patrolIndex];
     this.startPath(p.x, p.z, 'return', nav);
   }

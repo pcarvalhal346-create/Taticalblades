@@ -2942,6 +2942,48 @@ a {
 .tb-mission__radio[hidden] {
   display: none;
 }
+/* Phase M4: target activity (from intel), intel count, low clearance */
+.tb-mission__activity {
+  max-width: 34ch;
+  font-size: 11px;
+  color: var(--amber-hi);
+}
+.tb-mission__intel {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.tb-mission__activity[hidden],
+.tb-mission__intel[hidden],
+.tb-mission__clearance[hidden] {
+  display: none;
+}
+.tb-mission__clearance {
+  color: var(--amber-hi);
+  border-color: rgba(212, 152, 60, 0.5);
+}
+.tb-mission__intel-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mission__intel-list li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--amber);
+  background: rgba(23, 25, 28, 0.6);
+}
+.tb-mission__intel-list li[data-found='false'] {
+  border-left-color: var(--line-strong);
+  color: var(--text-dim);
+}
+.tb-mission__intel-list small {
+  color: var(--text-dim);
+  font-size: 12px;
+}
 .tb-mission[data-phase='alert'] .tb-mission__brief {
   border-left-color: var(--danger);
 }

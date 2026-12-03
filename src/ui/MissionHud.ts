@@ -1,4 +1,4 @@
-import type { LevelDefinition } from '../game/mission/level';
+import type { IntelDefinition, LevelDefinition } from '../game/mission/level';
 import type { MissionStats } from '../game/mission/MissionSimulation';
 import { formatMissionTime, RANK_LABEL, type MissionRating } from '../game/mission/rating';
 import { OUTCOME_LABEL, ZONE_LABEL, type KnifeDefinition, type MoveContext } from '../game/mission/knives';
@@ -65,7 +65,10 @@ export class MissionHud {
   private readonly carryLabel: HTMLSpanElement;
   private readonly throwButton: HTMLButtonElement;
   private readonly throwLabel: HTMLSpanElement;
-  private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1, phase: '', radio: '', light: '', carry: '', throw: '' };
+  private readonly activity: HTMLDivElement;
+  private readonly intelLine: HTMLDivElement;
+  private readonly clearanceTag: HTMLSpanElement;
+  private last = { objective: '', time: -1, meter: -1, moves: '', crouched: false, status: '', focus: -1, phase: '', radio: '', light: '', carry: '', throw: '', activity: '', intel: '', clearance: false };
 
   constructor(host: HTMLElement, private readonly level: LevelDefinition, private readonly knife: KnifeDefinition, private readonly cb: MissionHudCallbacks) {
     const touch = TOUCH();
@@ -112,6 +115,9 @@ export class MissionHud {
     this.phaseBadge = el('span', { class: 'tb-mission__phase tb-mono', attrs: { hidden: true, role: 'status' } });
     this.lightTag = el('span', { class: 'tb-mission__light' });
     this.radio = el('div', { class: 'tb-mission__radio tb-mono', attrs: { hidden: true } });
+    this.activity = el('div', { class: 'tb-mission__activity', attrs: { hidden: true } });
+    this.intelLine = el('div', { class: 'tb-mission__intel tb-mono', attrs: { hidden: true } });
+    this.clearanceTag = el('span', { class: 'tb-mission__light tb-mission__clearance', attrs: { hidden: true }, text: 'Low clearance' });
     this.carryLabel = el('span', { text: 'CARRY' });
     this.carryButton = el('button', {
       class: 'tb-mission__action tb-mission__action--carry',
@@ -133,8 +139,8 @@ export class MissionHud {
       this.surface,
       el('div', { class: 'tb-mission__crosshair', attrs: { 'aria-hidden': 'true' } }),
       el('div', { class: 'tb-mission__top' }, [
-        el('div', { class: 'tb-mission__brief' }, [this.objective, this.timer, this.radio]),
-        el('div', { class: 'tb-mission__status' }, [this.meter, el('div', { class: 'tb-mission__status-row' }, [this.lightTag, this.phaseBadge])]),
+        el('div', { class: 'tb-mission__brief' }, [this.objective, this.activity, this.timer, this.intelLine, this.radio]),
+        el('div', { class: 'tb-mission__status' }, [this.meter, el('div', { class: 'tb-mission__status-row' }, [this.lightTag, this.clearanceTag, this.phaseBadge])]),
         pauseButton,
       ]),
       this.toasts,
@@ -150,10 +156,27 @@ export class MissionHud {
 
   update(s: Readonly<MissionHudState>): void {
     const last = this.last;
-    const objective = s.targetDown ? (s.inExtraction ? 'Extracting…' : 'Reach the extraction zone') : `Eliminate the target: ${this.targetName()}`;
+    const exitText = this.level.exits?.length ? 'Reach an extraction point' : 'Reach the extraction zone';
+    const objective = s.targetDown ? (s.inExtraction ? 'Extracting…' : exitText) : `Eliminate the target: ${this.targetName()}`;
     if (objective !== last.objective) {
       last.objective = objective;
       this.objective.replaceChildren(el('span', { class: 'tb-label', text: s.targetDown ? 'Objective 2/2' : 'Objective 1/2' }), el('strong', { text: objective }));
+    }
+    const activity = s.targetDown ? '' : s.activity;
+    if (activity !== last.activity) {
+      last.activity = activity;
+      this.activity.hidden = !activity;
+      this.activity.textContent = activity;
+    }
+    const intel = s.intelTotal ? `INTEL ${s.intel}/${s.intelTotal}` : '';
+    if (intel !== last.intel) {
+      last.intel = intel;
+      this.intelLine.hidden = !intel;
+      this.intelLine.textContent = intel;
+    }
+    if (s.lowClearance !== last.clearance) {
+      last.clearance = s.lowClearance;
+      this.clearanceTag.hidden = !s.lowClearance;
     }
     const sec = Math.floor(s.time);
     if (sec !== last.time) {
@@ -280,10 +303,11 @@ export class MissionHud {
     const controls = touch
       ? [['Move', 'Left side: drag (push to the edge to run)'], ['Look', 'Right side: drag'], ['Crouch', 'CROUCH button — silent, harder to see'], ['Takedown', 'Close in, tap TAKEDOWN / DISARM, then pick a move while time slows'], ['Bodies', 'CARRY a body to a dashed circle by a bin, then HIDE BODY'], ['Distract', 'THROW a bolt: guards go to check the noise']]
       : [['Move', 'W A S D · Shift to run'], ['Look', 'Mouse (click to capture)'], ['Crouch', 'C — silent, harder to see'], ['Takedown', 'E focus (time slows) · 1–4 pick a move'], ['Bodies', 'F carry / drop · drop in a dashed circle to hide'], ['Distract', 'G throw a bolt along your view'], ['Pause', 'P · Esc closes focus or pauses']];
+    if (this.level.intel?.length) controls.push(['Intel', 'Walk up to an amber marker to pick it up (see it in the pause menu)']);
     const k = this.knife;
     const ctxLabel: Record<MoveContext, string> = { rear: 'from behind', front: 'face to face' };
     this.openPanel([
-      el('span', { class: 'tb-label', text: 'Operation · Prototype M3' }),
+      el('span', { class: 'tb-label', text: this.level.label ?? 'Operation' }),
       el('h2', { class: 'tb-mission__title', text: this.level.name }),
       el('p', { text: this.level.briefing }),
       el('div', { class: 'tb-mission__loadout' }, [
@@ -301,7 +325,8 @@ export class MissionHud {
     ]);
   }
 
-  showPause(settings: MissionHudSettings): void {
+  /** @param intel the level's intel; `found` marks what the player has collected */
+  showPause(settings: MissionHudSettings, intel: ReadonlyArray<{ item: IntelDefinition; found: boolean }> = []): void {
     const toggle = (key: 'bloodEffects' | 'visionCones', label: string, hint: string) => {
       const id = `tb-mission-${key}`;
       return el('label', { class: 'tb-toggle', attrs: { for: id } }, [
@@ -318,6 +343,14 @@ export class MissionHud {
         el('button', { class: 'tb-btn tb-btn--secondary', attrs: { type: 'button' }, text: 'Restart mission', on: { click: () => this.cb.onRestart() } }),
         el('button', { class: 'tb-btn tb-btn--secondary', attrs: { type: 'button' }, text: 'Abort to missions', on: { click: () => this.cb.onExit() } }),
       ]),
+      intel.length ? el('h3', { class: 'tb-label', text: `Intel ${intel.filter((i) => i.found).length}/${intel.length}` }) : null,
+      intel.length
+        ? el(
+            'ul',
+            { class: 'tb-mission__intel-list' },
+            intel.map(({ item, found }) => el('li', { attrs: { 'data-found': String(found) } }, [el('strong', { text: found ? item.title : 'Not found yet' }), found ? el('small', { text: item.text }) : null])),
+          )
+        : null,
       el('h3', { class: 'tb-label', text: 'Options' }),
       toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations'),
       toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
@@ -337,6 +370,7 @@ export class MissionHud {
       ['Bodies hidden', String(stats.bodiesHidden)],
       ['Missed check-ins', String(stats.radioMissed)],
       ['Bolts thrown', String(stats.distractions)],
+      ...(this.level.intel?.length ? ([['Intel', `${stats.intel}/${this.level.intel.length}`]] as Array<[string, string]>) : []),
       ['Times spotted', String(stats.spotted)],
       ['Bodies found', String(stats.bodiesFound)],
       ['Noise heard', String(stats.heard)],

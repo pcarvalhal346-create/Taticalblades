@@ -58,6 +58,7 @@ const obstacles: Obstacle[] = [
 export const TEST_COMPOUND: LevelDefinition = {
   id: 'test-compound',
   name: 'Test Compound',
+  label: 'Training · grey-box',
   briefing:
     'Grey-box training compound. Reach the target, code name ORCA, without raising the alarm, then exfiltrate at the north-west corner. Guards can be eliminated or neutralised; the target must be eliminated. Stay in the shadows, use bolts to draw guards away, and hide bodies in the bins — but downed guards still miss their radio check-ins.',
   bounds: { minX: -30, minZ: -30, maxX: 30, maxZ: 30 },
@@ -124,8 +125,3 @@ export const TEST_COMPOUND: LevelDefinition = {
   throwables: 3,
 };
 
-export const MISSIONS: readonly LevelDefinition[] = [TEST_COMPOUND];
-
-export function missionById(id: string): LevelDefinition | undefined {
-  return MISSIONS.find((m) => m.id === id);
-}

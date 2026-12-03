@@ -33,7 +33,7 @@ baton); knife loadout on the Operations screen and in the briefing.
 Not done: real knife/character assets, audio, saving the loadout to the
 profile/inventory (M5).
 
-## Phase M3 — Stealth AI ✅ (this build)
+## Phase M3 — Stealth AI ✅
 Light/shadow visibility from the level's lamps (IN SHADOW / LIT tag), thrown
 bolts as distractions, carrying and hiding bodies in hide spots, radio
 check-ins that downed guards miss, alert phases (normal / caution / alert)
@@ -42,15 +42,25 @@ detection no longer ends the mission; being caught during the alert does.
 Not done: audio, open combat, guards reacting to each other's radio calls,
 real assets.
 
-## Phase M4 — First authored mission
-- Art pass with licensed/Meshy assets, target routines, intel, multiple routes.
+## Phase M4 — First authored mission ✅ (this build)
+**Low Tide**: a fictional harbour depot (80 × 60 m) with a target routine
+(four labelled stops) and an escort, three collectible intel items (routine,
+a door code, a bonus ledger), a locked service door, three routes (lit yard,
+dark warehouse, crawl under a pipe rack through a fence) and two exits (the
+breach point, a launch at the pier). New level features as data: raised and
+see-through solids, water, doors, intel, exits, roofs. Procedural art pass:
+harbour water and quay edges, walk-in warehouse with racks, chain-link
+fences, pipe rack, moored launch, freighter on the horizon.
+Not done: licensed/Meshy art — no licensed mission assets exist yet (moved
+to M6), audio.
 
 ## Phase M5 — Link to the workshop
 - Loadout from the inventory, mission rewards (idempotent ledger keys),
   purchases, cosmetic customisation carried into missions, saved results.
 
 ## Phase M6 — Content & device optimisation
-- More knives, enemy types and missions; real-device performance work.
+- More knives, enemy types and missions; licensed/Meshy art for missions;
+  real-device performance work.
 
 # Workshop track
 

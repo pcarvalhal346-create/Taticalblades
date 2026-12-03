@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { angleDiff, castRay, forwardX, forwardZ, hasLineOfSight, moveCircle, wrapAngle, yawTowards, type Solid } from '../src/game/mission/geometry';
-import { box, validateLevel, type LevelDefinition } from '../src/game/mission/level';
+import { angleDiff, castRay, circleOverlapsRect, forwardX, forwardZ, hasLineOfSight, moveCircle, wrapAngle, yawTowards, type Solid } from '../src/game/mission/geometry';
+import { box, pipeRack, span, validateLevel, type LevelDefinition } from '../src/game/mission/level';
 import { NavGrid } from '../src/game/mission/navigation';
 import { lightAt, noiseRadius, visibility, GUARD_PERCEPTION, LIGHT_TUNING } from '../src/game/mission/perception';
 import { approachContext, movesFor, takedownAnchor } from '../src/game/mission/takedowns';
@@ -9,7 +9,9 @@ import { ALERT_TUNING, CARRY_TUNING, FOCUS_TUNING, MissionSimulation, type Playe
 import { NPC_TUNING } from '../src/game/mission/Npc';
 import { DEFAULT_KNIFE_ID, KNIVES, knifeById } from '../src/data/knives';
 import { rateMission, formatMissionTime } from '../src/game/mission/rating';
-import { MISSIONS, TEST_COMPOUND } from '../src/data/missions/testCompound';
+import { MISSIONS } from '../src/data/missions';
+import { TEST_COMPOUND } from '../src/data/missions/testCompound';
+import { LOW_TIDE } from '../src/data/missions/lowTide';
 
 const wall: Solid = { minX: -1, maxX: 1, minZ: -5, maxZ: -4, height: 3 };
 const crate: Solid = { minX: -1, maxX: 1, minZ: -5, maxZ: -4, height: 1 };
@@ -632,8 +634,194 @@ describe('stealth AI (Phase M3)', () => {
   });
 });
 
+describe('authored missions (Phase M4)', () => {
+  const S = Math.PI;
+  /** Walk forward along `yaw`, standing or crouched. */
+  const walk = (yaw: number, crouch = false, run = false): PlayerControl => ({ moveX: 0, moveY: 1, run, crouch, yaw });
+
+  it('raised and see-through solids in line of sight and rays', () => {
+    const pipe: Solid = { minX: -1, maxX: 1, minZ: -0.5, maxZ: 0.5, base: 1.25, height: 2.2 };
+    const lintel: Solid = { minX: -1, maxX: 1, minZ: -0.5, maxZ: 0.5, base: 3, height: 6 };
+    const fence: Solid = { minX: -5, maxX: 5, minZ: -0.1, maxZ: 0.1, height: 2.6, seeThrough: true };
+    // Eye 1.6 → standing target 1.3 crosses the pipe band; crouched target under it is seen.
+    expect(hasLineOfSight(0, -5, 1.6, 0, 5, 1.3, [pipe])).toBe(false);
+    expect(hasLineOfSight(0, -2, 0.75, 0, 2, 0.75, [pipe])).toBe(true);
+    expect(hasLineOfSight(0, -5, 1.6, 0, 5, 1.3, [lintel])).toBe(true);
+    expect(hasLineOfSight(0, -5, 1.6, 0, 5, 1.3, [fence])).toBe(true);
+    // Vision cones see through fences; thrown objects stop at them.
+    expect(castRay(0, -5, 0, 5, [fence], 1.3, true)).toBe(1);
+    expect(castRay(0, -5, 0, 5, [fence], 1.3)).toBeLessThan(1);
+    expect(castRay(0, -5, 0, 5, [lintel], 1.4)).toBe(1);
+    expect(circleOverlapsRect(0, 0.7, 0.35, pipe)).toBe(true);
+    expect(circleOverlapsRect(0, 0.9, 0.35, pipe)).toBe(false);
+  });
+
+  it('a pipe rack can only be passed crouched, and keeps the player down', () => {
+    const level = arena({
+      playerSpawn: { x: 0, z: -4, yaw: S },
+      obstacles: [span('wall', -20, -0.6, -1, 0.6, 3), span('wall', 1, -0.6, 20, 0.6, 3), pipeRack(-1, -0.6, 1, 0.6, 1.25, 2.2)],
+      npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 15, z: -15, wait: 0, look: 0 }] }],
+    });
+    const standing = new MissionSimulation(level, karambit);
+    run(standing, 3, walk(S));
+    expect(standing.player.z).toBeLessThan(-0.9);
+    const crouched = new MissionSimulation(level, karambit);
+    run(crouched, 2, walk(S, true));
+    // Under the pipes: forced crouch even when trying to stand and run.
+    for (let i = 0; i < 300 && crouched.player.z < -0.2; i++) crouched.step(1 / 30, walk(S, true));
+    crouched.step(1 / 30, walk(S, false, true));
+    expect(crouched.player.lowClearance).toBe(true);
+    expect(crouched.player.stance).toBe('crouch');
+    expect(crouched.player.gait).not.toBe('run');
+    run(crouched, 2, walk(S));
+    expect(crouched.player.z).toBeGreaterThan(1);
+    // NPCs cannot path under it.
+    expect(crouched.nav.clearLine(0, -3, 0, 3)).toBe(false);
+  });
+
+  it('guards see through a fence the player cannot cross', () => {
+    const level = arena({
+      playerSpawn: { x: 0, z: 3, yaw: S },
+      obstacles: [span('fence', -20, -0.1, 20, 0.1, 2.6)],
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: 15, z: -15, wait: 0, look: 0 }] },
+        { id: 'g', role: 'guard', name: 'G', patrol: [{ x: 0, z: -6, wait: 0, look: S }] },
+      ],
+    });
+    const sim = new MissionSimulation(level, karambit);
+    run(sim, 1, idle(S));
+    expect(sim.npc('g')!.seeing).toBeGreaterThan(0);
+    const fresh = new MissionSimulation({ ...level, npcs: [level.npcs[0]] }, karambit);
+    run(fresh, 3, walk(0));
+    expect(fresh.player.z).toBeGreaterThan(0.3);
+  });
+
+  it('intel unlocks a door and reveals the target routine', () => {
+    const level = arena({
+      playerSpawn: { x: 0, z: 4, yaw: 0 },
+      obstacles: [span('wall', -20, -0.2, -1, 0.2, 3), span('wall', 1, -0.2, 20, 0.2, 3)],
+      doors: [{ id: 'd', name: 'Door', minX: -1, minZ: -0.2, maxX: 1, maxZ: 0.2, height: 3 }],
+      intel: [
+        { id: 'code', x: 6, z: 4, title: 'Code', text: '…', unlocksDoor: 'd' },
+        { id: 'roster', x: -6, z: 4, title: 'Roster', text: '…', revealsRoutine: 't' },
+      ],
+      npcs: [{ id: 't', role: 'target', name: 'T', patrol: [{ x: 15, z: -15, wait: 30, look: 0, label: 'Reads' }, { x: -15, z: -15, wait: 5, label: 'Walks' }] }],
+    });
+    expect(validateLevel(level)).toEqual([]);
+    const sim = new MissionSimulation(level, karambit);
+    run(sim, 3, walk(0));
+    expect(sim.player.z).toBeGreaterThan(0.4);
+    // NPC navigation never uses the door.
+    expect(sim.nav.clearLine(0, 3, 0, -3)).toBe(false);
+    sim.player.x = 6;
+    sim.player.z = 4;
+    sim.step(1 / 30, idle(0));
+    const events = sim.drainEvents();
+    expect(events).toContainEqual({ type: 'intel', id: 'code', title: 'Code' });
+    expect(events).toContainEqual({ type: 'door', id: 'd', name: 'Door' });
+    sim.player.x = 0;
+    run(sim, 4, walk(0));
+    expect(sim.player.z).toBeLessThan(-1);
+    expect(sim.revealedRoutines.has('t')).toBe(false);
+    sim.player.x = -6;
+    sim.player.z = 4;
+    sim.step(1 / 30, idle(0));
+    expect(sim.revealedRoutines.has('t')).toBe(true);
+    expect(sim.stats.intel).toBe(2);
+    expect(sim.npc('t')!.routineStop).toEqual({ index: 0, label: 'Reads', arrived: true });
+    expect(sim.collectedIntel().map((i) => i.id)).toEqual(['code', 'roster']);
+  });
+
+  it('broken M4 data is reported', () => {
+    const broken = arena({
+      doors: [{ id: 'd', name: 'Door', minX: -1, minZ: -0.2, maxX: 1, maxZ: 0.2, height: 3 }],
+      intel: [{ id: 'x', x: 3, z: 3, title: 'X', text: '', revealsRoutine: 'nobody' }],
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: 5, z: 5, wait: 0 }] },
+        { id: 'e', role: 'guard', name: 'E', patrol: [{ x: 6, z: 6, wait: 0 }], follow: { id: 'ghost', distance: 2 } },
+      ],
+    });
+    const problems = validateLevel(broken);
+    expect(problems.some((p) => p.includes('never be unlocked'))).toBe(true);
+    expect(problems.some((p) => p.includes('unknown NPC'))).toBe(true);
+    expect(problems.some((p) => p.includes('follows an unknown'))).toBe(true);
+  });
+
+  it('an escort keeps up with its leader, leaves to check a noise and comes back', () => {
+    const level = arena({
+      playerSpawn: { x: -15, z: 15, yaw: 0 },
+      npcs: [
+        { id: 't', role: 'target', name: 'T', patrol: [{ x: -10, z: -10, wait: 2, look: 0 }, { x: 10, z: -10, wait: 2, look: 0 }] },
+        { id: 'e', role: 'guard', name: 'E', patrol: [{ x: -9, z: -8, wait: 0 }], follow: { id: 't', distance: 2 } },
+      ],
+    });
+    const sim = new MissionSimulation(level, karambit);
+    const t = sim.npc('t')!;
+    const e = sim.npc('e')!;
+    for (let i = 0; i < 30 * 12; i++) {
+      sim.step(1 / 30, idle(0));
+      if (i > 60) expect(Math.hypot(e.x - t.x, e.z - t.z)).toBeLessThan(4.5);
+    }
+    // A thrown bolt draws the escort away, then it returns to the leader.
+    e.hear(e.x + 4, e.z + 4, 7, sim.solids);
+    expect(e.state).toBe('suspicious');
+    run(sim, 25, idle(0));
+    expect(e.state).toBe('patrol');
+    expect(Math.hypot(e.x - t.x, e.z - t.z)).toBeLessThan(4.5);
+  });
+
+  it('a second exit completes the mission', () => {
+    const level = arena({ exits: [{ name: 'Boat', minX: -2, minZ: -19, maxX: 2, maxZ: -16 }] });
+    const sim = new MissionSimulation(level, karambit);
+    sim.targetDown = true;
+    sim.player.x = 0;
+    sim.player.z = -17.5;
+    sim.step(1 / 30, idle(0));
+    expect(sim.status).toBe('complete');
+  });
+
+  it('Low Tide: routes, intel and exits are where they should be', () => {
+    expect(validateLevel(LOW_TIDE)).toEqual([]);
+    const heron = LOW_TIDE.npcs.find((n) => n.id === 'heron')!;
+    const quiet = { ...LOW_TIDE, npcs: [{ ...heron, patrol: [{ x: 30, z: -1.2, wait: 999 }] }] };
+    const sim = new MissionSimulation(quiet, karambit);
+    // Both exits are reachable from the spawn.
+    for (const e of [LOW_TIDE.extraction, ...(LOW_TIDE.exits ?? [])]) expect(sim.nav.findPath(LOW_TIDE.playerSpawn.x, LOW_TIDE.playerSpawn.z, (e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2)).not.toBeNull();
+    // Every routine stop is labelled, so the roster can describe it.
+    expect(heron.patrol.every((p) => p.label)).toBe(true);
+    // The service door is shut until the code is found…
+    const p = sim.player;
+    p.x = -18.75;
+    p.z = -16;
+    run(sim, 2, walk(S));
+    expect(p.z).toBeLessThan(-14.5);
+    p.x = -28.3;
+    p.z = -25.6;
+    sim.step(1 / 30, idle(0));
+    expect(sim.unlockedDoors.has('service-door')).toBe(true);
+    p.x = -18.75;
+    p.z = -16;
+    run(sim, 2.5, walk(S));
+    expect(p.z).toBeGreaterThan(-13.5);
+    // …and the west passage is passable only crouched, under the pipe rack.
+    const west = new MissionSimulation(quiet, karambit);
+    west.player.x = -37.5;
+    west.player.z = -2;
+    run(west, 3, walk(S));
+    expect(west.player.z).toBeLessThan(-0.9);
+    run(west, 3, walk(S, true));
+    expect(west.player.z).toBeGreaterThan(1);
+    // The fence beside it is closed.
+    const fence = new MissionSimulation(quiet, karambit);
+    fence.player.x = -30;
+    fence.player.z = -2;
+    run(fence, 3, walk(S, true));
+    expect(fence.player.z).toBeLessThan(-0.3);
+  });
+});
+
 describe('rating', () => {
-  const base = { time: 100, eliminated: 1, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0 };
+  const base = { time: 100, eliminated: 1, neutralized: 0, disarms: 0, spotted: 0, bodiesFound: 0, heard: 0, alarms: 0, bodiesHidden: 0, radioMissed: 0, distractions: 0, counters: 0, intel: 0 };
   it('ranks by stealth', () => {
     expect(rateMission(base, true, 1).rank).toBe('ghost');
     expect(rateMission({ ...base, eliminated: 2 }, true, 1).rank).toBe('shadow');
@@ -642,6 +830,8 @@ describe('rating', () => {
     expect(rateMission({ ...base, spotted: 1 }, true, 1).score).toBeLessThan(rateMission(base, true, 1).score);
     expect(rateMission({ ...base, alarms: 1 }, true, 1).rank).toBe('professional');
     expect(rateMission({ ...base, radioMissed: 1 }, true, 1).score).toBeLessThan(rateMission(base, true, 1).score);
+    expect(rateMission({ ...base, intel: 2 }, true, 1).score).toBeGreaterThan(rateMission(base, true, 1).score);
+    expect(rateMission({ ...base, intel: 2 }, true, 1, 3).notes).toContain('Intel 2/3');
     expect(formatMissionTime(125.7)).toBe('02:05');
   });
 });

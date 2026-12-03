@@ -60,6 +60,13 @@ export interface MissionHudState {
   carry: 'carry' | 'drop' | 'hide' | null;
   targetDown: boolean;
   inExtraction: boolean;
+  /** Intel collected / in the level (Phase M4). */
+  intel: number;
+  intelTotal: number;
+  /** The target's current routine activity once intel revealed it ('' otherwise). */
+  activity: string;
+  /** Under a low obstacle: crouch forced. */
+  lowClearance: boolean;
   time: number;
   crouched: boolean;
 }
@@ -72,7 +79,7 @@ const NO_MOVES: readonly ResolvedMove[] = [];
 const FOCUS_ZOOM = 0.86;
 
 /**
- * First-person stealth mission scene (Phases M1–M3). Owns a MissionSimulation and
+ * First-person stealth mission scene (Phases M1–M4). Owns a MissionSimulation and
  * presents it: grey-box world, NPC figures and view cones, the first-person
  * viewmodel, effects and camera. Gameplay rules live in the simulation.
  */
@@ -119,6 +126,10 @@ export class MissionScene implements GameScene {
     carry: null,
     targetDown: false,
     inExtraction: false,
+    intel: 0,
+    intelTotal: 0,
+    activity: '',
+    lowClearance: false,
     time: 0,
     crouched: false,
   };
@@ -142,7 +153,8 @@ export class MissionScene implements GameScene {
       return f;
     });
     this.cones = this.sim.npcs.map((n) => {
-      const c = new VisionCone(n, level.obstacles);
+      // The simulation's live solids: a door that unlocks stops clipping the cones.
+      const c = new VisionCone(n, this.sim.solids);
       this.scene.add(c.mesh);
       return c;
     });
@@ -237,6 +249,7 @@ export class MissionScene implements GameScene {
     }
     this.effects.update(dt);
     this.throwFx.update(dt, sim.projectiles, visual.reduceMotion);
+    const doorMoving = this.world.update(running ? delta : 0, sim.stats.time, sim, visual.reduceMotion);
     this.world.extractionMaterial.opacity = sim.targetDown ? 0.75 + Math.sin(sim.stats.time * 3) * 0.2 : 0.3;
     const realDt = running ? delta : 0;
     this.syncCamera(realDt, visual.reduceMotion);
@@ -246,7 +259,7 @@ export class MissionScene implements GameScene {
     this.options.afterUpdate?.(this.hud);
 
     if (this.settleFrames > 0) this.settleFrames--;
-    return running || this.effects.active || this.throwFx.active || this.settleFrames > 0 || this.focusZoom !== zoomTarget;
+    return running || doorMoving || this.effects.active || this.throwFx.active || this.settleFrames > 0 || this.focusZoom !== zoomTarget;
   }
 
   renderFrame(renderer: WebGLRenderer): void {
@@ -379,6 +392,15 @@ export class MissionScene implements GameScene {
     h.throwables = sim.throwables;
     h.carry = sim.status !== 'playing' ? null : sim.carrying ? (sim.hideSpotHere() ? 'hide' : 'drop') : sim.carryCandidate() ? 'carry' : null;
     h.targetDown = sim.targetDown;
+    h.intel = sim.stats.intel;
+    h.intelTotal = this.level.intel?.length ?? 0;
+    h.activity = '';
+    for (const t of sim.targets) {
+      if (!sim.revealedRoutines.has(t.id) || !t.active) continue;
+      const stop = t.routineStop;
+      if (stop?.label) h.activity = `${stop.arrived ? 'Now' : 'Next'}: ${stop.label}`;
+    }
+    h.lowClearance = sim.player.lowClearance;
     h.inExtraction = sim.inExtraction();
     h.time = sim.stats.time;
     h.crouched = sim.player.stance === 'crouch';
