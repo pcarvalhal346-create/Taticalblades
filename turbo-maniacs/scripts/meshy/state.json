@@ -2983,7 +2983,31 @@
       },
       "prompt": "original stylized cartoon racing go-kart body only, sporty turbo go-kart chassis, smooth rounded bright blue body, large turbocharger and intake scoop at the back, small rear wing, racing number plate without numbers, open cockpit with bucket seat and small steering wheel, compact proportions, front of the kart clearly distinguishable, NO WHEELS, empty wheel hubs, no tires, no driver, no character, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane",
       "texturePrompt": "bright blue glossy paint with white racing stripes, silver turbo, teal accents, dark grey seat, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
-      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-a0a6-75bf-ab89-96d96dd007c7/output/preview.png?Expires=4949856000&Signature=q2peA8hOCTaRJu9cNwIUsuuJcb95YXiTQiOhJkqzV4Msl2-3H~Q0XiuhOEg5lvW5hCIG61YQjmXr9bpkYOtpCDtTCmZJhFBQ7~LXFrJhKmTV9EuwfwYdVA~3gJ~9ggoR0uD6DYVrwG~nkeqzC-BjU-GaYI7Kbl0SYIFm21F8zJ6ngId-7-5WJrRukigWvoZrAk27UBSb40CAxkF1RGa40C4AAFX93wLQN7-xMneR~ou~ZBZb-UhbTAUV-jrOC932YT7rsLNYBVI7ikx9RxirjMWVUPkqpKsosB64nKAisyG7uMaZViV0Z4OZiIBJmUSXGOenbzNLCFjXMhdyeTlSGw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-a0a6-75bf-ab89-96d96dd007c7/output/preview.png?Expires=4949856000&Signature=q2peA8hOCTaRJu9cNwIUsuuJcb95YXiTQiOhJkqzV4Msl2-3H~Q0XiuhOEg5lvW5hCIG61YQjmXr9bpkYOtpCDtTCmZJhFBQ7~LXFrJhKmTV9EuwfwYdVA~3gJ~9ggoR0uD6DYVrwG~nkeqzC-BjU-GaYI7Kbl0SYIFm21F8zJ6ngId-7-5WJrRukigWvoZrAk27UBSb40CAxkF1RGa40C4AAFX93wLQN7-xMneR~ou~ZBZb-UhbTAUV-jrOC932YT7rsLNYBVI7ikx9RxirjMWVUPkqpKsosB64nKAisyG7uMaZViV0Z4OZiIBJmUSXGOenbzNLCFjXMhdyeTlSGw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "output": {
+        "path": "models/karts/kart_blue_turbo.glb",
+        "bytes": 529032,
+        "trianglesBefore": 8231,
+        "triangles": 8231,
+        "bounds": {
+          "min": [
+            -0.947,
+            -0.443,
+            -0.593
+          ],
+          "max": [
+            0.949,
+            0.452,
+            0.592
+          ]
+        },
+        "animations": [],
+        "skinned": false
+      },
+      "rigged": false,
+      "animations": {},
+      "completedAt": "2026-12-03T01:30:27.337Z",
+      "status": "generated"
     },
     "kart_red_flame": {
       "id": "kart_red_flame",
@@ -3090,13 +3114,52 @@
         },
         "rig": {
           "taskId": "01a23986-1dca-70ba-a498-5f4fa68543dd",
-          "status": "PENDING",
-          "createdAt": "2026-12-03T01:30:24.699Z"
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:30:24.699Z",
+          "credits": 5,
+          "outputs": [
+            "rigged_character_glb_url",
+            "walking_glb_url",
+            "walking_armature_glb_url",
+            "running_glb_url",
+            "running_armature_glb_url"
+          ]
         }
       },
       "prompt": "original stylized cartoon arcade racing character, cool punk rock teen racer, oversized head, confident smirk, tall purple mohawk, black leather jacket with a cartoon skull on the back, studded wristbands, ripped jeans, chunky boots, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
       "texturePrompt": "pale skin, purple mohawk, black leather jacket with white skull print, silver studs, dark blue jeans, black boots, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
-      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-a1f7-7495-8e13-1f4e0a0e4b2b/output/preview.png?Expires=4949856000&Signature=k5ZoWru6ZJS2R5LvpDAczb-Uvbkbpcg9SEv2T-f~88qsMqmbs4tBNsDQZ9FaBU2xsGBKwfgR9Eg~7cPYEALD0BFo6mcxjO3Aoh535O3H9tlRc6eWFXi8v7fR5StpWL~eiibCLVKA5RplafkBeEWN~IyfpVMF~Q7VavvWf1EoNWB8fLPbn-ggtQVV~KBImwz5lkaBGYgWlko96qe-MCFqjbtECYfJi5GVjitrHbho-O931x4yyQ7AGA9kqQ1vk0TtFak82PmR7bGtb5FIOVHmHNXPg2BIOU7Cf9UN1f689hFmGy3J7cjw9usKjbalJOyU18Yccfwbtq2W5ISicLptzw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-a1f7-7495-8e13-1f4e0a0e4b2b/output/preview.png?Expires=4949856000&Signature=k5ZoWru6ZJS2R5LvpDAczb-Uvbkbpcg9SEv2T-f~88qsMqmbs4tBNsDQZ9FaBU2xsGBKwfgR9Eg~7cPYEALD0BFo6mcxjO3Aoh535O3H9tlRc6eWFXi8v7fR5StpWL~eiibCLVKA5RplafkBeEWN~IyfpVMF~Q7VavvWf1EoNWB8fLPbn-ggtQVV~KBImwz5lkaBGYgWlko96qe-MCFqjbtECYfJi5GVjitrHbho-O931x4yyQ7AGA9kqQ1vk0TtFak82PmR7bGtb5FIOVHmHNXPg2BIOU7Cf9UN1f689hFmGy3J7cjw9usKjbalJOyU18Yccfwbtq2W5ISicLptzw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "output": {
+        "path": "models/characters/char_skull_punk.glb",
+        "bytes": 637544,
+        "trianglesBefore": 9367,
+        "triangles": 9367,
+        "bounds": {
+          "min": [
+            -0.007,
+            -0.01,
+            -0.003
+          ],
+          "max": [
+            0.007,
+            0.01,
+            0.003
+          ]
+        },
+        "animations": [
+          "Armature|clip0|baselayer"
+        ],
+        "skinned": true
+      },
+      "rigged": true,
+      "animations": {
+        "walking": "models/characters/char_skull_punk__walking.glb",
+        "walking_armature": "models/characters/char_skull_punk__walking_armature.glb",
+        "running": "models/characters/char_skull_punk__running.glb",
+        "running_armature": "models/characters/char_skull_punk__running_armature.glb"
+      },
+      "completedAt": "2026-12-03T01:30:41.129Z",
+      "status": "generated"
     },
     "char_orange_hair": {
       "id": "char_orange_hair",
@@ -3134,12 +3197,19 @@
         },
         "refine": {
           "taskId": "01a23985-d4cf-7046-a5f7-3f2c377ca35e",
+          "status": "SUCCEEDED",
+          "createdAt": "2026-12-03T01:30:03.425Z",
+          "credits": 10
+        },
+        "rig": {
+          "taskId": "01a23986-4eec-70bf-8785-3f2434c21df8",
           "status": "PENDING",
-          "createdAt": "2026-12-03T01:30:03.425Z"
+          "createdAt": "2026-12-03T01:30:37.924Z"
         }
       },
       "prompt": "original stylized cartoon arcade racing character, cheerful young female racer, oversized head, big bright smile, long teal hair in two pigtails, racing goggles on forehead, blue and white racing suit, fingerless gloves, sneakers, full body, standing in neutral A-pose with arms away from the body, stylized cartoon 3D asset for an original arcade kart racing game, chunky exaggerated proportions, vibrant saturated colors, hand-painted stylized PBR textures, clean game-ready low-poly topology, isolated object, no background, no text, no logos, no base, no ground plane, suitable for humanoid rigging",
-      "texturePrompt": "light skin, vivid teal hair, blue and white racing suit, black fingerless gloves, white sneakers, silver goggles, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos"
+      "texturePrompt": "light skin, vivid teal hair, blue and white racing suit, black fingerless gloves, white sneakers, silver goggles, hand-painted stylized cartoon textures, vibrant saturated colors, soft painted highlights, no text, no logos",
+      "thumbnail": "https://assets.meshy.ai/c475636d-c259-40b6-a2d3-f8fb3a25c0e9/tasks/01a23985-d4cf-7046-a5f7-3f2c377ca35e/output/preview.png?Expires=4949856000&Signature=k5C~x9nNvXmI4z4WtQYNd5XmMa2SRx6eLTeaE0Uc1I6HYRfEwP6ea-951C0XBfDsMVzJE1OEJzDsEXXI5FLprdW4TBJOlQcBUPF9fepMBmpSkehaW6k4LlCr44n93Wx8evI9Ja~~gaHD~ETC6rhAQdVdRZUobW-cVdfb8XFEOHWd9HyqfnCWIEQACDqbkGw73lqunqOs4RlZ4bkcr2TyCWeyx29rewQFJoI~PinsovOokwnlPfnVUhfDp8SnBs34i0QXyW2ElotaC31wcm39QCgGRjSrlQ6lmUU6a7gEngrTwIwAQI2d7BsBobFiSWslWq5Y~mconShjakKjE3uOog__&Key-Pair-Id=K1VGYTHIYLM9UM"
     },
     "char_purple_hair": {
       "id": "char_purple_hair",
