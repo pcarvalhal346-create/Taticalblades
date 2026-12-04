@@ -429,13 +429,28 @@ stays on or next to them (`tests/greebles.test.ts` checks every obstacle in
 every level). Headless check (Pixel 7 emulation, LOW): 75 draw calls, ~58k
 triangles in the opening view (was 79 / ~39k). Not measured on a device.
 
+## Realism pass, stage 6 (camera and hand states)
+
+- **Camera** (`CameraRig.ts`, pure and unit-tested, frame-rate independent):
+  eye height eases between stand and crouch with a critically damped spring
+  (no overshoot); head bob is driven by distance walked, so it follows the
+  footsteps (dip at each footfall, sway foot to foot, slight roll); idle
+  breathing; a small roll into strafes; +4.5 % field of view while running.
+  Strength is the new **Camera motion** setting (Settings → Operations and
+  the pause menu; 0 = off, default 60 %). *Reduce motion* turns it off.
+- **Hand states**: the knife is drawn when the mission starts, drops and
+  tilts while running, and can be **inspected** (key I, or a double tap on
+  the look side of a touch screen): it comes up toward the light, turns
+  over and returns. Acting, focusing or running cancels the inspection.
+  Visual only.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the
 right side to look, CROUCH, TAKEDOWN / DISARM to open focus, then tap a
-move card, CARRY / DROP / HIDE BODY and THROW. Desktop: WASD, Shift to run,
+move card, CARRY / DROP / HIDE BODY and THROW, double tap on the look side to inspect the knife. Desktop: WASD, Shift to run,
 mouse to look (pointer lock), C to crouch, E for focus, 1–4 to choose a
-move, F to carry or drop a body, G to throw a bolt, Esc to close focus
+move, F to carry or drop a body, G to throw a bolt, I to inspect the knife, Esc to close focus
 (or pause), P to pause.
 
 ## Known limits (M5)

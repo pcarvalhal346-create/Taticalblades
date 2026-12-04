@@ -87,7 +87,7 @@ export class MissionRunner {
     this.input?.setEnabled(false);
     const st = this.deps.settings.get();
     const intel = (this.level?.intel ?? []).map((item) => ({ item, found: s.sim.intelFound.has(item.id) }));
-    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity }, intel);
+    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity, cameraMotion: st.cameraMotion }, intel);
     this.deps.engine.invalidate(2);
   }
 
@@ -143,6 +143,7 @@ export class MissionRunner {
         else if (action === 'focus') this.toggleFocus();
         else if (action === 'carry') this.act(() => scene.toggleCarry());
         else if (action === 'throw') this.act(() => scene.throwDistraction());
+        else if (action === 'inspect') scene.inspectKnife();
         else if (scene.sim.status === 'focus') this.toggleFocus();
         else this.pause();
       },

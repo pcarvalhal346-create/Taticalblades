@@ -12,6 +12,7 @@ export interface MissionHudSettings {
   bloodEffects: boolean;
   visionCones: boolean;
   lookSensitivity: number;
+  cameraMotion: number;
 }
 
 /** Phase M5: what the player carries in (names only) and the saved record before this run. */
@@ -374,6 +375,7 @@ export class MissionHud {
       toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations'),
       toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
       rangeField({ label: 'Look sensitivity', min: 0.4, max: 2.5, step: 0.1, value: settings.lookSensitivity, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => this.cb.onSettings({ lookSensitivity: v }) }),
+      rangeField({ label: 'Camera motion', min: 0, max: 1, step: 0.05, value: settings.cameraMotion, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => this.cb.onSettings({ cameraMotion: v }) }),
     ]);
   }
 

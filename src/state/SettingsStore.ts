@@ -21,6 +21,8 @@ export interface Settings {
   visionCones: boolean;
   /** Missions: look speed multiplier (0.4–2.5). */
   lookSensitivity: number;
+  /** Missions: strength of head bob, breathing and sway (0 = off … 1). */
+  cameraMotion: number;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -46,6 +48,7 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     bloodEffects: true,
     visionCones: true,
     lookSensitivity: 1,
+    cameraMotion: 0.6,
   };
 }
 
@@ -71,6 +74,8 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
       typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
         ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))
         : defaults.lookSensitivity,
+    cameraMotion:
+      typeof r.cameraMotion === 'number' && Number.isFinite(r.cameraMotion) ? Math.min(1, Math.max(0, r.cameraMotion)) : defaults.cameraMotion,
   };
 }
 

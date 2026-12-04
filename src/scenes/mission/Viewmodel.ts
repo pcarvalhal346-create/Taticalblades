@@ -18,9 +18,17 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createBladeGeometry } from './bladeGeometry';
+import { damp } from './CameraRig';
 import { BodyBuilder, MAT, type Ring, type Weights } from './characters/BodyBuilder';
 import { createCharacterMaterial } from './characters/characterMaterial';
 import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ViewmodelKey } from '../../game/mission/knives';
+
+/** Seconds for the knife inspection. */
+const INSPECT_TIME = 2.6;
+const smooth01 = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
 
 /** Visual-only finish (from a workshop cosmetic variant). */
 export interface ViewmodelFinish {
@@ -52,6 +60,10 @@ export class Viewmodel {
   private swayPitch = 0;
   private lastYaw: number | null = null;
   private lastPitch = 0;
+  /** Running pose blend, time since the knife was drawn, inspection clock (−1 = idle). */
+  private run = 0;
+  private equipT = 0;
+  private inspectT = -1;
   private readonly idle: ViewmodelKey;
 
   /** @param finish Phase M5: visual finish carried from the armoury/workshop (blade and accents). */
@@ -265,7 +277,12 @@ export class Viewmodel {
    * @param t    time into the takedown
    * @param ready focus mode: the hand comes up, ready to act
    */
-  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean, ready = false): void {
+  /** Start the inspection: the hand brings the knife up and turns it over. */
+  inspect(): void {
+    if (this.inspectT < 0 && this.equipT > 0.8) this.inspectT = 0;
+  }
+
+  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean, ready = false, running = false): void {
     this.rig.position.copy(camera.position);
     this.rig.quaternion.copy(camera.quaternion);
     this.crouch += ((crouched ? 1 : 0) - this.crouch) * Math.min(1, dt * 8);
@@ -288,6 +305,11 @@ export class Viewmodel {
     const k = Math.min(1, dt * 9);
     this.swayYaw += ((reduceMotion ? 0 : vYaw) - this.swayYaw) * k;
     this.swayPitch += ((reduceMotion ? 0 : vPitch) - this.swayPitch) * k;
+    this.run = damp(this.run, running && speed > 3 && !keys ? 1 : 0, 7, dt);
+    this.equipT = reduceMotion ? 9 : this.equipT + dt;
+    // Acting, focusing or running cancels an inspection.
+    if (this.inspectT >= 0) this.inspectT = keys || ready || speed > 2.6 ? -1 : this.inspectT + dt;
+    if (this.inspectT > INSPECT_TIME) this.inspectT = -1;
     if (keys) sampleViewmodel(keys, t, this.pose);
     else {
       for (let k = 0; k < 3; k++) {
@@ -307,6 +329,31 @@ export class Viewmodel {
         this.pose.pos[1] += b * 0.0022 * calm;
         this.pose.rot[0] += b * 0.008 * calm;
         this.pose.pos[0] += Math.sin(this.time * 0.6) * 0.0012 * calm;
+      }
+    }
+    if (!keys) {
+      // Running: the knife drops and tilts in, the arm pumps with the stride.
+      const r = this.run;
+      this.pose.pos[0] += 0.018 * r;
+      this.pose.pos[1] -= 0.04 * r - Math.sin(this.bobPhase) * 0.008 * r;
+      this.pose.rot[0] -= 0.32 * r;
+      this.pose.rot[2] += 0.32 * r;
+      // Drawn at the start: rises from below the frame.
+      const e = smooth01(this.equipT / 0.7);
+      this.pose.pos[1] -= (1 - e) * 0.24;
+      this.pose.pos[2] += (1 - e) * 0.05;
+      this.pose.rot[0] -= (1 - e) * 1.0;
+      if (this.inspectT >= 0) {
+        // Inspection: up toward the centre, blade turned to the light, flipped, returned.
+        const u = this.inspectT / INSPECT_TIME;
+        const env = smooth01(u / 0.18) * (1 - smooth01((u - 0.82) / 0.18));
+        const flip = smooth01((u - 0.38) / 0.24);
+        this.pose.pos[0] -= 0.07 * env;
+        this.pose.pos[1] += 0.045 * env;
+        this.pose.pos[2] -= 0.03 * env;
+        this.pose.rot[0] += 0.3 * env;
+        this.pose.rot[1] += env * (0.85 - 1.7 * flip);
+        this.pose.rot[2] -= 0.55 * env;
       }
     }
     // Lag (weaker during a takedown so the choreography reads as authored).

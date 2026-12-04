@@ -4,7 +4,7 @@ export interface MissionInputCallbacks {
   /** Look delta in pixels (already accumulated). */
   onLook: (dx: number, dy: number) => void;
   /** focus: open/close focus mode; back: close focus or pause (Esc). */
-  onAction: (action: 'focus' | 'back' | 'pause' | 'crouch' | 'carry' | 'throw') => void;
+  onAction: (action: 'focus' | 'back' | 'pause' | 'crouch' | 'carry' | 'throw' | 'inspect') => void;
   /** Choose the candidate's move at this index (keys 1–4). */
   onMove: (index: number) => void;
   /** Pointer lock was lost (Esc on desktop): the game should pause. */
@@ -33,13 +33,16 @@ interface Stick {
  * run), right half = drag to look; buttons are separate DOM elements.
  * Desktop: WASD/arrows, Shift run, C/Ctrl crouch, mouse look with pointer
  * lock, E focus, 1–4 choose a move, F carry/drop a body, G throw a bolt,
+ * I (or a double tap on the look side) inspect the knife,
  * Esc close focus / pause, P pause.
  */
 export class MissionInput {
   /** Crouch toggle state (the HUD button and C key flip it). */
   crouch = false;
   private stick: Stick | null = null;
-  private lookPointer: { id: number; x: number; y: number } | null = null;
+  private lookPointer: { id: number; x: number; y: number; t0: number; moved: number } | null = null;
+  /** Last quick tap on the look side (touch): a second one soon after inspects the knife. */
+  private lastTap = { t: 0, x: 0, y: 0 };
   private readonly keys = new Set<string>();
   private readonly cleanups: Array<() => void> = [];
   private enabled = false;
@@ -148,7 +151,7 @@ export class MissionInput {
     if (e.pointerType === 'mouse') {
       if (!this.pointerLocked) this.requestPointerLock();
       // Without pointer lock, mouse drag looks around.
-      this.lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: e.timeStamp, moved: 0 };
       return;
     }
     const rect = this.surface.getBoundingClientRect();
@@ -162,7 +165,7 @@ export class MissionInput {
       this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
       this.renderStick();
     } else if (!this.lookPointer) {
-      this.lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: e.timeStamp, moved: 0 };
     }
   }
 
@@ -178,6 +181,7 @@ export class MissionInput {
       const dy = e.clientY - this.lookPointer.y;
       this.lookPointer.x = e.clientX;
       this.lookPointer.y = e.clientY;
+      this.lookPointer.moved += Math.abs(dx) + Math.abs(dy);
       // Touch drags are scaled up: a phone screen is small.
       const k = e.pointerType === 'touch' ? 1.6 : 1;
       this.callbacks.onLook(dx * k, dy * k);
@@ -189,7 +193,18 @@ export class MissionInput {
       this.stick = null;
       this.renderStick();
     }
-    if (this.lookPointer?.id === e.pointerId) this.lookPointer = null;
+    if (this.lookPointer?.id === e.pointerId) {
+      // Double tap on the look side (touch): inspect the knife.
+      const lp = this.lookPointer;
+      if (e.pointerType === 'touch' && e.type === 'pointerup' && lp.moved < 12 && e.timeStamp - lp.t0 < 260) {
+        const near = Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 48;
+        if (e.timeStamp - this.lastTap.t < 340 && near) {
+          this.lastTap.t = 0;
+          this.callbacks.onAction('inspect');
+        } else this.lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      }
+      this.lookPointer = null;
+    }
   }
 
   private keyDown(e: KeyboardEvent): void {
@@ -205,6 +220,7 @@ export class MissionInput {
     else if (e.code === 'KeyE') this.callbacks.onAction('focus');
     else if (e.code === 'KeyF') this.callbacks.onAction('carry');
     else if (e.code === 'KeyG') this.callbacks.onAction('throw');
+    else if (e.code === 'KeyI') this.callbacks.onAction('inspect');
     else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) this.callbacks.onMove(Number(e.code.slice(-1)) - 1);
     else if (e.code === 'Escape') this.callbacks.onAction('back');
     else if (e.code === 'KeyP') this.callbacks.onAction('pause');

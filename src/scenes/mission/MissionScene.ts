@@ -11,6 +11,7 @@ import { ImpactEffects } from './ImpactEffects';
 import { ThrowEffects } from './ThrowEffects';
 import { MissionPost, type MissionPostOptions } from './MissionPost';
 import { MissionWorld } from './MissionWorld';
+import { CameraRig } from './CameraRig';
 import { Viewmodel, type ViewmodelFinish } from './Viewmodel';
 import { VisionCone } from './VisionCone';
 
@@ -20,6 +21,8 @@ export interface MissionVisualSettings {
   reduceMotion: boolean;
   /** Multiplier on look speed. */
   lookSensitivity: number;
+  /** 0…1 head bob, breathing and sway (forced off by reduceMotion). */
+  cameraMotion: number;
 }
 
 export interface MissionSceneOptions {
@@ -112,9 +115,7 @@ export class MissionScene implements GameScene {
   private frameCount = 0;
   private readonly bufferSize = new Vector2();
   private shadowsEnabled: boolean | null = null;
-  private eye = EYE_STAND;
-  private bobPhase = 0;
-  private bob = 0;
+  private readonly rig = new CameraRig();
   private shake = 0;
   private settleFrames = 2;
   private baseFov = 70;
@@ -170,7 +171,7 @@ export class MissionScene implements GameScene {
     });
     this.scene.add(this.effects.points, this.throwFx.root);
     this.buildEnvironment();
-    this.syncCamera(0);
+    this.syncCamera(0, 0);
   }
 
   get hudState(): Readonly<MissionHudState> {
@@ -244,8 +245,6 @@ export class MissionScene implements GameScene {
     if (zoomTarget !== this.focusZoom) {
       this.focusZoom = running ? this.focusZoom + (zoomTarget - this.focusZoom) * Math.min(1, delta * 10) : zoomTarget;
       if (Math.abs(this.focusZoom - zoomTarget) < 0.01) this.focusZoom = zoomTarget;
-      this.camera.fov = this.baseFov * (1 + (FOCUS_ZOOM - 1) * this.focusZoom);
-      this.camera.updateProjectionMatrix();
     }
     const p = sim.player;
     for (const f of this.figures) {
@@ -262,9 +261,9 @@ export class MissionScene implements GameScene {
     const doorMoving = this.world.update(running ? delta : 0, sim.stats.time, sim, visual.reduceMotion);
     this.world.extractionMaterial.opacity = sim.targetDown ? 0.75 + Math.sin(sim.stats.time * 3) * 0.2 : 0.3;
     const realDt = running ? delta : 0;
-    this.syncCamera(realDt, visual.reduceMotion);
+    this.syncCamera(realDt, visual.reduceMotion ? 0 : visual.cameraMotion);
     const td = sim.takedown;
-    this.viewmodel.update(this.camera, realDt, sim.player.speed, sim.player.stance === 'crouch', td ? td.move.keys : null, td?.t ?? 0, visual.reduceMotion, sim.status === 'focus');
+    this.viewmodel.update(this.camera, realDt, sim.player.speed, sim.player.stance === 'crouch', td ? td.move.keys : null, td?.t ?? 0, visual.reduceMotion, sim.status === 'focus', sim.player.gait === 'run');
     this.updateHud();
     this.options.afterUpdate?.(this.hud);
 
@@ -385,14 +384,24 @@ export class MissionScene implements GameScene {
     this.options.onEvent(e);
   }
 
-  private syncCamera(dt: number, reduceMotion = false): void {
+  /** Turn the knife over in the hand (visual only; ignored while acting). */
+  inspectKnife(): void {
+    if (this.sim.status === 'playing' && !this.sim.takedown) this.viewmodel.inspect();
+  }
+
+  private syncCamera(dt: number, motion: number): void {
     const p = this.sim.player;
-    const targetEye = p.stance === 'crouch' ? EYE_CROUCH : EYE_STAND;
-    this.eye += (targetEye - this.eye) * Math.min(1, dt * 9);
-    const moving = p.speed > 0.1 && !reduceMotion;
-    this.bob += ((moving ? Math.min(1, p.speed / 3) : 0) - this.bob) * Math.min(1, dt * 6);
-    this.bobPhase += dt * (2 + p.speed * 2.6);
-    let y = this.eye + Math.sin(this.bobPhase * 2) * 0.022 * this.bob;
+    const o = this.rig.update({
+      dt,
+      x: p.x,
+      z: p.z,
+      yaw: this.look.yaw,
+      speed: p.speed,
+      running: p.gait === 'run',
+      eyeTarget: p.stance === 'crouch' ? EYE_CROUCH : EYE_STAND,
+      motion,
+    });
+    let y = o.eyeY;
     let shakeX = 0;
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
@@ -400,8 +409,16 @@ export class MissionScene implements GameScene {
       shakeX = Math.sin(this.shake * 90) * s;
       y += Math.cos(this.shake * 70) * s;
     }
-    this.camera.position.set(p.x, y, p.z);
-    this.camera.rotation.set(this.look.pitch + shakeX * 0.4, this.look.yaw, 0);
+    // Sideways sway along the view's right vector.
+    const rx = Math.cos(this.look.yaw);
+    const rz = -Math.sin(this.look.yaw);
+    this.camera.position.set(p.x + rx * o.side, y, p.z + rz * o.side);
+    this.camera.rotation.set(this.look.pitch + o.pitch + shakeX * 0.4, this.look.yaw, o.roll);
+    const fov = this.baseFov * (1 + (FOCUS_ZOOM - 1) * this.focusZoom) * o.fovScale;
+    if (Math.abs(fov - this.camera.fov) > 1e-3) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     this.camera.updateMatrixWorld();
   }
 
