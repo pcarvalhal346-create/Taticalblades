@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, Vector2, Vector3, type BufferGeometry, type ColorRepresentation } from 'three';
+import { BoxGeometry, CapsuleGeometry, Color, CylinderGeometry, Euler, LatheGeometry, Matrix4, Quaternion, Vector2, Vector3, type BufferGeometry, type ColorRepresentation } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BodyBuilder, MAT, type Ring, type Weights } from './BodyBuilder';
 
@@ -67,6 +67,10 @@ export interface CharacterSpec {
   build: number;
   headGear: HeadGear;
   goggles: boolean;
+  /** Fabric cover over the helmet shell (else painted). */
+  helmetCover?: boolean;
+  /** Two-ear headset (radio) under the helmet or over the cap. */
+  headset?: boolean;
   vest: boolean;
   colors: {
     top: ColorRepresentation;
@@ -85,8 +89,8 @@ export interface CharacterSpec {
 /** Guard and target variants; NPCs pick one by id. */
 export const CHARACTER_VARIANTS: Record<'guard' | 'target', CharacterSpec[]> = {
   guard: [
-    { role: 'guard', build: 1.0, headGear: 'helmet', goggles: true, vest: true, colors: { top: '#3c4134', legs: '#3d4233', vest: '#2b2e27', gear: '#262923', boots: '#1c1b19', gloves: '#1e1f1f', head: '#33372f', skin: '#9a7b66', mask: '#1b1c1d', iris: '#4a3424' } },
-    { role: 'guard', build: 1.08, headGear: 'cap', goggles: false, vest: true, colors: { top: '#2f3439', legs: '#2c2f33', vest: '#1d1f22', gear: '#18191b', boots: '#151515', gloves: '#1b1b1c', head: '#22252a', skin: '#7d5f4c', mask: '#191a1c', iris: '#2e2219' } },
+    { role: 'guard', build: 1.0, headGear: 'helmet', goggles: true, helmetCover: true, headset: true, vest: true, colors: { top: '#3c4134', legs: '#3d4233', vest: '#2b2e27', gear: '#262923', boots: '#1c1b19', gloves: '#1e1f1f', head: '#33372f', skin: '#9a7b66', mask: '#1b1c1d', iris: '#4a3424' } },
+    { role: 'guard', build: 1.08, headGear: 'cap', goggles: false, headset: true, vest: true, colors: { top: '#2f3439', legs: '#2c2f33', vest: '#1d1f22', gear: '#18191b', boots: '#151515', gloves: '#1b1b1c', head: '#22252a', skin: '#7d5f4c', mask: '#191a1c', iris: '#2e2219' } },
     { role: 'guard', build: 0.94, headGear: 'helmet', goggles: false, vest: true, colors: { top: '#4a4537', legs: '#47433a', vest: '#5a4f3c', gear: '#4b4232', boots: '#231f1b', gloves: '#2a2724', head: '#4f4838', skin: '#b08e78', mask: '#2a2826', iris: '#56656b' } },
   ],
   target: [
@@ -113,7 +117,8 @@ const E = new Euler();
 function at(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): Matrix4 {
   return M.compose(new Vector3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), new Vector3(sx, sy, sz));
 }
-const box = (w: number, h: number, d: number, r: number, seg = 2): BufferGeometry => new RoundedBoxGeometry(w, h, d, seg, r);
+/** Rounded box (one bevel segment); small parts (laces, buckles, eyelets) are plain boxes, the rounding would not show. */
+const box = (w: number, h: number, d: number, r: number, seg = 1): BufferGeometry => (Math.max(w, h, d) < 0.045 ? new BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, seg, r));
 
 export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   const b = new BodyBuilder();
@@ -131,24 +136,28 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       const w: Weights = y > 0.9 ? blend(BONE.hips, leg, 0.88, 0.97, y) : blend(leg, shin, 0.44, 0.54, y);
       return { x: x(cx), y, z: 0, rx: rx * W, rz: rz * W, w, ...extra };
     };
+    // Trousers: seat and quads fill the thigh, the knee narrows, the calf
+    // swells at the back; loose cloth blouses over the boot top, then tucks in.
     b.loft(
       [
         ring(1.0, 0.085, 0.095, 0.1),
-        ring(0.92, 0.093, 0.094, 0.1),
-        ring(0.84, 0.095, 0.088, 0.094),
-        ring(0.72, 0.094, 0.08, 0.084),
-        ring(0.6, 0.092, 0.07, 0.074),
-        ring(0.53, 0.091, 0.061, 0.065),
-        ring(0.49, 0.09, 0.059, 0.063, { front: 0.12 }),
-        ring(0.45, 0.091, 0.058, 0.062),
-        ring(0.38, 0.093, 0.06, 0.066, { back: 0.22 }),
-        ring(0.3, 0.095, 0.057, 0.062, { back: 0.16 }),
-        ring(0.2, 0.097, 0.052, 0.055),
-        ring(0.14, 0.098, 0.05, 0.052),
+        ring(0.92, 0.093, 0.096, 0.1, { back: 0.1 }),
+        ring(0.84, 0.095, 0.091, 0.094, { front: 0.05, back: 0.1 }),
+        ring(0.72, 0.094, 0.083, 0.084, { front: 0.08, back: 0.04 }),
+        ring(0.6, 0.092, 0.073, 0.075, { front: 0.06 }),
+        ring(0.53, 0.091, 0.064, 0.066),
+        ring(0.49, 0.09, 0.061, 0.064, { front: 0.12 }),
+        ring(0.45, 0.091, 0.06, 0.063),
+        ring(0.38, 0.093, 0.062, 0.067, { back: 0.24 }),
+        ring(0.3, 0.095, 0.06, 0.064, { back: 0.15 }),
+        ring(0.27, 0.096, 0.064, 0.068),
+        ring(0.252, 0.097, 0.066, 0.07),
+        ring(0.236, 0.097, 0.058, 0.062),
+        ring(0.2, 0.098, 0.05, 0.053),
       ],
-      { color: c.legs, mat: MAT.cloth, segments: 14 },
+      { color: c.legs, mat: MAT.cloth, segments: 16 },
     );
-    // Boot: shaft, upper along the foot, and a rubber sole.
+    // Boot: a laced shaft to mid-calf, an upper along the foot, a moulded sole.
     // The shaft follows the shin and bends into the foot at the ankle.
     const shaftW: Weights = [[shin, 1]];
     const ankleW: Weights = [[shin, 0.75], [foot, 0.25]];
@@ -156,38 +165,76 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     const bootW: Weights = [[foot, 1]];
     b.loft(
       [
-        { x: x(0.098), y: 0.22, z: 0, rx: 0.056, rz: 0.06, w: shaftW },
-        { x: x(0.098), y: 0.14, z: 0.004, rx: 0.054, rz: 0.06, w: ankleW },
-        { x: x(0.098), y: 0.09, z: 0.008, rx: 0.052, rz: 0.062, w: collarW },
+        { x: x(0.098), y: 0.258, z: 0, rx: 0.052 * W, rz: 0.056 * W, w: shaftW },
+        { x: x(0.098), y: 0.25, z: 0, rx: 0.061 * W, rz: 0.065 * W, w: shaftW, color: '#121211' },
+        { x: x(0.098), y: 0.235, z: 0, rx: 0.06 * W, rz: 0.064 * W, w: shaftW },
+        { x: x(0.098), y: 0.18, z: 0.002, rx: 0.056 * W, rz: 0.062 * W, w: shaftW },
+        { x: x(0.098), y: 0.14, z: 0.004, rx: 0.055 * W, rz: 0.062 * W, w: ankleW },
+        { x: x(0.098), y: 0.09, z: 0.008, rx: 0.053 * W, rz: 0.064 * W, w: collarW },
       ],
-      { color: c.boots, mat: MAT.leather, segments: 14 },
+      { color: c.boots, mat: MAT.leather, segments: 16 },
     );
     b.loft(
       [
-        { x: x(0.098), y: 0.068, z: 0.07, rx: 0.042, rz: 0.04, w: bootW },
-        { x: x(0.098), y: 0.07, z: 0.04, rx: 0.05, rz: 0.058, w: bootW },
-        { x: x(0.099), y: 0.062, z: -0.04, rx: 0.052, rz: 0.05, w: bootW },
-        { x: x(0.1), y: 0.052, z: -0.12, rx: 0.05, rz: 0.04, w: bootW },
-        { x: x(0.1), y: 0.045, z: -0.175, rx: 0.042, rz: 0.03, w: bootW },
+        { x: x(0.098), y: 0.068, z: 0.075, rx: 0.04, rz: 0.04, w: bootW },
+        { x: x(0.098), y: 0.07, z: 0.045, rx: 0.05, rz: 0.058, w: bootW },
+        { x: x(0.099), y: 0.064, z: -0.03, rx: 0.051, rz: 0.054, w: bootW },
+        { x: x(0.1), y: 0.054, z: -0.1, rx: 0.052, rz: 0.042, w: bootW },
+        // Toe cap: rounded, a little proud of the upper.
+        { x: x(0.1), y: 0.047, z: -0.155, rx: 0.049, rz: 0.034, w: bootW, color: '#100f0e' },
+        { x: x(0.1), y: 0.046, z: -0.185, rx: 0.04, rz: 0.028, w: bootW, color: '#100f0e' },
       ],
-      { color: c.boots, mat: MAT.leather, segments: 14, axis: 'z', capStart: true, capEnd: true },
+      { color: c.boots, mat: MAT.leather, segments: 16, axis: 'z', capStart: true, capEnd: true },
     );
-    b.part(box(0.11, 0.026, 0.3, 0.01), at(x(0.099), 0.014, -0.045), '#121212', MAT.rubber, bootW);
-    // Laces / tongue line and a heel counter: small hard details.
-    b.part(box(0.03, 0.012, 0.09, 0.004, 1), at(x(0.099), 0.1, -0.06, 0.35), '#2a2826', MAT.leather, bootW);
+    // Sole along the foot: heel block, narrow waist under the arch, broad
+    // ball, toe spring. Rings lie across the foot (half-width, half-height).
+    const sole = (z: number, rx: number, y: number, ry: number): Ring => ({ x: x(0.099), y, z, rx, rz: ry, w: bootW, power: 3.4 });
+    b.loft(
+      [sole(0.106, 0.03, 0.019, 0.012), sole(0.095, 0.045, 0.0185, 0.0185), sole(0.03, 0.049, 0.0175, 0.0175), sole(0.0, 0.044, 0.017, 0.016), sole(-0.04, 0.042, 0.017, 0.012), sole(-0.1, 0.054, 0.0135, 0.0135), sole(-0.16, 0.05, 0.0145, 0.013), sole(-0.188, 0.04, 0.019, 0.012), sole(-0.2, 0.022, 0.023, 0.008)],
+      { color: '#141413', mat: MAT.rubber, segments: 16, axis: 'z', capStart: true, capEnd: true },
+    );
+    // Tongue and laces over the instep: crossed lace bars and metal hooks up the shaft.
+    b.part(box(0.034, 0.01, 0.1, 0.004, 1), at(x(0.099), 0.098, -0.07, 0.42), '#1d1c1a', MAT.leather, bootW);
+    for (let i = 0; i < 4; i++) {
+      const t = i / 3;
+      b.part(box(0.038, 0.004, 0.006, 0.0015, 1), at(x(0.099), 0.082 + 0.03 * t, -0.098 + 0.045 * t, 0.42), '#2b2925', MAT.cloth, bootW);
+    }
+    for (const k of [0.15, 0.185, 0.22]) {
+      const w: Weights = k < 0.16 ? ankleW : shaftW;
+      b.part(box(0.042, 0.004, 0.006, 0.0015, 1), at(x(0.098), k, -0.061), '#2b2925', MAT.cloth, w);
+      for (const e of [-1, 1]) b.part(box(0.007, 0.006, 0.006, 0.002, 1), at(x(0.098) + e * 0.022, k, -0.058), '#5a5853', MAT.metal, w);
+    }
 
     if (guard) {
-      // Cargo pocket on the outer thigh and a knee pad.
+      // Cargo pocket on the outer thigh, with its flap.
       b.part(box(0.035, 0.15, 0.11, 0.015), at(x(0.165), 0.7, 0.005), c.legs, MAT.cloth, [[leg, 1]]);
-      b.part(box(0.04, 0.018, 0.115, 0.006, 1), at(x(0.168), 0.775, 0.005), c.legs, MAT.cloth, [[leg, 1]]);
-      b.part(box(0.1, 0.1, 0.035, 0.018), at(x(0.09), 0.48, -0.06), c.gear, MAT.hard, [[shin, 0.85], [leg, 0.15]]);
+      b.part(box(0.042, 0.035, 0.118, 0.008, 1), at(x(0.169), 0.765, 0.005), c.legs, MAT.cloth, [[leg, 1]]);
+      // Knee pad: a curved shell over the knee on two elastic straps.
+      const padW: Weights = [[shin, 0.85], [leg, 0.15]];
+      b.ellipsoid(new Vector3(x(0.09), 0.49, -0.056), new Vector3(0.05, 0.066, 0.022), 8, 14, padW, (u) => ({ color: u > 0.75 || u < -0.75 ? '#1a1b19' : c.gear, mat: MAT.rubber }), (u, d) => {
+        // A cap with a flattened face: knee pads are moulded, not domes.
+        if (d.z > 0) d.z *= 0.15;
+        else d.z = -Math.min(-d.z, 0.82 + 0.1 * (1 - Math.abs(u)));
+      });
+      for (const y of [0.545, 0.43]) {
+        const w: Weights = y > 0.5 ? [[leg, 0.8], [shin, 0.2]] : [[shin, 1]];
+        b.loft(
+          [
+            { x: x(0.09), y: y + 0.01, z: 0, rx: 0.07, rz: 0.072, w },
+            { x: x(0.09), y: y - 0.01, z: 0, rx: 0.069, rz: 0.071, w },
+          ],
+          { color: '#191a18', mat: MAT.nylon, segments: 16 },
+        );
+      }
     }
   }
 
   // ---- torso -----------------------------------------------------------
   const tw = (y: number): Weights => (y < 1.1 ? blend(BONE.chest, BONE.hips, 1.0, 1.12, y) : y < 1.53 ? [[BONE.chest, 1]] : blend(BONE.head, BONE.chest, 1.52, 1.6, y));
   const torsoRing = (y: number, rx: number, rz: number, extra: Partial<Ring> = {}): Ring => ({ x: 0, y, z: 0, rx: rx * W, rz: rz * W, w: tw(y), ...extra });
-  const shirtHem = guard ? c.top : c.top;
+  const shirtHem = c.top;
+  // A balaclava covers the neck too; only the target (scarf, beanie) shows skin there.
+  const neck = spec.headGear === 'beanie' ? { color: c.skin, mat: MAT.skin } : { color: c.mask, mat: MAT.knit };
   b.loft(
     [
       torsoRing(0.86, 0.11, 0.08, { color: c.legs }),
@@ -199,42 +246,98 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       torsoRing(1.26, 0.172, 0.12, { front: 0.14 }),
       torsoRing(1.34, 0.18, 0.118, { front: 0.12 }),
       torsoRing(1.41, 0.178, 0.11, { power: 2.3 }),
-      torsoRing(1.46, 0.155, 0.094, { power: 2.4 }),
-      torsoRing(1.5, 0.112, 0.076),
-      torsoRing(1.535, 0.066, 0.06),
-      { x: 0, y: 1.57, z: 0.004, rx: 0.053, rz: 0.054, w: tw(1.57), color: c.skin, mat: MAT.skin },
-      { x: 0, y: 1.63, z: 0.006, rx: 0.05, rz: 0.052, w: [[BONE.head, 1]], color: c.skin, mat: MAT.skin },
+      torsoRing(1.46, 0.157, 0.096, { power: 2.4 }),
+      // Trapezius: the shoulder line slopes up into a solid neck.
+      torsoRing(1.49, 0.13, 0.085),
+      torsoRing(1.515, 0.092, 0.072),
+      torsoRing(1.54, 0.066, 0.063),
+      { x: 0, y: 1.57, z: 0.004, rx: 0.059, rz: 0.06, w: tw(1.57), color: neck.color, mat: neck.mat },
+      { x: 0, y: 1.63, z: 0.006, rx: 0.054, rz: 0.056, w: [[BONE.head, 1]], color: neck.color, mat: neck.mat },
     ],
     { color: c.top, mat: MAT.cloth, segments: 20, capStart: true },
   );
+  if (guard) {
+    // Stand-up collar of the shirt, open at the throat.
+    b.loft(
+      [torsoRing(1.505, 0.106, 0.084), torsoRing(1.53, 0.08, 0.072), torsoRing(1.565, 0.07, 0.068)],
+      { color: c.top, mat: MAT.cloth, segments: 22, arc: [-Math.PI / 2 + 0.38, Math.PI * 1.5 - 0.38] },
+    );
+  }
   // Belt with a buckle.
   b.loft(
     [torsoRing(0.955, 0.165, 0.112, { w: [[BONE.hips, 1]] }), torsoRing(1.0, 0.162, 0.11, { w: [[BONE.hips, 1]] })],
-    { color: '#1a1a19', mat: MAT.leather, segments: 20 },
+    { color: '#1a1a19', mat: guard ? MAT.nylon : MAT.leather, segments: 24 },
   );
   b.part(box(0.05, 0.036, 0.012, 0.004, 1), at(0, 0.978, -0.112 * W), '#4b4d4f', MAT.metal, [[BONE.hips, 1]]);
+  if (guard) {
+    // Padded outer duty belt with a cobra-style buckle, a torch pouch and a cuff case.
+    b.loft(
+      [torsoRing(0.948, 0.176, 0.122, { w: [[BONE.hips, 1]] }), torsoRing(0.952, 0.181, 0.126, { w: [[BONE.hips, 1]] }), torsoRing(1.0, 0.179, 0.124, { w: [[BONE.hips, 1]] }), torsoRing(1.006, 0.174, 0.12, { w: [[BONE.hips, 1]] })],
+      { color: c.vest, mat: MAT.molle, segments: 28 },
+    );
+    b.part(box(0.06, 0.042, 0.014, 0.005, 1), at(0, 0.977, -0.128 * W), '#262726', MAT.hard, [[BONE.hips, 1]]);
+    b.part(box(0.034, 0.075, 0.034, 0.008), at(0.15 * W, 0.955, -0.07 * W, 0, -0.5), c.gear, MAT.nylon, [[BONE.hips, 1]]);
+    b.part(box(0.07, 0.05, 0.036, 0.01), at(-0.06 * W, 0.972, 0.13 * W), c.gear, MAT.nylon, [[BONE.hips, 1]]);
+  }
 
   if (spec.vest) {
-    // Plate carrier: boxy shell over the chest, cummerbund, shoulder straps, pouches.
+    // Plate carrier: front and back plate bags joined by a cummerbund round
+    // the ribs, padded shoulder straps, MOLLE webbing with flap pouches, a
+    // radio on the chest. Generic storage only; nothing weapon-specific.
     const vw = (y: number): Weights => blend(BONE.chest, BONE.hips, 1.04, 1.14, y);
     const vr = (y: number, rx: number, rz: number, extra: Partial<Ring> = {}): Ring => ({ x: 0, y, z: 0, rx: rx * W, rz: rz * W, w: vw(y), power: 3.2, ...extra });
     b.loft([vr(1.04, 0.172, 0.122), vr(1.1, 0.174, 0.13, { front: 0.08 }), vr(1.25, 0.186, 0.14, { front: 0.12 }), vr(1.38, 0.188, 0.132, { front: 0.08 }), vr(1.42, 0.16, 0.11)], {
       color: c.vest,
-      mat: MAT.cloth,
-      segments: 20,
+      mat: MAT.molle,
+      segments: 24,
     });
+    const chest: Weights = [[BONE.chest, 1]];
+    /** Front face of the plate bags (−z), and of the back one (+z). */
+    const pf = -(0.152 * W + 0.032);
+    const pb = 0.152 * W + 0.032;
+    // Plate bags, with shoulder cuts at the top corners.
+    const plate = (side: -1 | 1) => {
+      const z = side * 0.152 * W;
+      b.loft(
+        [
+          { x: 0, y: 1.06, z, rx: 0.13 * W, rz: 0.022, w: vw(1.06), power: 5 },
+          { x: 0, y: 1.08, z: z + side * 0.004, rx: 0.135 * W, rz: 0.026, w: vw(1.08), power: 5 },
+          { x: 0, y: 1.3, z: z + side * 0.006, rx: 0.135 * W, rz: 0.026, w: chest, power: 5 },
+          { x: 0, y: 1.37, z: z + side * 0.002, rx: 0.12 * W, rz: 0.024, w: chest, power: 5 },
+          { x: 0, y: 1.41, z: z - side * 0.006, rx: 0.075 * W, rz: 0.02, w: chest, power: 4 },
+        ],
+        { color: c.vest, mat: side < 0 ? MAT.nylon : MAT.molle, segments: 20, capStart: true, capEnd: true },
+      );
+    };
+    plate(-1);
+    plate(1);
+    // Webbing rows across the upper front plate (the lower front holds pouches).
+    for (let i = 0; i < 3; i++) b.part(box(0.24 * W, 0.022, 0.005, 0.002, 1), at(0, 1.29 + i * 0.04, pf - 0.002), c.vest, MAT.nylon, chest);
     for (const s of [-1, 1]) {
-      b.part(box(0.06, 0.03, 0.27, 0.01), at(s * 0.11 * W, 1.47, 0.0, 0, 0, s * 0.18), c.vest, MAT.cloth, [[BONE.chest, 1]]);
-      // Magazine-style pouches are generic boxes: storage, nothing more specific.
-      b.part(box(0.07, 0.1, 0.045, 0.012), at(s * 0.085 * W, 1.18, -0.165 * W), c.gear, MAT.cloth, [[BONE.chest, 1]]);
-      b.part(box(0.06, 0.08, 0.05, 0.012), at(s * 0.17 * W, 1.1, -0.06 * W), c.gear, MAT.cloth, [[BONE.chest, 0.6], [BONE.hips, 0.4]]);
+      // Padded shoulder straps over the trapezius, with a buckle at the front.
+      b.part(box(0.065, 0.026, 0.3, 0.012), at(s * 0.105 * W, 1.47, 0.0, 0, 0, s * 0.2), c.vest, MAT.nylon, chest);
+      b.part(box(0.05, 0.03, 0.06, 0.01), at(s * 0.1 * W, 1.465, -0.08, 0.3, 0, s * 0.2), c.vest, MAT.nylon, chest);
+      b.part(box(0.034, 0.012, 0.016, 0.004, 1), at(s * 0.09 * W, 1.405, pf + 0.018), '#222321', MAT.hard, chest);
+      // Side pouches on the cummerbund.
+      b.part(box(0.05, 0.085, 0.06, 0.012), at(s * 0.188 * W, 1.12, -0.04 * W), c.gear, MAT.nylon, [[BONE.chest, 0.6], [BONE.hips, 0.4]]);
+      b.part(box(0.056, 0.022, 0.066, 0.008, 1), at(s * 0.19 * W, 1.163, -0.04 * W), c.gear, MAT.nylon, [[BONE.chest, 0.6], [BONE.hips, 0.4]]);
     }
-    b.part(box(0.07, 0.1, 0.045, 0.012), at(0, 1.18, -0.168 * W), c.gear, MAT.cloth, [[BONE.chest, 1]]);
-    // Radio on the left chest with a short antenna.
-    b.part(box(0.045, 0.09, 0.035, 0.008), at(-0.12 * W, 1.33, -0.15 * W), '#151617', MAT.hard, [[BONE.chest, 1]]);
-    b.part(new CapsuleGeometry(0.004, 0.08, 2, 6), at(-0.135 * W, 1.42, -0.15 * W), '#111111', MAT.rubber, [[BONE.chest, 1]]);
-    // Back panel (hydration/utility).
-    b.part(box(0.22, 0.24, 0.05, 0.02), at(0, 1.25, 0.16 * W), c.gear, MAT.cloth, [[BONE.chest, 1]]);
+    // Three flap pouches on the lower front (generic storage).
+    for (const px of [-0.075, 0, 0.075]) {
+      b.part(box(0.066, 0.1, 0.042, 0.01), at(px * W, 1.17, pf - 0.02), c.gear, MAT.nylon, chest);
+      b.part(box(0.07, 0.03, 0.046, 0.008, 1), at(px * W, 1.21, pf - 0.021, 0.08), c.gear, MAT.nylon, chest);
+      b.part(box(0.018, 0.012, 0.006, 0.003, 1), at(px * W, 1.197, pf - 0.044), '#151515', MAT.hard, chest);
+    }
+    // Blank hook-and-loop panel (no insignia).
+    b.part(box(0.1, 0.045, 0.004, 0.002, 1), at(0.055 * W, 1.385, pf - 0.002), '#2b2c28', MAT.knit, chest);
+    // Radio in its pouch on the left chest; antenna up beside the strap, a coiled lead to the shoulder.
+    b.part(box(0.05, 0.1, 0.04, 0.009), at(-0.1 * W, 1.355, pf - 0.02), c.gear, MAT.nylon, chest);
+    b.part(box(0.044, 0.04, 0.034, 0.006), at(-0.1 * W, 1.42, pf - 0.02), '#151617', MAT.hard, chest);
+    b.part(new CapsuleGeometry(0.0045, 0.11, 2, 6), at(-0.112 * W, 1.5, pf - 0.012, 0.12), '#111111', MAT.rubber, chest);
+    b.sweep([new Vector3(-0.088 * W, 1.43, pf - 0.03), new Vector3(-0.06 * W, 1.46, pf - 0.02), new Vector3(-0.1 * W, 1.49, pf + 0.04), new Vector3(-0.14 * W, 1.5, -0.08)], [0.004, 0.004, 0.004, 0.004], { color: '#151515', mat: MAT.rubber, segments: 5, samples: 10, w: chest });
+    // Back: hydration panel and a drag handle.
+    b.part(box(0.21, 0.24, 0.05, 0.02), at(0, 1.24, pb + 0.024), c.gear, MAT.nylon, chest);
+    b.sweep([new Vector3(-0.04, 1.4, pb - 0.01), new Vector3(-0.03, 1.43, pb - 0.004), new Vector3(0.03, 1.43, pb - 0.004), new Vector3(0.04, 1.4, pb - 0.01)], [0.007, 0.007, 0.007, 0.007], { color: '#1b1c1a', mat: MAT.nylon, segments: 6, samples: 10, w: chest, flatten: 0.35 });
   } else {
     // Open coat over the shirt: a shell with a front opening, collar and lapels.
     const cw = (y: number): Weights => blend(BONE.chest, BONE.hips, 1.0, 1.16, y);
@@ -279,6 +382,16 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     );
     // Cuff band.
     b.loft([ring(1.0, 0.044, 0.04), ring(0.985, 0.043, 0.039)], { color: sleeve, mat: MAT.cloth, segments: 14 });
+    if (spec.vest) {
+      // Combat-shirt sleeve pocket with a blank hook-and-loop panel, and an elbow patch.
+      const armW: Weights = [[arm, 1]];
+      b.part(box(0.012, 0.1, 0.078, 0.005, 1), at(ax + s * 0.057 * W, 1.355, -0.004), sleeve, MAT.cloth, armW);
+      b.part(box(0.004, 0.05, 0.06, 0.002, 1), at(ax + s * 0.0638 * W, 1.365, -0.004), '#2b2c28', MAT.knit, armW);
+      b.part(box(0.014, 0.024, 0.082, 0.006, 1), at(ax + s * 0.058 * W, 1.41, -0.004), sleeve, MAT.cloth, armW);
+      b.ellipsoid(new Vector3(ax, 1.19, 0.043 * W), new Vector3(0.042 * W, 0.05, 0.012), 4, 10, [[arm, 0.5], [fore, 0.5]], () => ({ color: sleeve, mat: MAT.nylon }), (_u, d) => {
+        if (d.z < 0) d.z *= 0.2;
+      });
+    }
     const hw: Weights = [[fore, 1]];
     // Back of the hand / palm.
     b.ellipsoid(new Vector3(ax - s * 0.002, 0.895, -0.004), new Vector3(0.021, 0.05, 0.043), 8, 12, hw, () => ({ color: c.gloves, mat: MAT.leather }));
@@ -321,6 +434,29 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   const socketPos = (x: number, y: number) => socketDir(x / hr.x, (y - hc.y) / hr.y);
   const skin = new Color(c.skin);
   const shade = (k: number) => '#' + skin.clone().multiplyScalar(k).getHexString();
+  const headShape = (u: number, d: Vector3) => {
+    // Jaw narrows toward the chin; the back of the skull is fuller.
+    if (u < -0.1) {
+      const k = (-0.1 - u) / 0.9;
+      d.x *= 1 - 0.32 * k ** 1.1;
+      if (d.z > 0) d.z *= 1 - 0.25 * k;
+    }
+    if (d.z > 0 && u > -0.2) d.z *= 1.06;
+    // Sockets the eyeballs sit in, brow ridge above them.
+    const q = socketDir(d.x, d.y);
+    if (d.z < -0.5 && q < 1) d.z *= 1 - 0.16 * (1 - q) ** 2;
+    if (d.z < -0.7 && u > 0.2 && u < 0.3) d.z *= 1.03;
+    // Nose under the fabric.
+    if (d.z < -0.85 && Math.abs(d.x) < 0.18 && u > -0.12 && u < 0.12) d.z *= 1.1 - Math.abs(u) * 0.4;
+  };
+  /** A point `off` metres outside the head surface, at latitude u and longitude phi. */
+  const onHead = (u: number, phi: number, off: number) => {
+    const th = Math.acos(u);
+    const d = new Vector3(Math.sin(th) * Math.cos(phi), u, Math.sin(th) * Math.sin(phi));
+    headShape(u, d);
+    const p = d.multiply(hr);
+    return p.addScaledVector(p.clone().normalize(), off).add(hc);
+  };
   b.ellipsoid(
     hc,
     hr,
@@ -341,21 +477,7 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       }
       return { color: c.mask, mat: MAT.knit };
     },
-    (u, d) => {
-      // Jaw narrows toward the chin; the back of the skull is fuller.
-      if (u < -0.1) {
-        const k = (-0.1 - u) / 0.9;
-        d.x *= 1 - 0.32 * k ** 1.1;
-        if (d.z > 0) d.z *= 1 - 0.25 * k;
-      }
-      if (d.z > 0 && u > -0.2) d.z *= 1.06;
-      // Sockets the eyeballs sit in, brow ridge above them.
-      const q = socketDir(d.x, d.y);
-      if (d.z < -0.5 && q < 1) d.z *= 1 - 0.16 * (1 - q) ** 2;
-      if (d.z < -0.7 && u > 0.2 && u < 0.3) d.z *= 1.03;
-      // Nose under the fabric.
-      if (d.z < -0.85 && Math.abs(d.x) < 0.18 && u > -0.12 && u < 0.12) d.z *= 1.1 - Math.abs(u) * 0.4;
-    },
+    headShape,
   );
   // Eyes: the pole of the lathe faces forward so the iris and pupil are
   // exact rings; the back half stays inside the head and is left out.
@@ -403,7 +525,18 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       if (d.z > 0) d.y -= 0.12 * d.z * (1 - u);
       else d.y += 0.38 * -d.z * ((1 - u) / 1.05) ** 2;
     };
-    b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.1, 0.098, 0.115), 9, 26, head, () => ({ color: c.head, mat: MAT.hard }), helmetEdge, [1, -0.05]);
+    b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.1, 0.098, 0.115), 9, 26, head, () => ({ color: c.head, mat: spec.helmetCover ? MAT.cloth : MAT.hard }), helmetEdge, [1, -0.05]);
+    if (spec.helmetCover) {
+      // Hook-and-loop patches on the cover (blank) and a rear strobe pouch.
+      b.part(box(0.06, 0.035, 0.012, 0.004, 1), at(0, 1.79, 0.07, -0.95), '#2b2c28', MAT.knit, head);
+      b.part(box(0.035, 0.03, 0.02, 0.006, 1), at(0, 1.725, 0.116, 0.2), c.gear, MAT.nylon, head);
+    }
+    // Chin strap: from the rails, along the jaw, under the chin.
+    const strap: Vector3[] = [];
+    for (const [u, a] of [[0.0, 0.3], [-0.45, 0.55], [-0.8, 0.95]] as const) strap.push(onHead(u, Math.PI + a, 0.006));
+    strap.push(onHead(-0.97, -Math.PI / 2, 0.006));
+    for (const [u, a] of [[-0.8, 0.95], [-0.45, 0.55], [0.0, 0.3]] as const) strap.push(onHead(u, -a, 0.006));
+    b.sweep(strap, strap.map(() => 0.0042), { color: '#1a1a19', mat: MAT.nylon, segments: 5, samples: 28, w: head });
     // Rubber rim along the edge.
     b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.104, 0.1, 0.119), 1, 26, head, () => ({ color: '#1b1c1b', mat: MAT.rubber }), helmetEdge, [0.06, -0.05]);
     for (const s of [-1, 1]) b.part(box(0.012, 0.022, 0.12, 0.004, 1), at(s * 0.1, 1.73, 0.0), '#1c1c1c', MAT.hard, head);
@@ -447,5 +580,24 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     );
   }
 
-  return b.build();
+  if (spec.headset) {
+    // Radio headset: an ear cup on each side, joined by a band over the cap or clipped to the helmet rails.
+    for (const s of [-1, 1]) {
+      b.part(new CylinderGeometry(0.034, 0.037, 0.03, 18).rotateZ(Math.PI / 2), at(s * 0.095, 1.676, 0.006), '#1d1e1d', MAT.hard, head);
+      b.part(new CylinderGeometry(0.024, 0.026, 0.006, 16).rotateZ(Math.PI / 2), at(s * 0.112, 1.676, 0.006), '#141515', MAT.rubber, head);
+      if (spec.headGear === 'helmet') b.part(box(0.008, 0.045, 0.014, 0.003, 1), at(s * 0.105, 1.714, 0.006), '#181818', MAT.hard, head);
+    }
+    if (spec.headGear !== 'helmet') {
+      const band: Vector3[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = Math.PI * (i / 8);
+        band.push(new Vector3(-Math.cos(a) * 0.104, 1.7 + Math.sin(a) * 0.115, 0.012));
+      }
+      b.sweep(band, band.map(() => 0.006), { color: '#1a1b1a', mat: MAT.hard, segments: 6, samples: 24, w: head, flatten: 0.45 });
+    }
+    // Boom microphone from the left cup round to the mouth.
+    b.sweep([new Vector3(-0.11, 1.665, -0.01), new Vector3(-0.1, 1.635, -0.06), new Vector3(-0.06, 1.615, -0.098), new Vector3(-0.03, 1.612, -0.103)], [0.003, 0.003, 0.003, 0.003], { color: '#121212', mat: MAT.rubber, segments: 5, samples: 12, w: head, roundEnd: true });
+  }
+
+  return b.build({ cavity: true });
 }

@@ -891,6 +891,42 @@ from where each foot has to be, and leg IK finds the joint angles
 - **Cost.** One extra matrix update per figure per frame for the ankles. No
   extra draw calls.
 
+### Figure realism — gear, cloth and baked occlusion
+
+The guards are still procedural (no external model, no paid asset), built by
+`CharacterGenerator` on the same 18-bone skeleton, so every animation keeps
+working. What changed:
+
+- **Gear.** A plate carrier with front and back plate bags (shoulder cuts),
+  a cummerbund, padded shoulder straps, webbing rows, three flap pouches, side
+  pouches, a radio in a chest pouch with its antenna and lead, a blank
+  hook-and-loop panel, a hydration panel and drag handle. A padded duty belt
+  with a torch pouch and cuff case. Sleeve pockets and elbow patches. Moulded
+  knee pads on elastic straps. Storage is generic: nothing weapon-specific.
+- **Head.** The balaclava now covers the neck (bare skin only on the target,
+  under the scarf); a stand-up shirt collar; a chin strap that follows the jaw;
+  a two-ear radio headset with a boom microphone (on the helmet rails or with
+  a band over the cap); a fabric helmet cover with blank patches on one variant.
+- **Legs and boots.** Trousers shaped by the thigh, knee and calf, bloused
+  over the boot tops. Boots have a laced shaft with hooks, a tongue and lace
+  bars, a toe cap and a moulded sole (heel block, narrow waist, broad ball, toe
+  spring) instead of a flat slab.
+- **Cloth shading** (`characterMaterial`): seams with stitch rows down the
+  sides of sleeves, legs and torso; compression folds at the knees, elbows and
+  where the trousers stack on the boots; rubbed, lighter cloth on knees and
+  shoulders. New material ids: `nylon` (cordura weave) and `molle` (stitched
+  webbing rows tacked every 3.8 cm).
+- **Baked occlusion** (`bakeCavity`, pure, tested): once per variant at
+  build time, every vertex looks at an even sample of the surface within
+  6.5 cm in front of it; creases (under pouches, armpits, between the legs,
+  under the chin) darken the indirect light and a little of the albedo. About
+  60–130 ms per variant on a desktop CPU; untested on phones.
+
+Budget: about 15–16k triangles per guard (was about 13k); tiny parts are plain
+boxes and other boxes have a single bevel. Tests: skin weights, occlusion in
+range and darker in a crease, triangle cap (18k), neck covered on masked
+figures.
+
 ### Radar
 
 A heading-up plan of the ground around the player, in the top-right corner

@@ -137,3 +137,70 @@ describe('figure faces: motion', () => {
     expect(a).toEqual(b);
   });
 });
+
+describe('figure realism: gear and baked occlusion', () => {
+  it('bakes occlusion: open surfaces stay lit, a crease between two surfaces darkens', async () => {
+    const { bakeCavity } = await import('../src/scenes/mission/characters/BodyBuilder');
+    // A floor grid (normals up) and a wall rising from its middle (normals toward −x).
+    const pos: number[] = [];
+    const nrm: number[] = [];
+    for (let i = 0; i <= 20; i++)
+      for (let k = 0; k <= 20; k++) {
+        pos.push(-0.2 + i * 0.02, 0, -0.2 + k * 0.02);
+        nrm.push(0, 1, 0);
+      }
+    for (let j = 1; j <= 10; j++)
+      for (let k = 0; k <= 20; k++) {
+        pos.push(0.1, j * 0.02, -0.2 + k * 0.02);
+        nrm.push(-1, 0, 0);
+      }
+    const ao = bakeCavity(pos, nrm);
+    const at = (x: number, z: number) => {
+      let best = 0;
+      let d = Infinity;
+      for (let i = 0; i < 21 * 21; i++) {
+        const e = Math.hypot(pos[i * 3] - x, pos[i * 3 + 2] - z);
+        if (e < d) [d, best] = [e, i];
+      }
+      return ao[best];
+    };
+    expect(at(-0.18, 0)).toBeGreaterThan(0.97); // open floor, far from the wall
+    expect(at(0.08, 0)).toBeLessThan(0.8); // floor at the foot of the wall
+    for (const v of ao) {
+      expect(v).toBeGreaterThanOrEqual(0.35);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('gives every figure baked occlusion and stays within the triangle budget', () => {
+    for (const v of variants) {
+      const g = buildCharacter(v);
+      const ao = g.attributes.aAo;
+      expect(ao.count).toBe(g.attributes.position.count);
+      let dark = 0;
+      for (let i = 0; i < ao.count; i++) if (ao.getX(i) < 0.7) dark++;
+      // Creases exist, but most of the surface is open.
+      expect(dark).toBeGreaterThan(0);
+      expect(dark / ao.count).toBeLessThan(0.4);
+      expect(g.index!.count / 3).toBeLessThan(18000);
+      g.dispose();
+    }
+  });
+
+  it('covers the neck of masked figures with the balaclava, not bare skin', () => {
+    for (const v of variants) {
+      const g = buildCharacter(v);
+      const pos = g.attributes.position;
+      const mat = g.attributes.aMat;
+      let neck = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y < 1.555 || y > 1.585 || Math.hypot(pos.getX(i), pos.getZ(i)) > 0.07) continue;
+        if (mat.getX(i) === MAT.skin) neck++;
+      }
+      if (v.headGear === 'beanie') expect(neck).toBeGreaterThan(0);
+      else expect(neck).toBe(0);
+      g.dispose();
+    }
+  });
+});

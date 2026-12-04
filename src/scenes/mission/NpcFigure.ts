@@ -68,7 +68,7 @@ export class FigureKit {
     const t = glyphTexture('target', '#e8ad52');
     this.textures = [blobTex, q, a, t];
     this.mat = {
-      body: createCharacterMaterial(),
+      body: createCharacterMaterial({ cavity: true }),
       blob: new MeshBasicMaterial({ name: 'npc_blob', map: blobTex, color: '#000000', transparent: true, opacity: 0.5, depthWrite: false }),
       baton: new MeshStandardMaterial({ name: 'npc_baton', color: '#161718', roughness: 0.45, metalness: 0.3 }),
       pool: new MeshBasicMaterial({ name: 'npc_pool', color: '#2a0707', transparent: true, opacity: 0.85, depthWrite: false }),

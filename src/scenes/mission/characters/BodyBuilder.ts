@@ -9,7 +9,7 @@ import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Matrix
  */
 
 /** Material ids read by the character shader (roughness, metalness, micro detail). */
-export const MAT = { cloth: 0, leather: 1, skin: 2, hard: 3, metal: 4, rubber: 5, knit: 6, hair: 7, eye: 8 } as const;
+export const MAT = { cloth: 0, leather: 1, skin: 2, hard: 3, metal: 4, rubber: 5, knit: 6, hair: 7, eye: 8, nylon: 9, molle: 10 } as const;
 export type MatId = (typeof MAT)[keyof typeof MAT];
 
 export type Weights = ReadonlyArray<readonly [number, number]>;
@@ -325,7 +325,13 @@ export class BodyBuilder {
     g.dispose();
   }
 
-  build(): BufferGeometry {
+  /**
+   * @param o.cavity also bake per-vertex ambient occlusion (`aAo`, 1 = open):
+   * creases where one surface comes close in front of another (under pouches,
+   * armpits, between the legs, under the chin, inside boot collars) darken the
+   * way soft sky light does. Computed once, on the CPU, at build time.
+   */
+  build(o: { cavity?: boolean } = {}): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
@@ -334,7 +340,81 @@ export class BodyBuilder {
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.skinWeight, 4));
     g.setIndex(this.index);
     g.computeVertexNormals();
+    if (o.cavity) g.setAttribute('aAo', new Float32BufferAttribute(bakeCavity(this.pos, g.attributes.normal.array as Float32Array), 1));
     g.computeBoundingSphere();
     return g;
   }
+}
+
+/** Reach of the occlusion bake, m: about a hand's width. */
+export const CAVITY_RADIUS = 0.065;
+/** Occluders are thinned to one per cell of this size, m (an even sampling of the surface). */
+const OCCLUDER_CELL = 0.014;
+
+/**
+ * Per-vertex ambient occlusion from nearby geometry (pure; positions and
+ * normals as flat xyz arrays). The surface is sampled evenly (one occluder per
+ * small cell). For each vertex, every sample within `CAVITY_RADIUS` in front
+ * of its surface blocks part of the sky, weighted by how directly it faces it
+ * and how close it is. Samples on the same smooth surface lie beside the
+ * normal and barely count, so open and convex surfaces stay at 1 while
+ * creases and covered spots go down (never below 0.35). Uniform grids keep
+ * it near-linear in the vertex count.
+ */
+export function bakeCavity(pos: ArrayLike<number>, nrm: ArrayLike<number>, radius = CAVITY_RADIUS): Float32Array {
+  const n = pos.length / 3;
+  const out = new Float32Array(n);
+  // Numeric cell keys (bodies span a few metres: ±512 cells is plenty).
+  const id = (x: number, y: number, z: number) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+  // Thin the vertices to an even set of occluder samples.
+  const seen = new Set<number>();
+  const occ: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = id(Math.floor(pos[i * 3] / OCCLUDER_CELL), Math.floor(pos[i * 3 + 1] / OCCLUDER_CELL), Math.floor(pos[i * 3 + 2] / OCCLUDER_CELL));
+    if (seen.has(k)) continue;
+    seen.add(k);
+    occ.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+  }
+  const cell = radius;
+  const grid = new Map<number, number[]>();
+  for (let j = 0; j < occ.length; j += 3) {
+    const k = id(Math.floor(occ[j] / cell), Math.floor(occ[j + 1] / cell), Math.floor(occ[j + 2] / cell));
+    let list = grid.get(k);
+    if (!list) grid.set(k, (list = []));
+    list.push(occ[j], occ[j + 1], occ[j + 2]);
+  }
+  const r2 = radius * radius;
+  for (let i = 0; i < n; i++) {
+    const px = pos[i * 3];
+    const py = pos[i * 3 + 1];
+    const pz = pos[i * 3 + 2];
+    const nx = nrm[i * 3];
+    const ny = nrm[i * 3 + 1];
+    const nz = nrm[i * 3 + 2];
+    const cx = Math.floor(px / cell);
+    const cy = Math.floor(py / cell);
+    const cz = Math.floor(pz / cell);
+    let blocked = 0;
+    let total = 0;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (let c = -1; c <= 1; c++) {
+          const list = grid.get(id(cx + a, cy + b, cz + c));
+          if (!list) continue;
+          for (let j = 0; j < list.length; j += 3) {
+            const dx = list[j] - px;
+            const dy = list[j + 1] - py;
+            const dz = list[j + 2] - pz;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 > r2 || d2 < 1e-8) continue;
+            const d = Math.sqrt(d2);
+            const w = 1 - d / radius;
+            total += w;
+            const facing = (dx * nx + dy * ny + dz * nz) / d;
+            if (facing > 0.1) blocked += w * facing;
+          }
+        }
+    out[i] = total > 0 ? Math.max(0.35, 1 - 1.7 * (blocked / total)) : 1;
+  }
+  return out;
 }
