@@ -59,10 +59,12 @@ export const SKELETON: ReadonlyArray<readonly [string, number, number, number, n
   ['footR', 7, 0, -ANKLE_DROP, 0],
 ];
 
-export type HeadGear = 'helmet' | 'cap' | 'beanie';
+export type HeadGear = 'helmet' | 'cap' | 'beanie' | 'bare';
 
 export interface CharacterSpec {
   role: 'guard' | 'target';
+  /** Clothing: field kit (default for guards) or a dark suit with a tie and shoes (security detail). */
+  outfit?: 'tactical' | 'suit';
   /** Width factor of torso and limbs (0.9 lean … 1.12 heavy). */
   build: number;
   headGear: HeadGear;
@@ -124,7 +126,10 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   const b = new BodyBuilder();
   const c = spec.colors;
   const W = spec.build;
-  const guard = spec.role === 'guard';
+  const suit = spec.outfit === 'suit';
+  /** Field kit: pockets, pads, belt kit, gloves with guards. */
+  const guard = spec.role === 'guard' && !suit;
+  const bare = spec.headGear === 'bare';
 
   // ---- legs (trousers) -----------------------------------------------
   for (const s of [-1, 1]) {
@@ -150,10 +155,11 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
         ring(0.45, 0.091, 0.06, 0.063),
         ring(0.38, 0.093, 0.062, 0.067, { back: 0.24 }),
         ring(0.3, 0.095, 0.06, 0.064, { back: 0.15 }),
-        ring(0.27, 0.096, 0.064, 0.068),
-        ring(0.252, 0.097, 0.066, 0.07),
-        ring(0.236, 0.097, 0.058, 0.062),
-        ring(0.2, 0.098, 0.05, 0.053),
+        ...(suit
+          ? // Straight hem over the shoe.
+            [ring(0.2, 0.097, 0.058, 0.062), ring(0.12, 0.098, 0.059, 0.066), ring(0.095, 0.098, 0.06, 0.068)]
+          : // Bloused over the boot top, then tucked in.
+            [ring(0.27, 0.096, 0.064, 0.068), ring(0.252, 0.097, 0.066, 0.07), ring(0.236, 0.097, 0.058, 0.062), ring(0.2, 0.098, 0.05, 0.053)]),
       ],
       { color: c.legs, mat: MAT.cloth, segments: 16 },
     );
@@ -164,14 +170,18 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     const collarW: Weights = [[shin, 0.35], [foot, 0.65]];
     const bootW: Weights = [[foot, 1]];
     b.loft(
-      [
-        { x: x(0.098), y: 0.258, z: 0, rx: 0.052 * W, rz: 0.056 * W, w: shaftW },
-        { x: x(0.098), y: 0.25, z: 0, rx: 0.061 * W, rz: 0.065 * W, w: shaftW, color: '#121211' },
-        { x: x(0.098), y: 0.235, z: 0, rx: 0.06 * W, rz: 0.064 * W, w: shaftW },
-        { x: x(0.098), y: 0.18, z: 0.002, rx: 0.056 * W, rz: 0.062 * W, w: shaftW },
-        { x: x(0.098), y: 0.14, z: 0.004, rx: 0.055 * W, rz: 0.062 * W, w: ankleW },
-        { x: x(0.098), y: 0.09, z: 0.008, rx: 0.053 * W, rz: 0.064 * W, w: collarW },
-      ],
+      suit
+        ? [
+            { x: x(0.098), y: 0.115, z: 0.006, rx: 0.05 * W, rz: 0.058 * W, w: ankleW },
+            { x: x(0.098), y: 0.09, z: 0.008, rx: 0.053 * W, rz: 0.064 * W, w: collarW },
+          ]
+        : [        { x: x(0.098), y: 0.258, z: 0, rx: 0.052 * W, rz: 0.056 * W, w: shaftW },
+            { x: x(0.098), y: 0.25, z: 0, rx: 0.061 * W, rz: 0.065 * W, w: shaftW, color: '#121211' },
+            { x: x(0.098), y: 0.235, z: 0, rx: 0.06 * W, rz: 0.064 * W, w: shaftW },
+            { x: x(0.098), y: 0.18, z: 0.002, rx: 0.056 * W, rz: 0.062 * W, w: shaftW },
+            { x: x(0.098), y: 0.14, z: 0.004, rx: 0.055 * W, rz: 0.062 * W, w: ankleW },
+            { x: x(0.098), y: 0.09, z: 0.008, rx: 0.053 * W, rz: 0.064 * W, w: collarW },
+          ],
       { color: c.boots, mat: MAT.leather, segments: 16 },
     );
     b.loft(
@@ -199,7 +209,7 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       const t = i / 3;
       b.part(box(0.038, 0.004, 0.006, 0.0015, 1), at(x(0.099), 0.082 + 0.03 * t, -0.098 + 0.045 * t, 0.42), '#2b2925', MAT.cloth, bootW);
     }
-    for (const k of [0.15, 0.185, 0.22]) {
+    for (const k of suit ? [] : [0.15, 0.185, 0.22]) {
       const w: Weights = k < 0.16 ? ankleW : shaftW;
       b.part(box(0.042, 0.004, 0.006, 0.0015, 1), at(x(0.098), k, -0.061), '#2b2925', MAT.cloth, w);
       for (const e of [-1, 1]) b.part(box(0.007, 0.006, 0.006, 0.002, 1), at(x(0.098) + e * 0.022, k, -0.058), '#5a5853', MAT.metal, w);
@@ -234,7 +244,7 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   const torsoRing = (y: number, rx: number, rz: number, extra: Partial<Ring> = {}): Ring => ({ x: 0, y, z: 0, rx: rx * W, rz: rz * W, w: tw(y), ...extra });
   const shirtHem = c.top;
   // A balaclava covers the neck too; only the target (scarf, beanie) shows skin there.
-  const neck = spec.headGear === 'beanie' ? { color: c.skin, mat: MAT.skin } : { color: c.mask, mat: MAT.knit };
+  const neck = spec.headGear === 'beanie' || bare ? { color: c.skin, mat: MAT.skin } : { color: c.mask, mat: MAT.knit };
   b.loft(
     [
       torsoRing(0.86, 0.11, 0.08, { color: c.legs }),
@@ -348,6 +358,13 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     );
     b.loft([cr(1.5, 0.095, 0.085), cr(1.59, 0.085, 0.08)], { color: c.vest, mat: MAT.cloth, segments: 16, arc: [-Math.PI / 2 + 0.5, Math.PI * 1.5 - 0.5] });
     for (const s of [-1, 1]) b.part(box(0.05, 0.2, 0.012, 0.005, 1), at(s * 0.07, 1.36, -0.14 * W, 0, s * 0.35, s * 0.18), c.vest, MAT.cloth, [[BONE.chest, 1]]);
+    if (suit) {
+      // Tie down the shirt front: knot, then two panels following the chest.
+      const chestW: Weights = [[BONE.chest, 1]];
+      b.part(box(0.03, 0.028, 0.016, 0.006, 1), at(0, 1.488, -0.097 * W, 0.3), c.gear, MAT.cloth, chestW);
+      b.part(box(0.042, 0.15, 0.007, 0.003, 1), at(0, 1.4, -0.125 * W, 0.26), c.gear, MAT.cloth, chestW);
+      b.part(box(0.05, 0.16, 0.007, 0.003, 1), at(0, 1.255, -0.142 * W, -0.06), c.gear, MAT.cloth, chestW);
+    }
   }
 
   // ---- arms (sleeves) and gloved hands ----------------------------------
@@ -469,6 +486,12 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
         const q = socketPos(x, y);
         return { color: q < 2.2 ? shade(0.62 + 0.38 * Math.min(1, q / 2.2)) : c.skin, mat: MAT.skin };
       }
+      if (bare) {
+        // Short hair over the crown and the back of the head; skin elsewhere.
+        const back = z - hc.z;
+        if (u > 0.42 - 0.25 * Math.max(0, back / hr.z) || (back > 0.02 && u > -0.42)) return { color: c.head, mat: MAT.hair };
+        return { color: c.skin, mat: MAT.skin };
+      }
       if (spec.headGear === 'beanie') {
         if (u > 0.36) return { color: c.head, mat: MAT.knit };
         if (z > hc.z && u > -0.4) return { color: '#2a2420', mat: MAT.hair };
@@ -516,7 +539,17 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
     });
   }
   // Ears (under the fabric for masked heads).
-  for (const s of [-1, 1]) b.ellipsoid(new Vector3(s * 0.076, 1.682, 0.008), new Vector3(0.014, 0.03, 0.02), 5, 8, head, () => ({ color: spec.headGear === 'beanie' ? c.skin : c.mask, mat: spec.headGear === 'beanie' ? MAT.skin : MAT.knit }));
+  const earSkin = spec.headGear === 'beanie' || bare;
+  for (const s of [-1, 1]) b.ellipsoid(new Vector3(s * 0.076, 1.682, 0.008), new Vector3(0.014, 0.03, 0.02), 5, 8, head, () => ({ color: earSkin ? c.skin : c.mask, mat: earSkin ? MAT.skin : MAT.knit }));
+  if (bare) {
+    // Mouth and a coiled earpiece (security detail).
+    b.ellipsoid(new Vector3(0, 1.613, -0.083), new Vector3(0.019, 0.0045, 0.006), 3, 10, head, () => ({ color: shade(0.62), mat: MAT.skin }));
+    b.ellipsoid(new Vector3(0, 1.6045, -0.08), new Vector3(0.017, 0.004, 0.006), 3, 10, head, () => ({ color: shade(0.8), mat: MAT.skin }));
+    if (suit) {
+      b.ellipsoid(new Vector3(0.082, 1.678, 0.004), new Vector3(0.006, 0.009, 0.006), 3, 8, head, () => ({ color: '#1c1c1c', mat: MAT.rubber }));
+      b.sweep([new Vector3(0.084, 1.668, 0.008), new Vector3(0.08, 1.63, 0.03), new Vector3(0.07, 1.57, 0.05), new Vector3(0.06, 1.52, 0.07)], [0.0018, 0.0018, 0.0018, 0.0018], { color: '#cfd2d4', mat: MAT.rubber, segments: 4, samples: 10, w: [[BONE.head, 0.5], [BONE.chest, 0.5]] });
+    }
+  }
 
   if (spec.headGear === 'helmet') {
     // Shell, rim, side rails and a front mount.

@@ -927,6 +927,14 @@ boxes and other boxes have a single bevel. Tests: skin weights, occlusion in
 range and darker in a crease, triangle cap (18k), neck covered on masked
 figures.
 
+**Suits and bare heads** (data options, not yet used by a shipped level):
+`CharacterSpec.outfit: 'suit'` swaps the tactical kit for a jacket and tie,
+straight trouser hems and low shoes (no webbing, laces or hooks);
+`headGear: 'bare'` paints short hair over the crown and the back of the head
+and leaves face, ears and neck in skin, with lips and, on suits, a coiled
+earpiece. A test checks a suited, bare-headed guard has no webbing, has hair
+on the crown and skin at the neck, and stays within the triangle cap.
+
 ### Radar
 
 A heading-up plan of the ground around the player, in the top-right corner

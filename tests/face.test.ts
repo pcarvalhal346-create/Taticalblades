@@ -187,6 +187,28 @@ describe('figure realism: gear and baked occlusion', () => {
     }
   });
 
+  it('dresses a suit with a bare head: no tactical webbing, hair on the crown, skin at the neck', () => {
+    const spec = { ...CHARACTER_VARIANTS.guard[0], outfit: 'suit' as const, headGear: 'bare' as const, vest: false, goggles: false };
+    const g = buildCharacter(spec);
+    const pos = g.attributes.position;
+    const mat = g.attributes.aMat;
+    let molle = 0;
+    let crownHair = 0;
+    let neckSkin = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const m = mat.getX(i);
+      const y = pos.getY(i);
+      if (m === MAT.molle) molle++;
+      if (m === MAT.hair && y > 1.74) crownHair++;
+      if (m === MAT.skin && y > 1.555 && y < 1.585 && Math.hypot(pos.getX(i), pos.getZ(i)) < 0.07) neckSkin++;
+    }
+    expect(molle).toBe(0);
+    expect(crownHair).toBeGreaterThan(20);
+    expect(neckSkin).toBeGreaterThan(0);
+    expect(g.index!.count / 3).toBeLessThan(18000);
+    g.dispose();
+  });
+
   it('covers the neck of masked figures with the balaclava, not bare skin', () => {
     for (const v of variants) {
       const g = buildCharacter(v);
