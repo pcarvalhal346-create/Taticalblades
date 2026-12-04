@@ -490,8 +490,8 @@ sparks; the tube stays steady). Headless check (Pixel 7 emulation, LOW):
   textures, draw calls or uniforms per frame. Pixel 7 LOW emulation stays at
   81 calls / 60k triangles.
 - The wear is broken into long gaps along each edge (a low-frequency mask) and is only partly lighter on concrete, so it never reads as an outline.
-- Limits: the wear follows box faces only (greebles and cylinders have none),
-  and it is hard to see under the night lighting except near lamps.
+- Limits: it is hard to see under the night lighting except near lamps
+  (stage 11 extends it to cylinders and small parts).
 
 ### Realism pass, stage 9 — procedural sound
 
@@ -580,6 +580,24 @@ audio files. `src/audio/`:
     and a dark forearm layer fills the gap at the hem.
 - Not done: per-move finger choreography in takedowns (the grip only
   tightens), and fingers that react to contact.
+
+### Realism pass, stage 11 — wear on cylinders and small parts
+
+- `cylinderFace()` (worldGeometry) gives cylinders edge coordinates in their
+  own frame: distance to each end on the side, distance to the rim on a cap.
+  The coordinate around the circumference keeps the wear noise varying
+  without the seam reading as an edge.
+  - It is used by rods, braces, pipes, bollards, the truck's fuel tank and the
+    roof fans.
+  - `withColor()` keeps those coordinates instead of replacing them with
+    `NO_FACE`. Cables and other tubes still have none.
+- Edge wear is now on for the `metal`, `steelDark` and `pipe` materials
+  (brackets, frames, locking bars, rods, the pipe rack).
+- The wear width and the scattered chips are capped to a fraction of the
+  face size, so a 6 cm bracket gets worn corners instead of turning bare all
+  over.
+- Pixel 7 LOW emulation stays at 81 calls and about 60k triangles: no new
+  draw calls or textures.
 
 ## Controls
 

@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, CylinderGeometry, Quaternion, TubeGeometry, Vector3, type BufferGeometry } from 'three';
 import type { Solid } from '../../game/mission/geometry';
-import { withColor, worldBox } from './worldGeometry';
+import { cylinderFace, withColor, worldBox } from './worldGeometry';
 
 /**
  * Procedural secondary detail ("greebles") for mission props: the parts that
@@ -26,7 +26,7 @@ const Y_UP = new Vector3(0, 1, 0);
 export function rod(a: Vector3, b: Vector3, r: number, segments = 8): BufferGeometry {
   const dir = b.clone().sub(a);
   const len = dir.length();
-  const g = new CylinderGeometry(r, r, len, segments);
+  const g = cylinderFace(new CylinderGeometry(r, r, len, segments), r, r, len);
   g.applyQuaternion(new Quaternion().setFromUnitVectors(Y_UP, dir.normalize()));
   const mid = a.clone().add(b).multiplyScalar(0.5);
   g.translate(mid.x, mid.y, mid.z);
@@ -158,7 +158,7 @@ export function buildingDetail(add: AddGeometry, o: Solid, index: number, anchor
   const ry = H + 0.5;
   const ru = (index % 2 === 0 ? 1 : -1) * (f.L / 2 - 2.2);
   add('metal', f.box(ru, 0, ry + 0.45, 1.6, 1.1, 0.9));
-  const fan = new CylinderGeometry(0.38, 0.38, 0.06, 18);
+  const fan = cylinderFace(new CylinderGeometry(0.38, 0.38, 0.06, 18), 0.38, 0.38, 0.06);
   const p = f.at(ru, 0);
   fan.translate(p.x, ry + 0.93, p.z);
   add('steelDark', withColor(fan));
@@ -247,7 +247,7 @@ export function vehicleDetail(add: AddGeometry, o: Solid): void {
   }
   const cabLen = Math.min(1.8, f.L * 0.3);
   const tankU = front + cabLen + 0.9;
-  const tank = new CylinderGeometry(0.26, 0.26, 1.1, 14);
+  const tank = cylinderFace(new CylinderGeometry(0.26, 0.26, 1.1, 14), 0.26, 0.26, 1.1);
   if (f.alongX) tank.rotateZ(Math.PI / 2);
   else tank.rotateX(Math.PI / 2);
   const p = f.at(tankU, f.S / 2 - 0.34);

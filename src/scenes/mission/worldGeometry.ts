@@ -51,12 +51,44 @@ export function obstacleBox(o: Solid, tile: number, inset = 0): BufferGeometry {
 /** No box edges: a face position far from any edge. */
 export const NO_FACE = [500, 500, 1000, 1000] as const;
 
-/** White vertex colours (and no box edges) so an indexed primitive (cylinder) merges with worldBox geometry. */
+/**
+ * White vertex colours so an indexed primitive (cylinder, tube) merges with
+ * worldBox geometry. Face coordinates set earlier (cylinderFace) are kept;
+ * otherwise the primitive has no edges (NO_FACE).
+ */
 export function withColor(g: BufferGeometry): BufferGeometry {
   const n = g.attributes.position.count;
   g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  const face = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) face.set(NO_FACE, i * 4);
+  if (!g.getAttribute('aFace')) {
+    const face = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) face.set(NO_FACE, i * 4);
+    g.setAttribute('aFace', new Float32BufferAttribute(face, 4));
+  }
+  return g;
+}
+
+/**
+ * Edge coordinates for a cylinder in its own frame (axis Y, centred), so edge
+ * wear shows at the rims: on the side, the distance to each end; on a cap,
+ * the distance to its rim. The other coordinate runs around the
+ * circumference far from any edge, so the wear noise still varies around the
+ * cylinder without the seam reading as an edge. Call before transforming.
+ */
+export function cylinderFace(g: BufferGeometry, radiusTop: number, radiusBottom: number, height: number): BufferGeometry {
+  const pos = g.attributes.position as BufferAttribute;
+  const nrm = g.attributes.normal as BufferAttribute;
+  const face = new Float32Array(pos.count * 4);
+  const far = 300;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const around = far + Math.atan2(z, x) * Math.max(radiusTop, radiusBottom);
+    if (Math.abs(nrm.getY(i)) > 0.9) {
+      const rim = y > 0 ? radiusTop : radiusBottom;
+      face.set([Math.max(0, rim - Math.hypot(x, z)), around, NO_FACE[2], NO_FACE[3]], i * 4);
+    } else face.set([around, y + height / 2, NO_FACE[2], height], i * 4);
+  }
   g.setAttribute('aFace', new Float32BufferAttribute(face, 4));
   return g;
 }

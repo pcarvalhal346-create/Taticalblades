@@ -33,3 +33,28 @@ describe('worldBox face coordinates (edge wear)', () => {
     expect(Math.min(NO_FACE[0], NO_FACE[1], NO_FACE[2] - NO_FACE[0], NO_FACE[3] - NO_FACE[1])).toBeGreaterThan(100);
   });
 });
+
+describe('cylinder face coordinates', () => {
+  it('measures the distance to the rims on the side and on the caps', async () => {
+    const { CylinderGeometry: Cyl } = await import('three');
+    const { cylinderFace } = await import('../src/scenes/mission/worldGeometry');
+    const g = withColor(cylinderFace(new Cyl(0.2, 0.3, 1.5, 12), 0.2, 0.3, 1.5));
+    const face = g.attributes.aFace;
+    const pos = g.attributes.position;
+    const nrm = g.attributes.normal;
+    const edge = (i: number) => {
+      const u = face.getX(i);
+      const v = face.getY(i);
+      return Math.min(u, face.getZ(i) - u, v, face.getW(i) - v);
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (Math.abs(nrm.getY(i)) > 0.9) {
+        const rim = y > 0 ? 0.2 : 0.3;
+        expect(edge(i)).toBeCloseTo(rim - Math.hypot(pos.getX(i), pos.getZ(i)), 6);
+      } else expect(edge(i)).toBeCloseTo(Math.min(y + 0.75, 0.75 - y), 6);
+    }
+    // withColor keeps the cylinder's coordinates instead of NO_FACE.
+    expect(face.getX(0)).not.toBe(NO_FACE[0]);
+  });
+});

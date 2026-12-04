@@ -126,10 +126,11 @@ ${NOISE}`,
     float e = min( min( fp.x, fs.x - fp.x ), min( fp.y, fs.y - fp.y ) );
     vec2 q = fp * 9.0 + uWSeed * 13.0;
     float chip = tbwNoise( q ) * 0.65 + tbwNoise( q * 3.7 ) * 0.35;
-    float w = uWEdge * ( 0.35 + 1.3 * chip );
+    // Small parts wear in proportion: a 6 cm bracket must not turn bare all over.
+    float w = min( uWEdge * ( 0.35 + 1.3 * chip ), 0.16 * min( fs.x, fs.y ) );
     tbwWear = 1.0 - smoothstep( w * 0.55, w, e );
     // Chips also scatter a little away from the edge.
-    tbwWear = max( tbwWear, smoothstep( 0.82, 0.9, tbwNoise( q * 2.3 + 5.0 ) ) * ( 1.0 - smoothstep( 0.0, uWEdge * 4.0, e ) ) );
+    tbwWear = max( tbwWear, smoothstep( 0.82, 0.9, tbwNoise( q * 2.3 + 5.0 ) ) * ( 1.0 - smoothstep( 0.0, min( uWEdge * 4.0, 0.3 * min( fs.x, fs.y ) ), e ) ) );
     // Broken, not continuous: long gaps along the edge so it never reads as
     // an outline. Worn concrete is only partly lighter than the face.
     tbwWear *= smoothstep( 0.3, 0.6, tbwNoise( q * 0.35 + 2.0 ) ) * ( uWEdgeMetal > 0.5 ? 1.0 : 0.6 );
