@@ -48,7 +48,7 @@ export interface GroundShadingOptions {
 const POINT_LIGHTS_BLOCK = /#if \( NUM_POINT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
 
 /** `lights_fragment_begin` without the point-light loop (or null if three changed the chunk). */
-function lightsWithoutPointLights(): string | null {
+export function lightsWithoutPointLights(): string | null {
   const src = ShaderChunk.lights_fragment_begin;
   return POINT_LIGHTS_BLOCK.test(src) ? src.replace(POINT_LIGHTS_BLOCK, '') : null;
 }

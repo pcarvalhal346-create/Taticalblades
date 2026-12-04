@@ -757,6 +757,41 @@ and where the body is.
 - Cost: one body per bolt in motion for a second or two; nothing once
   asleep.
 
+### Realism pass, stage 17 — harbour water
+
+`waterShading.ts` patches the water's MeshStandardMaterial. It uses no
+textures beyond the existing ripple map and no reflection pass, so it adds
+no draw calls.
+
+- **Swell:** four directional waves move at deep-water speed (ω² = g·k).
+  Their analytic slopes are added to the ripple normal map, and they fade
+  with distance so they do not alias.
+- **Reflection:** the mission's night-sky environment, with the material's
+  Fresnel. The water is glossy close by (roughness 0.13) and blurs to 0.3 far
+  away, where small waves smear the mirror.
+- **Lamp glints:**
+  - the water skips the scene's point lights;
+  - each quay lamp within 60 m adds a GGX highlight on the wave normal;
+  - seen at a low angle, the highlight stretches into the long, broken,
+    moving streak that lit water shows at night;
+  - the murky water scatters a little of that light back.
+- **Tide line:** quay walls are soaked and darker, with a green-brown stain
+  for about 16 cm above the water (`applyWaterline`). The mark wanders a
+  few centimetres along the wall.
+- `reduceMotion` holds the swell still.
+- Tests (`tests/waterShading.test.ts`):
+  - the swell slopes stay small (calm harbour);
+  - the dispersion relation holds;
+  - both patches build their shaders.
+- Checked in the browser (SwiftShader), desktop and phone LOW:
+  - no shader errors;
+  - the same draw calls as before;
+  - phone LOW yard view: 81 calls, about 67k triangles.
+- Not done:
+  - no planar or screen-space reflections, so buildings and boats are not
+    mirrored, only lamps and the sky;
+  - no foam where the water meets hulls.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

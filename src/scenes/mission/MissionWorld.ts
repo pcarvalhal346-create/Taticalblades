@@ -35,6 +35,7 @@ import type { LevelDefinition } from '../../game/mission/level';
 import { createBeamGeometry, createBeamMaterial, createDustMotes, createSky, type SkyOptions } from './atmosphere';
 import { bakeGround, type BakeLamp } from './groundBake';
 import { applyGroundShading, type GroundShading } from './groundShading';
+import { applyWaterline, applyWaterShading, type WaterShading } from './waterShading';
 import { applyWeathering } from './weathering';
 import { cylinderFace, obstacleBox, withColor, worldBox } from './worldGeometry';
 import type { SoundSources } from '../../audio/MissionAudio';
@@ -149,6 +150,7 @@ export class MissionWorld {
   private readonly intel: IntelVisual[] = [];
   private readonly routineMarkers = new Map<string, Group>();
   private waterNormal: Texture | null = null;
+  private waterShading: WaterShading | null = null;
   private sounds: SoundSources = { lamps: [], steam: [], fans: [], sparks: [], tubes: [], water: [], roofs: [], doors: [] };
   private skyMaterial: ShaderMaterial | null = null;
   private groundShading: GroundShading | null = null;
@@ -191,6 +193,7 @@ export class MissionWorld {
     if (this.dust && !reduceMotion) this.dust.uniforms.uTime.value = time;
     this.ambient?.update(time, reduceMotion);
     if (!reduceMotion) this.cableTime.value = time;
+    if (this.waterShading && !reduceMotion) this.waterShading.setTime(time);
     if (this.waterNormal && dt > 0) {
       this.waterNormal.offset.x = (this.waterNormal.offset.x + dt * 0.012) % 1;
       this.waterNormal.offset.y = (this.waterNormal.offset.y + dt * 0.007) % 1;
@@ -345,7 +348,9 @@ export class MissionWorld {
 
     if (sea.length) {
       const c = this.textures.concrete;
-      const kerbMesh = new Mesh(mergeGeometries(kerbs)!, new MeshStandardMaterial({ name: 'kerb', vertexColors: true, map: c.map, normalMap: c.normal, roughnessMap: c.roughness, color: '#8f8e88', roughness: 1 }));
+      const kerbMat = new MeshStandardMaterial({ name: 'kerb', vertexColors: true, map: c.map, normalMap: c.normal, roughnessMap: c.roughness, color: '#8f8e88', roughness: 1 });
+      applyWaterline(kerbMat, WATER_Y);
+      const kerbMesh = new Mesh(mergeGeometries(kerbs)!, kerbMat);
       for (const k of kerbs) k.dispose();
       kerbMesh.receiveShadow = true;
       kerbMesh.name = 'QuayEdge';
@@ -358,8 +363,10 @@ export class MissionWorld {
       for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wpos.getX(i) / 9, wpos.getZ(i) / 9);
       const ws = this.textures.water;
       this.waterNormal = ws.normal;
-      // A dull night sheen: the moon's highlight, little of the (studio) environment.
-      const waterMesh = new Mesh(water, new MeshStandardMaterial({ name: 'water', color: '#101920', normalMap: ws.normal, roughnessMap: ws.roughness, roughness: 1, metalness: 0.05, envMapIntensity: 0.35 }));
+      // Glossy dark water: swell, the night sky's reflection, glints from every quay lamp.
+      const waterMat = new MeshStandardMaterial({ name: 'water', color: '#0b1417', normalMap: ws.normal, normalScale: new Vector2(1.1, 1.1), roughnessMap: ws.roughness, roughness: 1, metalness: 0 });
+      this.waterShading = applyWaterShading(waterMat, { lamps, lampColor: LAMP_COLOR, lampIntensity: 7 });
+      const waterMesh = new Mesh(water, waterMat);
       waterMesh.receiveShadow = true;
       waterMesh.name = 'Water';
       this.root.add(waterMesh);
