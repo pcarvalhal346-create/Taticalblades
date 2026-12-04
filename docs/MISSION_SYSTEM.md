@@ -406,6 +406,29 @@ segment figures), ~39k triangles in view. Not measured on a real device.
   and clamped; reduced during takedown choreography). Both are off with
   *Reduce motion*.
 
+## Realism pass, stage 5 (prop detail)
+
+`greebles.ts` adds secondary detail to the procedural props, merged into the
+existing per-material meshes (two new material groups: dark steel and
+cable):
+
+- containers: corner castings, top/bottom rails, and on one end the doors
+  with a centre seam, four locking bars with brackets and cam handles, and
+  hinge blocks,
+- buildings: door frame and canopy, gutter and downpipes, a conduit run with
+  junction boxes, louvred vents on the short faces, a rooftop plant unit;
+  windows get frames, mullions and a sill,
+- perimeter walls: pilasters; trucks: bumper, headlamps, mirrors, fuel tank,
+- street lamps: plinth, junction box with a cable up the post, brace and a
+  tapered housing; overhead cables sag between neighbouring posts unless a
+  taller solid is in the way,
+- metal parts get the procedural rust/grime weathering.
+
+Detail is visual only: collision footprints are unchanged and the detail
+stays on or next to them (`tests/greebles.test.ts` checks every obstacle in
+every level). Headless check (Pixel 7 emulation, LOW): 75 draw calls, ~58k
+triangles in the opening view (was 79 / ~39k). Not measured on a device.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

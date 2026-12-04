@@ -35,6 +35,8 @@ import { createBeamGeometry, createBeamMaterial, createDustMotes, createSky, typ
 import { bakeGround, type BakeLamp } from './groundBake';
 import { applyGroundShading, type GroundShading } from './groundShading';
 import { applyWeathering } from './weathering';
+import { obstacleBox, withColor, worldBox } from './worldGeometry';
+import { buildingDetail, containerDetail, overheadCables, poleDetail, vehicleDetail, wallDetail } from './greebles';
 import { installHeightFog } from './heightFog';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
@@ -46,50 +48,6 @@ export const FOG_COLOR = new Color('#262b33');
 const FOG_DENSITY = 0.019;
 /** Toward the moon: the moonlight comes from here, and the sky draws the moon here. */
 const MOON_DIRECTION = new Vector3(-24, 25, -15).normalize();
-
-/**
- * Box with world-space UVs (texture density independent of size) and a
- * vertex-colour gradient that darkens the base of walls: a cheap ambient
- * occlusion that also reads well on LOW quality without shadow maps.
- */
-function worldBox(cx: number, cy: number, cz: number, w: number, h: number, d: number, tile: number, aoHeight = 1.4): BufferGeometry {
-  const g = new BoxGeometry(w, h, d);
-  g.translate(cx, cy, cz);
-  const pos = g.attributes.position as BufferAttribute;
-  const nrm = g.attributes.normal as BufferAttribute;
-  const uv = g.attributes.uv as BufferAttribute;
-  const colors = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const nx = Math.abs(nrm.getX(i));
-    const ny = Math.abs(nrm.getY(i));
-    if (ny > 0.5) uv.setXY(i, x / tile, z / tile);
-    else if (nx > 0.5) uv.setXY(i, z / tile, y / tile);
-    else uv.setXY(i, x / tile, y / tile);
-    // Clamped: faces below ground level (quay edges, hulls) must not go negative.
-    const ao = ny > 0.5 && nrm.getY(i) > 0 ? 1 : 0.42 + 0.58 * Math.min(1, Math.max(0, y / aoHeight));
-    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = ao;
-  }
-  g.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return g;
-}
-
-function obstacleBox(o: Solid, tile: number, inset = 0): BufferGeometry {
-  const w = o.maxX - o.minX - inset * 2;
-  const d = o.maxZ - o.minZ - inset * 2;
-  const base = o.base ?? 0;
-  const h = o.height - base;
-  return worldBox((o.minX + o.maxX) / 2, base + h / 2, (o.minZ + o.maxZ) / 2, w, h, d, tile, Math.min(1.6, o.height));
-}
-
-/** White vertex colours so an indexed primitive (cylinder) merges with worldBox geometry. */
-function withColor(g: BufferGeometry): BufferGeometry {
-  const n = g.attributes.position.count;
-  g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  return g;
-}
 
 /** Lamp heads: height and offset from the post (matches the simulation's light pools). */
 const LAMP_HEAD_Y = 3.9;
@@ -388,6 +346,7 @@ export class MissionWorld {
         case 'wall':
           add('concrete', obstacleBox(o, 3));
           add('trim', worldBox(cx, o.height + 0.06, cz, w + 0.1, 0.12, d + 0.1, 2));
+          wallDetail(add, o);
           break;
         case 'building': {
           add('building', obstacleBox(o, 4));
@@ -404,7 +363,16 @@ export class MissionWorld {
             if (Math.abs(off - doorAt * len) < 2) continue;
             const win = alongX ? worldBox(cx + off, o.height - 1.6, face + 0.03, 2.2, 0.8, 0.08, 2) : worldBox(face + 0.03, o.height - 1.6, cz + off, 0.08, 0.8, 2.2, 2);
             add((index + k) % 4 === 0 ? 'windowLit' : 'window', win);
+            // Frame, mullions and a sill so the glass reads as a window, not a panel.
+            const wy = o.height - 1.6;
+            const fb = (u: number, y: number, lu: number, ly: number, out: number) =>
+              alongX ? worldBox(cx + u, y, face + out, lu, ly, 0.1, 2) : worldBox(face + out, y, cz + u, 0.1, ly, lu, 2);
+            add('trim', fb(off, wy + 0.44, 2.36, 0.08, 0.05));
+            add('trim', fb(off, wy - 0.46, 2.5, 0.08, 0.09));
+            for (const m of [-1.14, -0.37, 0.37, 1.14]) add('trim', fb(off + m, wy, 0.07, 0.86, 0.05));
+            add('trim', fb(off, wy + 0.08, 2.2, 0.05, 0.06));
           }
+          buildingDetail(add, o, index);
           break;
         }
         case 'booth':
@@ -419,6 +387,7 @@ export class MissionWorld {
             const h = o.height / levels;
             add(`container${(tint + k) % CONTAINER_TINTS.length}`, worldBox(cx, h * k + h / 2, cz, w, h - 0.04, d, 2.6, 1.6));
           }
+          containerDetail(add, o, index, (k) => `container${(tint + k) % CONTAINER_TINTS.length}`);
           break;
         }
         case 'crate':
@@ -456,6 +425,7 @@ export class MissionWorld {
               add('rubber', nonIndexed);
             }
           }
+          vehicleDetail(add, o);
           break;
         }
         case 'shell':
@@ -575,9 +545,15 @@ export class MissionWorld {
           add('metal', worldBox(cx, o.height - 0.05, cz + 0.45, 0.1, 0.1, 0.9, 2));
           add('lampHead', worldBox(cx, o.height - 0.16, cz + 0.85, 0.36, 0.1, 0.22, 2));
           glowSpots.push({ x: cx, y: o.height - 0.22, z: cz + 0.85 });
+          poleDetail(add, o);
           break;
       }
     });
+    overheadCables(
+      add,
+      this.level.obstacles.filter((o) => o.kind === 'pole'),
+      [...this.level.obstacles.filter((o) => o.kind !== 'pole' && o.kind !== 'water'), ...(this.level.roofs ?? [])],
+    );
     for (const r of this.level.roofs ?? []) {
       const rw = r.maxX - r.minX + 0.5;
       const rd = r.maxZ - r.minZ + 0.5;
@@ -598,6 +574,8 @@ export class MissionWorld {
       cab: std('cab', { color: '#3d4136', roughness: 0.5, metalness: 0.5 }),
       rubber: std('rubber', { color: '#161718', roughness: 0.95 }),
       metal: std('metal', { color: '#45484b', roughness: 0.5, metalness: 0.8 }),
+      steelDark: std('steelDark', { color: '#26292b', roughness: 0.6, metalness: 0.7 }),
+      cable: std('cable', { color: '#121314', roughness: 0.75 }),
       bin: std('bin', { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: '#34403a', roughness: 0.9, metalness: 0.4 }),
       lampHead: std('lampHead', { color: '#2a2a28', emissive: '#ffbf78', emissiveIntensity: 2.2, roughness: 0.4 }),
       shell: std('shell', { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: '#56606a', roughness: 0.9, metalness: 0.35 }),
@@ -626,6 +604,8 @@ export class MissionWorld {
     weather('pipe', { color: '#5a3422', amount: 0.5, grime: 0, tier: 1, seed: 7 });
     weather('vehicle', { color: '#4a3527', amount: 0.25, grime: 0.8, tier: 3, seed: 8 });
     weather('concrete', { color: '#3a3b38', amount: 0.4, grime: 0.8, tier: 3, seed: 9 });
+    weather('metal', { color: '#4d3121', amount: 0.3, grime: 0.4, tier: 2.2, seed: 11 });
+    weather('steelDark', { color: '#45291b', amount: 0.35, grime: 0.3, tier: 1.3, seed: 12 });
     weather('building', { color: '#34363a', amount: 0.45, grime: 0.8, tier: 3.5, seed: 10 });
 
     for (const [key, list] of groups) {
