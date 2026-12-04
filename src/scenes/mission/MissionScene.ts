@@ -269,7 +269,7 @@ export class MissionScene implements GameScene {
     const realDt = running ? delta : 0;
     this.syncCamera(realDt, visual.reduceMotion ? 0 : visual.cameraMotion);
     const td = sim.takedown;
-    this.viewmodel.update(this.camera, realDt, sim.player.speed, sim.player.stance === 'crouch', td ? td.move.keys : null, td?.t ?? 0, visual.reduceMotion, sim.status === 'focus', sim.player.gait === 'run');
+    this.viewmodel.update(this.camera, realDt, sim.player.speed, sim.player.stance === 'crouch', td ? td.move : null, td?.t ?? 0, visual.reduceMotion, sim.status === 'focus', sim.player.gait === 'run');
     this.updateHud();
     this.options.afterUpdate?.(this.hud);
 

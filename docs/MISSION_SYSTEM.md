@@ -599,6 +599,27 @@ audio files. `src/audio/`:
 - Pixel 7 LOW emulation stays at 81 calls and about 60k triangles: no new
   draw calls or textures.
 
+### Realism pass, stage 12 — finger choreography in takedowns
+
+- `handChoreography.ts` holds finger keys per motion template, in
+  normalised time: `open` per finger (index → little) and the thumb lift.
+  `sampleFingers()` eases between them with the same smoothstep as the
+  viewmodel keys. It is pure data and maths, tested in Node.
+- Every template re-grips during the approach and is fully closed when the
+  move lands and just after it. Then the knife settles in the hand (lower
+  fingers loosen in the arc, the index side gives in the hook, a short give
+  after the thrust and the chop). It closes again and ends on the loose idle
+  grip.
+- `trap` reaches out with the index and middle fingers and the thumb while
+  the last two fingers keep the knife. It snaps shut as it lands, then lets go
+  briefly.
+- `Viewmodel.update()` now takes the resolved move instead of its keys, so
+  the fingers know the template. Smoothing is faster than at rest so the
+  beats land, and Reduce motion applies the keys directly.
+- A finger through a ring still opens at 0.3 of the value, and nothing closes
+  past the modelled grip (`poseHand`).
+- Presentation only: the simulation and its timings are unchanged.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

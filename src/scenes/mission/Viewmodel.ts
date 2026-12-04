@@ -22,7 +22,8 @@ import { damp } from './CameraRig';
 import { BodyBuilder, MAT, type Ring, type Weights } from './characters/BodyBuilder';
 import { createCharacterMaterial } from './characters/characterMaterial';
 import { buildHand, poseHand, RING_RADIUS, RING_TUBE, type HandRig } from './viewmodelHand';
-import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ViewmodelKey } from '../../game/mission/knives';
+import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ResolvedMove, type ViewmodelKey } from '../../game/mission/knives';
+import { sampleFingers } from './handChoreography';
 
 /** Seconds for the knife inspection. */
 const INSPECT_TIME = 2.6;
@@ -70,6 +71,8 @@ export class Viewmodel {
   /** Per-finger opening (0 = gripping … 1 = open) and thumb lift, smoothed. */
   private readonly fingerOpen = [1, 1, 1, 1];
   private thumbLift = 1;
+  /** Scratch for the takedown finger sample (no per-frame allocation). */
+  private readonly choreo = [0, 0, 0, 0];
 
   /** @param finish Phase M5: visual finish carried from the armoury/workshop (blade and accents). */
   constructor(knife: KnifeDefinition, finish: ViewmodelFinish | null = null) {
@@ -228,20 +231,20 @@ export class Viewmodel {
     this.scene.environmentIntensity = intensity;
   }
 
-  /**
-   * @param keys takedown keys, or null for the idle/walk pose
-   * @param t    time into the takedown
-   * @param ready focus mode: the hand comes up, ready to act
-   */
-  /** Start the inspection: the hand brings the knife up and turns it over. */
-  /** Start the inspect animation; false when it can't start now. */
+  /** Start the inspection (the hand brings the knife up and turns it over); false when it can't start now. */
   inspect(): boolean {
     if (this.inspectT >= 0 || this.equipT <= 0.8) return false;
     this.inspectT = 0;
     return true;
   }
 
-  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean, ready = false, running = false): void {
+  /**
+   * @param move  the takedown being played, or null for the idle/walk pose
+   * @param t     time into the takedown
+   * @param ready focus mode: the hand comes up, ready to act
+   */
+  update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, move: ResolvedMove | null, t: number, reduceMotion: boolean, ready = false, running = false): void {
+    const keys = move ? move.keys : null;
     this.rig.position.copy(camera.position);
     this.rig.quaternion.copy(camera.quaternion);
     this.crouch += ((crouched ? 1 : 0) - this.crouch) * Math.min(1, dt * 8);
@@ -315,7 +318,7 @@ export class Viewmodel {
         this.pose.rot[2] -= 0.55 * env;
       }
     }
-    this.poseFingers(dt, keys !== null, reduceMotion);
+    this.poseFingers(dt, move, t, reduceMotion);
     // Lag (weaker during a takedown so the choreography reads as authored).
     const lag = keys ? 0.35 : 1;
     this.pose.pos[0] += this.swayYaw * 0.006 * lag;
@@ -331,11 +334,20 @@ export class Viewmodel {
 
   /**
    * Fingers: open while the knife is drawn and close around it, a loose,
-   * slowly shifting grip at rest, tight while acting, running or in focus,
-   * and a loosening wave (index first) while the knife is turned over.
+   * slowly shifting grip at rest, tight while running or in focus, a
+   * loosening wave (index first) while the knife is turned over, and during
+   * a takedown the move's own choreography (handChoreography.ts).
    */
-  private poseFingers(dt: number, acting: boolean, reduceMotion: boolean): void {
-    const tight = Math.max(acting ? 1 : 0, this.ready, this.run);
+  private poseFingers(dt: number, move: ResolvedMove | null, t: number, reduceMotion: boolean): void {
+    if (move) {
+      const lift = sampleFingers(move.motion, move.duration > 0 ? t / move.duration : 1, this.choreo);
+      // Faster than the idle smoothing so the beats land, still free of single-frame pops.
+      for (let i = 0; i < 4; i++) this.fingerOpen[i] = reduceMotion ? this.choreo[i] : damp(this.fingerOpen[i], this.choreo[i], 30, dt);
+      this.thumbLift = reduceMotion ? lift : damp(this.thumbLift, lift, 28, dt);
+      poseHand(this.handRig, this.fingerOpen, this.thumbLift);
+      return;
+    }
+    const tight = Math.max(this.ready, this.run);
     const draw = 1 - smooth01((this.equipT - 0.05) / 0.5);
     const u = this.inspectT >= 0 ? this.inspectT / INSPECT_TIME : -1;
     const bump = (x: number, a: number, b: number) => smooth01((x - a) / 0.08) * (1 - smooth01((x - b) / 0.08));
