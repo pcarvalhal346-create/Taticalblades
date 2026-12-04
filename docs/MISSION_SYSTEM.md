@@ -339,6 +339,45 @@ Still no asset files; everything is generated at load time or in shaders.
    intel that unlocks them, escorts need a leader, intel and hide spots in
    bounds…) and checks that each patrol leg and the extraction are reachable.
 
+## Realism pass, stage 3 (skinned procedural characters)
+
+NPCs are no longer rigid boxes and capsules on pivots. Each one is a single
+`SkinnedMesh` on a 12-bone skeleton (`characters/CharacterGenerator.ts`
+`SKELETON`: body, hips, chest, head, thigh/shin ×2, upper arm/forearm ×2),
+generated in code by `characters/BodyBuilder.ts`:
+
+- limbs, torso and clothing shells are lofted through cross-section rings;
+  rings near a joint blend their bone weights, so knees, hips, shoulders
+  and elbows bend as one surface instead of separating into parts,
+- head and hands are shaped ellipsoids; boots, pouches, buckles, radio,
+  helmet rails and goggles are small rigid parts merged into the same mesh,
+- variants: three guards (helmet + goggles, cap with a heavier build, tan
+  helmet with a lighter build) and the target (beanie, scarf, open coat).
+  Faces are covered (balaclava / scarf), as allowed by the art brief,
+- one material (`characters/characterMaterial.ts`) for all of them: a
+  per-vertex material id selects roughness/metalness and procedural micro
+  detail (fabric wrinkles and weave, leather grain, scuffs, dust low down,
+  worn edges on hard gear), computed in bind-pose space so it sticks to the
+  body. One draw call per figure; geometry is shared per variant.
+
+Animation (`NpcFigure`) still only reads the simulation:
+
+- walk: stride length grows with speed and the cycle rate is derived from
+  it (`π·speed/stride`), so the planted foot keeps pace with the body; knee
+  flex in the swing phase; pelvis bob, sway and rotation; chest
+  counter-rotation and a slight forward lean; idle ↔ walk is eased,
+- idle: slow weight shift between legs and breathing (off with *Reduce
+  motion*),
+- turning is smoothed visually (perception still uses the simulation yaw),
+- head tracking: toward the stimulus being checked (clamped, split between
+  chest and head), scanning while searching, small glances when idle,
+- falls, stun and disarm reactions are the existing choreographies.
+
+Figures keep blob shadows (static shadow maps) and remain labelled as
+placeholder models in the HUD: they are procedural stand-ins, not final art.
+Headless check (Pixel 7 emulation, LOW): 79 draw calls (was 104 with the
+segment figures), ~39k triangles in view. Not measured on a real device.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the
