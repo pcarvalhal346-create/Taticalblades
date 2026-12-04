@@ -620,6 +620,33 @@ audio files. `src/audio/`:
   past the modelled grip (`poseHand`).
 - Presentation only: the simulation and its timings are unchanged.
 
+### Realism pass, stage 13 — faces in the eye band
+
+- The skeleton has four more bones under the head: `eyeL`, `eyeR`, `lidL`
+  and `lidR`, all pivoting at the eye centres (`EYE` in CharacterGenerator).
+- **Head:** denser (28 × 44) with socket recesses the eyes sit in, a brow
+  ridge, and skin shaded toward the sockets.
+- **Eyeballs:** lathes whose pole faces forward, so the pupil and the iris
+  are exact rings with few vertices. Each variant has an iris colour, and the
+  `eye` material id is glossy with no fabric detail.
+- **Lids:** the upper lids are sphere caps around the eye with a dark margin,
+  and rotating one closes it onto the still lower lid. Arched brows sit above.
+- Helmet, cap and beanie edges rise at the brow in front, so the band shows.
+  Before this, they covered the eye line.
+- `faceMotion.ts` (pure, tested):
+  - blinks at a random moment in each 4.2 s window, shut for under 0.15 s;
+  - saccades: holds a fixation, then jumps in about 45 ms;
+  - `lidAngle()`: the lid follows the gaze's pitch and opens wider in alarm.
+  - Seeds come from other bits of the id hash than the idle sway, so two
+    guards never blink in step. Two ids already shared the idle seed.
+- NpcFigure:
+  - the eyes lead the head toward a stimulus while the head turns;
+  - eyes wander at rest, widen when suspicious or alerted, and close as a
+    figure goes down;
+  - Reduce motion stops the saccades but keeps the blinks.
+- Pixel 7 LOW emulation: still 81 draw calls, triangles 60k → 67k in the
+  same view (+12%).
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

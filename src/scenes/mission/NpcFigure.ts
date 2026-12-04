@@ -18,6 +18,7 @@ import {
 } from 'three';
 import type { Npc } from '../../game/mission/Npc';
 import { buildCharacter, CHARACTER_VARIANTS, SKELETON } from './characters/CharacterGenerator';
+import { blinkAt, EYE_PITCH_MAX, EYE_YAW_MAX, lidAngle, saccadeAt } from './characters/faceMotion';
 import { createCharacterMaterial } from './characters/characterMaterial';
 import { glyphTexture, radialTexture } from './missionTextures';
 
@@ -105,6 +106,9 @@ export class NpcFigure {
   private readonly shinR: Bone;
   private readonly foreL: Bone;
   private readonly foreR: Bone;
+  private readonly eyes: [Bone, Bone];
+  private readonly lids: [Bone, Bone];
+  private readonly gaze = { yaw: 0, pitch: 0 };
   private readonly mesh: SkinnedMesh;
   private readonly icon: Sprite;
   private readonly marker: Sprite | null;
@@ -120,12 +124,15 @@ export class NpcFigure {
   private yaw: number;
   private headYaw = 0;
   private readonly idleSeed: number;
+  /** Blinks and saccades (other hash bits than idleSeed, so figures do not blink in step). */
+  private readonly faceSeed: number;
 
   constructor(private readonly kit: FigureKit, readonly npc: Npc) {
     const isTarget = npc.role === 'target';
     const h = hashId(npc.id);
     const variants = kit.bodies[isTarget ? 'target' : 'guard'];
     this.idleSeed = (h % 1000) / 1000;
+    this.faceSeed = ((h >>> 10) % 10007) / 10.007;
     this.root.name = `npc:${npc.id}`;
     this.yaw = npc.yaw;
 
@@ -139,6 +146,8 @@ export class NpcFigure {
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
     [this.body, this.hips, this.chest, this.head, this.legL, this.shinL, this.legR, this.shinR, this.armL, this.foreL, this.armR, this.foreR] = this.bones;
+    this.eyes = [this.bones[12], this.bones[13]];
+    this.lids = [this.bones[14], this.bones[15]];
 
     this.mesh = new SkinnedMesh(variants[h % variants.length], kit.mat.body);
     this.mesh.name = 'npcBody';
@@ -223,15 +232,23 @@ export class NpcFigure {
     this.armR.rotation.z = 0.06;
     this.shinL.rotation.x = this.shinR.rotation.x = 0;
     this.foreL.rotation.x = this.foreR.rotation.x = 0.15;
-    if (n.isDown) return this.poseDown(simTime - n.downAt, bloodEffects);
+    if (n.isDown) {
+      // Eyes close as the figure goes down.
+      this.poseFace(simTime, true, Math.min(1, (simTime - n.downAt) / 0.5), 0, 0, 0);
+      return this.poseDown(simTime - n.downAt, bloodEffects);
+    }
     if (n.state === 'subdued') {
+      this.poseFace(simTime, true, 0, 1, 0, -0.1);
       // Brief stiffening while the sequence closes in.
       this.body.rotation.set(0.12, 0, 0);
       this.armL.rotation.x = this.armR.rotation.x = 0.3;
       this.head.rotation.x = 0.2;
       return;
     }
-    if (n.stunned) return this.poseStunned(simTime - n.disarmedAt, reduceMotion);
+    if (n.stunned) {
+      this.poseFace(simTime, reduceMotion, 0, 1, 0, 0);
+      return this.poseStunned(simTime - n.disarmedAt, reduceMotion);
+    }
 
     // Gait: stride length grows with speed; the cycle rate follows so feet
     // cover the distance the body moves (no sliding at any speed).
@@ -290,6 +307,31 @@ export class NpcFigure {
     this.chest.rotation.y += this.headYaw * 0.3;
     this.head.rotation.y = this.headYaw * 0.7 - this.chest.rotation.y * 0.5;
     this.head.rotation.x = -0.04 * g;
+    // Eyes lead the head toward the stimulus (the head is still turning), and wander at rest.
+    const lead = n.stimulus && (suspicious || alerted) ? lookYaw - this.headYaw : null;
+    this.poseFace(simTime, reduceMotion, 0, alerted ? 1 : suspicious ? 0.4 : 0, lead, 0);
+  }
+
+  /**
+   * Eyes and lids. `closed` forces the lids shut (0…1, blinks add to it),
+   * `wide` opens them in alarm, `lead` turns the eyes toward a look target
+   * (null: idle saccades), `pitch` tilts the gaze.
+   */
+  private poseFace(simTime: number, still: boolean, closed: number, wide: number, lead: number | null, pitch: number): void {
+    const seed = this.faceSeed;
+    if (lead !== null || still) {
+      this.gaze.yaw = lead ?? 0;
+      this.gaze.pitch = 0;
+    } else saccadeAt(simTime, seed, this.gaze);
+    const yaw = Math.max(-EYE_YAW_MAX, Math.min(EYE_YAW_MAX, this.gaze.yaw));
+    const p = Math.max(-EYE_PITCH_MAX, Math.min(EYE_PITCH_MAX, this.gaze.pitch + pitch));
+    // Blinks are not motion the player needs to be spared, so they stay with Reduce motion.
+    const shut = Math.max(closed, blinkAt(simTime, seed) * (1 - wide * 0.5));
+    const lid = lidAngle(shut, wide, p);
+    for (let i = 0; i < 2; i++) {
+      this.eyes[i].rotation.set(p, yaw, 0, 'YXZ');
+      this.lids[i].rotation.set(lid, 0, 0);
+    }
   }
 
   private poseDown(t: number, bloodEffects: boolean): void {

@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Euler, Matrix4, Quaternion, Vector3, type BufferGeometry, type ColorRepresentation } from 'three';
+import { CapsuleGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, Vector2, Vector3, type BufferGeometry, type ColorRepresentation } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BodyBuilder, MAT, type Ring, type Weights } from './BodyBuilder';
 
@@ -6,14 +6,31 @@ import { BodyBuilder, MAT, type Ring, type Weights } from './BodyBuilder';
  * Procedural human characters for missions: one continuous skinned mesh per
  * variant (a 12-bone skeleton shared by every figure), with clothing that has
  * volume (vest shells, open coats, boots with soles), gloved hands with
- * curled fingers, and head gear that hides the face (balaclava, scarf):
- * convincing faces are out of reach procedurally, so the art direction covers
- * them. Proportions follow an adult of ~1.78 m; `build` widens or narrows the
+ * curled fingers, and head gear that hides most of the face (balaclava,
+ * scarf). What shows is the eye band: eyes that turn on their own bones, upper
+ * lids that blink, lower lids, brows and recessed sockets. Proportions follow an adult of ~1.78 m; `build` widens or narrows the
  * body. Fictional figures: no likeness of anyone.
  */
 
 /** Bone indices (order of `SKELETON`). */
-export const BONE = { body: 0, hips: 1, chest: 2, head: 3, legL: 4, shinL: 5, legR: 6, shinR: 7, armL: 8, foreL: 9, armR: 10, foreR: 11 } as const;
+export const BONE = { body: 0, hips: 1, chest: 2, head: 3, legL: 4, shinL: 5, legR: 6, shinR: 7, armL: 8, foreL: 9, armR: 10, foreR: 11, eyeL: 12, eyeR: 13, lidL: 14, lidR: 15 } as const;
+
+/** Head bone height in the bind pose (hips 0.94 + head 0.61). */
+const HEAD_Y = 1.55;
+/** Eye centres (bind pose, ±x) and eyeball radius. */
+export const EYE = {
+  x: 0.0315,
+  y: 1.703,
+  z: -0.0775,
+  radius: 0.0118,
+  /** Lid shell radius, and the lid edges as unit heights on it (upper lid in its bind pose). */
+  lid: 0.0129,
+  upperEdge: 0.28,
+  lowerEdge: -0.25,
+  /** Half-angles (rad, from the front) of the pupil and the iris. */
+  pupil: 0.2,
+  iris: 0.52,
+} as const;
 
 /** Bind pose: [name, parent index, local x, y, z]. Origin at the feet, facing −z. */
 export const SKELETON: ReadonlyArray<readonly [string, number, number, number, number]> = [
@@ -29,6 +46,11 @@ export const SKELETON: ReadonlyArray<readonly [string, number, number, number, n
   ['foreL', 8, 0, -0.27, 0],
   ['armR', 2, 0.215, 0.52, 0],
   ['foreR', 10, 0, -0.27, 0],
+  // Eyes and upper lids pivot at the eye centres.
+  ['eyeL', 3, -EYE.x, EYE.y - HEAD_Y, EYE.z],
+  ['eyeR', 3, EYE.x, EYE.y - HEAD_Y, EYE.z],
+  ['lidL', 3, -EYE.x, EYE.y - HEAD_Y, EYE.z],
+  ['lidR', 3, EYE.x, EYE.y - HEAD_Y, EYE.z],
 ];
 
 export type HeadGear = 'helmet' | 'cap' | 'beanie';
@@ -50,18 +72,19 @@ export interface CharacterSpec {
     head: ColorRepresentation;
     skin: ColorRepresentation;
     mask: ColorRepresentation;
+    iris: ColorRepresentation;
   };
 }
 
 /** Guard and target variants; NPCs pick one by id. */
 export const CHARACTER_VARIANTS: Record<'guard' | 'target', CharacterSpec[]> = {
   guard: [
-    { role: 'guard', build: 1.0, headGear: 'helmet', goggles: true, vest: true, colors: { top: '#3c4134', legs: '#3d4233', vest: '#2b2e27', gear: '#262923', boots: '#1c1b19', gloves: '#1e1f1f', head: '#33372f', skin: '#9a7b66', mask: '#1b1c1d' } },
-    { role: 'guard', build: 1.08, headGear: 'cap', goggles: false, vest: true, colors: { top: '#2f3439', legs: '#2c2f33', vest: '#1d1f22', gear: '#18191b', boots: '#151515', gloves: '#1b1b1c', head: '#22252a', skin: '#7d5f4c', mask: '#191a1c' } },
-    { role: 'guard', build: 0.94, headGear: 'helmet', goggles: false, vest: true, colors: { top: '#4a4537', legs: '#47433a', vest: '#5a4f3c', gear: '#4b4232', boots: '#231f1b', gloves: '#2a2724', head: '#4f4838', skin: '#b08e78', mask: '#2a2826' } },
+    { role: 'guard', build: 1.0, headGear: 'helmet', goggles: true, vest: true, colors: { top: '#3c4134', legs: '#3d4233', vest: '#2b2e27', gear: '#262923', boots: '#1c1b19', gloves: '#1e1f1f', head: '#33372f', skin: '#9a7b66', mask: '#1b1c1d', iris: '#4a3424' } },
+    { role: 'guard', build: 1.08, headGear: 'cap', goggles: false, vest: true, colors: { top: '#2f3439', legs: '#2c2f33', vest: '#1d1f22', gear: '#18191b', boots: '#151515', gloves: '#1b1b1c', head: '#22252a', skin: '#7d5f4c', mask: '#191a1c', iris: '#2e2219' } },
+    { role: 'guard', build: 0.94, headGear: 'helmet', goggles: false, vest: true, colors: { top: '#4a4537', legs: '#47433a', vest: '#5a4f3c', gear: '#4b4232', boots: '#231f1b', gloves: '#2a2724', head: '#4f4838', skin: '#b08e78', mask: '#2a2826', iris: '#56656b' } },
   ],
   target: [
-    { role: 'target', build: 1.02, headGear: 'beanie', goggles: false, vest: false, colors: { top: '#8d8b85', legs: '#24262a', vest: '#2a2b30', gear: '#151515', boots: '#141312', gloves: '#3e3a36', head: '#23252a', skin: '#a8846c', mask: '#4a4c50' } },
+    { role: 'target', build: 1.02, headGear: 'beanie', goggles: false, vest: false, colors: { top: '#8d8b85', legs: '#24262a', vest: '#2a2b30', gear: '#151515', boots: '#141312', gloves: '#3e3a36', head: '#23252a', skin: '#a8846c', mask: '#4a4c50', iris: '#4b3a26' } },
   ],
 };
 
@@ -279,21 +302,28 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   const head: Weights = [[BONE.head, 1]];
   const hc = new Vector3(0, 1.69, -0.004);
   const hr = new Vector3(0.079, 0.106, 0.095);
-  const faceBand = (u: number, x: number, z: number) => z < hc.z - 0.05 && u > 0.04 && u < 0.26 && Math.abs(x) < 0.064;
+  const faceBand = (u: number, x: number, z: number) => z < hc.z - 0.05 && u > 0.04 && u < 0.29 && Math.abs(x) < 0.064;
+  // Eye sockets, in the head's unit-sphere directions and in bind-pose space.
+  const sdx = EYE.x / hr.x;
+  const sdy = (EYE.y - hc.y) / hr.y;
+  const socketDir = (dx: number, dy: number) => ((Math.abs(dx) - sdx) / 0.2) ** 2 + ((dy - sdy) / 0.12) ** 2;
+  const socketPos = (x: number, y: number) => socketDir(x / hr.x, (y - hc.y) / hr.y);
+  const skin = new Color(c.skin);
+  const shade = (k: number) => '#' + skin.clone().multiplyScalar(k).getHexString();
   b.ellipsoid(
     hc,
     hr,
-    16,
-    24,
+    28,
+    44,
     head,
-    (u, x, _y, z) => {
+    (u, x, y, z) => {
       if (faceBand(u, x, z)) {
-        // Eye band: skin, darker in the sockets.
-        const socket = u > 0.08 && u < 0.2 && Math.abs(x) > 0.012 && Math.abs(x) < 0.052;
-        return { color: socket ? '#3a2c25' : c.skin, mat: MAT.skin };
+        // Eye band: skin, shaded toward the sockets.
+        const q = socketPos(x, y);
+        return { color: q < 2.2 ? shade(0.62 + 0.38 * Math.min(1, q / 2.2)) : c.skin, mat: MAT.skin };
       }
       if (spec.headGear === 'beanie') {
-        if (u > 0.3) return { color: c.head, mat: MAT.knit };
+        if (u > 0.36) return { color: c.head, mat: MAT.knit };
         if (z > hc.z && u > -0.4) return { color: '#2a2420', mat: MAT.hair };
         if (u < 0.04) return { color: c.mask, mat: MAT.knit };
         return { color: c.skin, mat: MAT.skin };
@@ -308,28 +338,63 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
         if (d.z > 0) d.z *= 1 - 0.25 * k;
       }
       if (d.z > 0 && u > -0.2) d.z *= 1.06;
-      // Brow ridge and eye sockets under the mask.
-      if (d.z < -0.6 && u > 0.08 && u < 0.2 && Math.abs(d.x) > 0.15 && Math.abs(d.x) < 0.65) d.z *= 0.94;
+      // Sockets the eyeballs sit in, brow ridge above them.
+      const q = socketDir(d.x, d.y);
+      if (d.z < -0.5 && q < 1) d.z *= 1 - 0.16 * (1 - q) ** 2;
       if (d.z < -0.7 && u > 0.2 && u < 0.3) d.z *= 1.03;
       // Nose under the fabric.
       if (d.z < -0.85 && Math.abs(d.x) < 0.18 && u > -0.12 && u < 0.12) d.z *= 1.1 - Math.abs(u) * 0.4;
     },
   );
+  // Eyes: the pole of the lathe faces forward so the iris and pupil are
+  // exact rings; the back half stays inside the head and is left out.
+  const er = EYE.radius;
+  const eyeProfile = [0, 0.17, 0.24, 0.5, 0.6, 0.95, 1.4, 1.9].map((t) => new Vector2(Math.sin(t) * er, -Math.cos(t) * er));
+  const iris = new Color(c.iris);
+  for (const s of [-1, 1]) {
+    const eye = new LatheGeometry(eyeProfile, 10).rotateX(Math.PI / 2);
+    const eyeBone = s < 0 ? BONE.eyeL : BONE.eyeR;
+    b.paintedPart(
+      eye,
+      at(s * EYE.x, EYE.y, EYE.z),
+      (p) => {
+        const t = Math.acos(Math.max(-1, Math.min(1, -p.z / er)));
+        if (t < EYE.pupil) return { color: '#0a0a0b', mat: MAT.eye };
+        if (t < 0.3) return { color: '#' + iris.clone().multiplyScalar(1.25).getHexString(), mat: MAT.eye };
+        if (t < EYE.iris) return { color: '#' + iris.clone().multiplyScalar(0.7).getHexString(), mat: MAT.eye };
+        return { color: t < 1.2 ? '#a39b8e' : '#7d766c', mat: MAT.eye };
+      },
+      [[eyeBone, 1]],
+    );
+    const ec = new Vector3(s * EYE.x, EYE.y, EYE.z);
+    const lidR = new Vector3(EYE.lid, EYE.lid, EYE.lid);
+    // Upper lid (blinks on its own bone); its margin tucks onto the eye, dark like lashes.
+    b.ellipsoid(ec, lidR, 4, 14, [[s < 0 ? BONE.lidL : BONE.lidR, 1]], (u) => (u < 0.4 ? { color: '#201915', mat: MAT.hair } : { color: shade(0.9), mat: MAT.skin }), (u, d) => {
+      if (u < 0.4) d.multiplyScalar(0.93);
+    }, [1, EYE.upperEdge]);
+    // Lower lid (still).
+    b.ellipsoid(ec, lidR, 3, 14, head, (u) => ({ color: u > -0.35 ? shade(0.8) : shade(0.92), mat: MAT.skin }), (u, d) => {
+      if (u > -0.35) d.multiplyScalar(0.94);
+    }, [EYE.lowerEdge, -1]);
+    // Brow, slightly arched, just above the socket.
+    b.ellipsoid(new Vector3(s * (EYE.x + 0.002), EYE.y + 0.0165, -0.0885), new Vector3(0.0185, 0.0034, 0.0042), 3, 8, head, () => ({ color: '#231d19', mat: MAT.hair }), (_u, d) => {
+      d.y -= d.x * d.x * 0.5;
+      d.z += Math.abs(d.x) * 0.5;
+    });
+  }
   // Ears (under the fabric for masked heads).
   for (const s of [-1, 1]) b.ellipsoid(new Vector3(s * 0.076, 1.682, 0.008), new Vector3(0.014, 0.03, 0.02), 5, 8, head, () => ({ color: spec.headGear === 'beanie' ? c.skin : c.mask, mat: spec.headGear === 'beanie' ? MAT.skin : MAT.knit }));
 
   if (spec.headGear === 'helmet') {
     // Shell, rim, side rails and a front mount.
-    b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.1, 0.098, 0.115), 9, 26, head, () => ({ color: c.head, mat: MAT.hard }), (u, d) => {
-      if (d.z > 0) d.y -= 0.12 * d.z * (1 - u); // deeper at the back
-    }, [1, -0.05]);
-    b.loft(
-      [
-        { x: 0, y: 1.695, z: 0, rx: 0.103, rz: 0.118, w: head },
-        { x: 0, y: 1.685, z: 0, rx: 0.104, rz: 0.119, w: head },
-      ],
-      { color: '#1b1c1b', mat: MAT.rubber, segments: 26 },
-    );
+    // Lower edge: deeper at the back, up at the brow in front so the eyes show.
+    const helmetEdge = (u: number, d: Vector3) => {
+      if (d.z > 0) d.y -= 0.12 * d.z * (1 - u);
+      else d.y += 0.38 * -d.z * ((1 - u) / 1.05) ** 2;
+    };
+    b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.1, 0.098, 0.115), 9, 26, head, () => ({ color: c.head, mat: MAT.hard }), helmetEdge, [1, -0.05]);
+    // Rubber rim along the edge.
+    b.ellipsoid(new Vector3(0, 1.705, 0.0), new Vector3(0.104, 0.1, 0.119), 1, 26, head, () => ({ color: '#1b1c1b', mat: MAT.rubber }), helmetEdge, [0.06, -0.05]);
     for (const s of [-1, 1]) b.part(box(0.012, 0.022, 0.12, 0.004, 1), at(s * 0.1, 1.73, 0.0), '#1c1c1c', MAT.hard, head);
     b.part(box(0.045, 0.03, 0.02, 0.006, 1), at(0, 1.77, -0.108), '#1a1a1a', MAT.hard, head);
     if (spec.goggles) {
@@ -344,15 +409,18 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       for (const s of [-1, 1]) b.ellipsoid(new Vector3(s * 0.04, 1.77, -0.112), new Vector3(0.03, 0.022, 0.014), 5, 10, head, (u) => ({ color: u > 0.5 ? '#0e1114' : '#2a2b2a', mat: u > 0.5 ? MAT.metal : MAT.hard }));
     }
   } else if (spec.headGear === 'cap') {
-    b.ellipsoid(new Vector3(0, 1.71, 0.002), new Vector3(0.088, 0.09, 0.1), 7, 22, head, () => ({ color: c.head, mat: MAT.cloth }), undefined, [1, 0.0]);
-    b.part(box(0.15, 0.012, 0.085, 0.005, 1), at(0, 1.718, -0.115, 0.12), c.head, MAT.cloth, head);
+    b.ellipsoid(new Vector3(0, 1.71, 0.002), new Vector3(0.088, 0.09, 0.1), 7, 22, head, () => ({ color: c.head, mat: MAT.cloth }), (u, d) => {
+      // The band rises to the brow in front.
+      if (d.z < 0) d.y += 0.32 * -d.z * (1 - u) ** 2;
+    }, [1, 0.0]);
+    b.part(box(0.15, 0.012, 0.085, 0.005, 1), at(0, 1.742, -0.112, 0.16), c.head, MAT.cloth, head);
   } else {
     // Knit beanie with a folded brim.
-    b.ellipsoid(new Vector3(0, 1.718, 0.0), new Vector3(0.085, 0.09, 0.099), 7, 22, head, () => ({ color: c.head, mat: MAT.knit }), undefined, [1, 0.05]);
+    b.ellipsoid(new Vector3(0, 1.718, 0.0), new Vector3(0.085, 0.09, 0.099), 7, 22, head, () => ({ color: c.head, mat: MAT.knit }), undefined, [1, 0.4]);
     b.loft(
       [
-        { x: 0, y: 1.732, z: 0, rx: 0.087, rz: 0.1, w: head },
-        { x: 0, y: 1.7, z: 0, rx: 0.088, rz: 0.101, w: head },
+        { x: 0, y: 1.758, z: 0, rx: 0.086, rz: 0.099, w: head },
+        { x: 0, y: 1.728, z: 0, rx: 0.087, rz: 0.1, w: head },
       ],
       { color: c.head, mat: MAT.knit, segments: 22 },
     );

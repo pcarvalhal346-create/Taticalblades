@@ -7,7 +7,8 @@ import { DoubleSide, MeshStandardMaterial } from 'three';
  *  - cloth/knit: fabric wrinkles and weave as procedural bump, fibre-level
  *    albedo variation, dust settling toward the ground,
  *  - leather/rubber: grain, scuffs on boot toes,
- *  - skin: a warm, soft response (no detailed face: masks cover it),
+ *  - skin: a warm, soft response,
+ *  - eye: smooth and glossy, no surface detail,
  *  - hard/metal: low roughness with edge-independent wear speckle.
  * Detail is computed in bind-pose space (`position` before skinning) so it
  * sticks to the body while it moves. No textures.
@@ -66,6 +67,8 @@ tbcId = floor( vMat + 0.5 );
   } else if ( tbcId == 2.0 ) {
     tbcH = fine * 0.15;
     diffuseColor.rgb *= 0.92 + 0.12 * macro;
+  } else if ( tbcId == 8.0 ) {
+    tbcH = 0.0;
   } else if ( tbcId == 7.0 ) {
     tbcH = sin( ( p.y + fine * 0.01 ) * 900.0 ) * 0.3;
     diffuseColor.rgb *= 0.8 + 0.3 * fine;
@@ -80,7 +83,7 @@ tbcId = floor( vMat + 0.5 );
       .replace(
         '#include <roughnessmap_fragment>',
         /* glsl */ `#include <roughnessmap_fragment>
-roughnessFactor = tbcId == 0.0 ? 0.9 : tbcId == 6.0 ? 0.96 : tbcId == 1.0 ? 0.52 : tbcId == 2.0 ? 0.58 : tbcId == 3.0 ? 0.42 : tbcId == 4.0 ? 0.32 : tbcId == 7.0 ? 0.6 : 0.88;
+roughnessFactor = tbcId == 0.0 ? 0.9 : tbcId == 6.0 ? 0.96 : tbcId == 1.0 ? 0.52 : tbcId == 2.0 ? 0.58 : tbcId == 3.0 ? 0.42 : tbcId == 4.0 ? 0.32 : tbcId == 7.0 ? 0.6 : tbcId == 8.0 ? 0.1 : 0.88;
 roughnessFactor = clamp( roughnessFactor + ( tbcH - 0.4 ) * 0.12, 0.05, 1.0 );`,
       )
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = tbcId == 4.0 ? 0.85 : 0.0;')

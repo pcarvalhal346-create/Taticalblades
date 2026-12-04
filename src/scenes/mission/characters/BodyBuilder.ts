@@ -9,7 +9,7 @@ import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Matrix
  */
 
 /** Material ids read by the character shader (roughness, metalness, micro detail). */
-export const MAT = { cloth: 0, leather: 1, skin: 2, hard: 3, metal: 4, rubber: 5, knit: 6, hair: 7 } as const;
+export const MAT = { cloth: 0, leather: 1, skin: 2, hard: 3, metal: 4, rubber: 5, knit: 6, hair: 7, eye: 8 } as const;
 export type MatId = (typeof MAT)[keyof typeof MAT];
 
 export type Weights = ReadonlyArray<readonly [number, number]>;
@@ -306,12 +306,19 @@ export class BodyBuilder {
 
   /** Append an existing geometry (rigid detail), transformed, with fixed weights. */
   part(g: BufferGeometry, matrix: Matrix4, color: ColorRepresentation, mat: MatId, w: Weights): void {
+    this.paintedPart(g, matrix, () => ({ color, mat }), w);
+  }
+
+  /** Like `part`, with colour and material chosen per vertex from its position before the matrix. */
+  paintedPart(g: BufferGeometry, matrix: Matrix4, paint: (local: Vector3) => { color: ColorRepresentation; mat: MatId }, w: Weights): void {
     const base = this.vertexCount;
     const p = g.attributes.position;
     const v = new Vector3();
     for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(matrix);
-      this.vertex(v.x, v.y, v.z, color, mat, w);
+      v.fromBufferAttribute(p, i);
+      const c = paint(v);
+      v.applyMatrix4(matrix);
+      this.vertex(v.x, v.y, v.z, c.color, c.mat, w);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.index.push(base + g.index.getX(i));
     else for (let i = 0; i < p.count; i++) this.index.push(base + i);
