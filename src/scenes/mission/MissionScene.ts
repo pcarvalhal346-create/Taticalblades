@@ -1,5 +1,4 @@
 import { Mesh, PerspectiveCamera, PMREMGenerator, Scene, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
 import { MissionSimulation, type MissionEvent, type PlayerControl } from '../../game/mission/MissionSimulation';
@@ -10,6 +9,7 @@ import type { GameScene } from '../GameScene';
 import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
 import { ThrowEffects } from './ThrowEffects';
+import { MissionPost } from './MissionPost';
 import { MissionWorld } from './MissionWorld';
 import { Viewmodel, type ViewmodelFinish } from './Viewmodel';
 import { VisionCone } from './VisionCone';
@@ -79,6 +79,9 @@ const PITCH_LIMIT = 1.35;
 const NO_MOVES: readonly ResolvedMove[] = [];
 /** FOV multiplier while in focus. */
 const FOCUS_ZOOM = 0.86;
+/** Night-sky environment strength (the sky itself is dark; this mostly drives reflections). */
+const ENV_INTENSITY = 1.0;
+const VIEWMODEL_ENV_INTENSITY = 8;
 
 /**
  * First-person stealth mission scene (Phases M1–M4). Owns a MissionSimulation and
@@ -103,6 +106,10 @@ export class MissionScene implements GameScene {
   private readonly effects = new ImpactEffects();
   private readonly throwFx = new ThrowEffects();
   private envTarget: WebGLRenderTarget | null = null;
+  /** MEDIUM/HIGH post-processing; built lazily, null on LOW. */
+  private post: MissionPost | null = null;
+  private postOptions: { samples: number; bloomStrength: number } | null = null;
+  private frameCount = 0;
   private shadowsEnabled: boolean | null = null;
   private eye = EYE_STAND;
   private bobPhase = 0;
@@ -268,12 +275,18 @@ export class MissionScene implements GameScene {
     const info = renderer.info;
     info.autoReset = false;
     info.reset();
-    renderer.render(this.scene, this.camera);
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(this.viewmodel.scene, this.camera);
-    renderer.autoClear = autoClear;
+    if (this.postOptions) {
+      this.post ??= new MissionPost(renderer, this.scene, this.viewmodel.scene, this.camera, this.postOptions);
+      if (!this.options.visual().reduceMotion) this.post.grainTime = ++this.frameCount * 0.016;
+      this.post.render(renderer);
+    } else {
+      renderer.render(this.scene, this.camera);
+      const autoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(this.viewmodel.scene, this.camera);
+      renderer.autoClear = autoClear;
+    }
     info.autoReset = true;
   }
 
@@ -296,6 +309,14 @@ export class MissionScene implements GameScene {
       moon.shadow.map?.dispose();
       moon.shadow.map = null;
     }
+    this.world.setBakedMoonShadows(!preset.shadows);
+    // Post chain only above LOW (fill rate is the limit on phones).
+    const post = preset.level === 'low' ? null : { samples: preset.antialias ? 4 : 0, bloomStrength: preset.level === 'high' ? 0.32 : 0.26 };
+    if (JSON.stringify(post) !== JSON.stringify(this.postOptions)) {
+      this.post?.dispose();
+      this.post = null;
+      this.postOptions = post;
+    }
     this.world.setLampLightCount(preset.level === 'low' ? 0 : preset.level === 'medium' ? 3 : this.level.lamps.length);
     if (this.shadowsEnabled !== null && this.shadowsEnabled !== preset.shadows) {
       this.scene.traverse((o) => {
@@ -309,6 +330,8 @@ export class MissionScene implements GameScene {
   }
 
   onContextRestored(): void {
+    this.post?.dispose();
+    this.post = null;
     this.envTarget?.dispose();
     this.envTarget = null;
     this.buildEnvironment();
@@ -325,18 +348,21 @@ export class MissionScene implements GameScene {
     this.world.dispose();
     this.envTarget?.dispose();
     this.envTarget = null;
+    this.post?.dispose();
+    this.post = null;
     this.scene.environment = null;
   }
 
   private buildEnvironment(): void {
+    // Image-based light and reflections from the mission's own night sky.
     const pmrem = new PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.envTarget = pmrem.fromScene(room, 0.04);
-    room.dispose();
+    const env = this.world.environmentScene();
+    this.envTarget = pmrem.fromScene(env.scene, 0, 0.1, 300);
+    env.dispose();
     pmrem.dispose();
     this.scene.environment = this.envTarget.texture;
-    this.scene.environmentIntensity = 0.22;
-    this.viewmodel.setEnvironment(this.envTarget.texture, 0.6);
+    this.scene.environmentIntensity = ENV_INTENSITY;
+    this.viewmodel.setEnvironment(this.envTarget.texture, VIEWMODEL_ENV_INTENSITY);
   }
 
   private handleEvent(e: MissionEvent, visual: MissionVisualSettings): void {

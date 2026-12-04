@@ -19,18 +19,22 @@ import {
   PlaneGeometry,
   PointLight,
   RepeatWrapping,
+  Scene,
   Sprite,
   SpriteMaterial,
+  Vector2,
   Vector3,
   type Material,
-  type Scene,
   type ShaderMaterial,
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInRect, type Rect, type Solid } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
-import { createBeamGeometry, createBeamMaterial, createSky } from './atmosphere';
+import { createBeamGeometry, createBeamMaterial, createSky, type SkyOptions } from './atmosphere';
+import { bakeGround, type BakeLamp } from './groundBake';
+import { applyGroundShading, type GroundShading } from './groundShading';
+import { applyWeathering } from './weathering';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
 /** Muted container paints (rust, olive, slate). */
@@ -86,6 +90,13 @@ function withColor(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
+/** Lamp heads: height and offset from the post (matches the simulation's light pools). */
+const LAMP_HEAD_Y = 3.9;
+const LAMP_HEAD_DZ = 0.85;
+const LAMP_COLOR = '#ffb36b';
+/** Overall ground wetness (puddles); 0 = dry. */
+const GROUND_WETNESS = 0.9;
+
 /** Water surface height (below the quay). */
 const WATER_Y = -0.35;
 
@@ -133,6 +144,7 @@ export class MissionWorld {
   private readonly routineMarkers = new Map<string, Group>();
   private waterNormal: Texture | null = null;
   private skyMaterial: ShaderMaterial | null = null;
+  private groundShading: GroundShading | null = null;
   private keypadLocked!: Material;
   private keypadOpen!: Material;
 
@@ -192,6 +204,16 @@ export class MissionWorld {
     this.lampLights.forEach((l, i) => (l.visible = i < count));
   }
 
+  /** Without shadow maps the ground uses its baked moon shadows. */
+  setBakedMoonShadows(on: boolean): void {
+    this.groundShading?.setBakedMoonShadows(on);
+  }
+
+  /** Lamp heads in world space (also used for the environment map). */
+  lampHeads(): BakeLamp[] {
+    return this.level.lamps.map((l) => ({ x: l.x, y: LAMP_HEAD_Y, z: l.z + LAMP_HEAD_DZ }));
+  }
+
   dispose(): void {
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
@@ -205,6 +227,8 @@ export class MissionWorld {
     for (const m of materials) m.dispose();
     for (const m of this.extraMaterials) if (!materials.has(m)) m.dispose();
     for (const t of this.ownedTextures) t.dispose();
+    this.groundShading?.dispose();
+    this.groundShading = null;
     this.lights.moon.shadow.map?.dispose();
     this.lights.moon.dispose();
     this.root.removeFromParent();
@@ -281,10 +305,17 @@ export class MissionWorld {
     const pos = g.attributes.position as BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 6, pos.getZ(i) / 6);
     const t = this.textures.asphalt;
-    const ground = new Mesh(
-      g,
-      new MeshStandardMaterial({ name: 'ground', map: t.map, normalMap: t.normal, roughnessMap: t.roughness, roughness: 1, metalness: 0, color: '#8a8b8c' }),
-    );
+    const groundMat = new MeshStandardMaterial({ name: 'ground', map: t.map, normalMap: t.normal, normalScale: new Vector2(0.4, 0.4), roughnessMap: t.roughness, roughness: 1, metalness: 0, color: '#8a8b8c' });
+    // Baked lamp pools, contact occlusion, moon shadows and puddles (realism pass).
+    const area: Rect = { minX: b.minX - 6, minZ: b.minZ - 6, maxX: b.maxX + 6, maxZ: b.maxZ + 6 };
+    const lamps = this.lampHeads();
+    const solids: Solid[] = [
+      ...this.level.obstacles.filter((o) => o.kind !== 'water' && o.kind !== 'fence'),
+      ...(this.level.roofs ?? []).map((r) => ({ ...r, base: r.height - 0.3 })),
+    ];
+    const bake = bakeGround({ area, density: 3, lamps, solids, moonDirection: MOON_DIRECTION });
+    this.groundShading = applyGroundShading(groundMat, { bake, area, lamps, lampColor: LAMP_COLOR, lampIntensity: 7, wetness: GROUND_WETNESS });
+    const ground = new Mesh(g, groundMat);
     ground.receiveShadow = true;
     ground.name = 'Ground';
     this.root.add(ground);
@@ -578,6 +609,20 @@ export class MissionWorld {
       materials[`container${i}`] = std(`container${i}`, { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: c, roughness: 1, metalness: 0.35 });
     });
 
+    // Procedural rust streaks, damp stains and grime (realism pass, shader-only).
+    const weather = (key: string, o: Parameters<typeof applyWeathering>[1]) => {
+      const m = materials[key];
+      if (m instanceof MeshStandardMaterial && groups.has(key)) applyWeathering(m, o);
+    };
+    CONTAINER_TINTS.forEach((_, i) => weather(`container${i}`, { color: '#5b3220', amount: 0.55, grime: 0.6, tier: 2.6, seed: i }));
+    weather('shell', { color: '#4e3a2c', amount: 0.35, grime: 0.7, tier: 6.5, seed: 4 });
+    weather('roof', { color: '#4a3324', amount: 0.4, grime: 0, tier: 50, seed: 5 });
+    weather('bin', { color: '#4f3323', amount: 0.45, grime: 0.5, tier: 1.4, seed: 6 });
+    weather('pipe', { color: '#5a3422', amount: 0.5, grime: 0, tier: 1, seed: 7 });
+    weather('vehicle', { color: '#4a3527', amount: 0.25, grime: 0.8, tier: 3, seed: 8 });
+    weather('concrete', { color: '#3a3b38', amount: 0.4, grime: 0.8, tier: 3, seed: 9 });
+    weather('building', { color: '#34363a', amount: 0.45, grime: 0.8, tier: 3.5, seed: 10 });
+
     for (const [key, list] of groups) {
       const merged = mergeGeometries(list);
       for (const g of list) g.dispose();
@@ -592,20 +637,13 @@ export class MissionWorld {
     }
     for (const [key, m] of Object.entries(materials)) if (!groups.has(key)) m.dispose();
 
-    // Warm light pools under lamps (additive decals; real lights are optional).
+    // Light pools under the lamps are baked into the ground (groundBake.ts).
     const glowTex = this.texture(radialTexture(128, 0, 1));
-    const glowMat = new MeshBasicMaterial({ name: 'lampGlow', map: glowTex, color: '#ffb066', transparent: true, opacity: 0.32, blending: AdditiveBlending, depthWrite: false, fog: true });
-    const glowGeo = new PlaneGeometry(9, 9);
-    glowGeo.rotateX(-Math.PI / 2);
     // Soft beams under the lamp heads and a small halo on each head (subtle; no bloom pass).
     const beamMat = createBeamMaterial('#ffb36b', 0.065, FOG_DENSITY);
     const haloMat = new SpriteMaterial({ name: 'lampHalo', map: glowTex, color: '#ffc58a', transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, fog: true });
     this.extraMaterials.push(haloMat);
     for (const s of glowSpots) {
-      const glow = new Mesh(glowGeo, glowMat);
-      glow.position.set(s.x, 0.02, s.z);
-      glow.renderOrder = 1;
-      this.root.add(glow);
       const beam = new Mesh(createBeamGeometry(s.y), beamMat);
       beam.position.set(s.x, s.y, s.z);
       beam.renderOrder = 3;
@@ -619,8 +657,8 @@ export class MissionWorld {
     }
   }
 
-  private buildSky(): void {
-    const { mesh, material } = createSky({
+  private skyOptions(): SkyOptions {
+    return {
       zenith: SKY_ZENITH,
       horizon: SKY_HORIZON,
       ground: FOG_COLOR,
@@ -628,9 +666,31 @@ export class MissionWorld {
       moonColor: '#e4e8ee',
       moonDirection: MOON_DIRECTION,
       radius: 220,
-    });
+    };
+  }
+
+  private buildSky(): void {
+    const { mesh, material } = createSky(this.skyOptions());
     this.skyMaterial = material;
     this.root.add(mesh);
+  }
+
+  /**
+   * A scene holding only the night sky, for the environment map (reflections
+   * and image-based light). Replaces the studio room used before: metal and
+   * puddles now mirror this sky and moon. The caller disposes it after use.
+   */
+  environmentScene(): { scene: Scene; dispose(): void } {
+    const { mesh, material } = createSky(this.skyOptions());
+    const scene = new Scene();
+    scene.add(mesh);
+    return {
+      scene,
+      dispose: () => {
+        mesh.geometry.dispose();
+        material.dispose();
+      },
+    };
   }
 
   private buildLights(): WorldLights {
@@ -654,8 +714,8 @@ export class MissionWorld {
     this.root.add(moon, moon.target);
 
     for (const l of this.level.lamps) {
-      const p = new PointLight('#ffb36b', 9, 13, 2);
-      p.position.set(l.x, 3.9, l.z + 0.85);
+      const p = new PointLight(LAMP_COLOR, 9, 13, 2);
+      p.position.set(l.x, LAMP_HEAD_Y, l.z + LAMP_HEAD_DZ);
       this.lampLights.push(p);
       this.root.add(p);
     }

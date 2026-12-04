@@ -278,6 +278,40 @@ LOW: ~107 draw calls, ~24k triangles in the opening view, SwiftShader):
   wrapped around the handle, thumb, knuckles, wrist and cuff, for both grips.
 - **Vignette**: CSS only, over the 3D view.
 
+## Realism pass, stage 1 (lighting and materials)
+
+Still no asset files; everything is generated at load time or in shaders.
+
+- **Baked ground lighting** (`groundBake.ts`, pure and unit-tested;
+  `groundShading.ts` reads it): a 3 texels/m RGBA texture per level, built
+  once at load (~75 ms for Low Tide in Node):
+  - R: warm lamp light, occluded by the level's solids (soft lamp shadows);
+  - G: contact occlusion at the foot of walls and props;
+  - B: moon shadows, used only when shadow maps are off (LOW);
+  - A: a smooth wetness field that the shader turns into puddles (dark, flat,
+    glossy) inside damp halos.
+
+  The ground skips the real point lights (they still light walls and
+  figures), so lamp pools look the same, with shadows, on every quality
+  level. Lamp highlights on wet ground are analytic GGX, gated by the bake so
+  they do not leak through walls. The lamp-post's own shadow wedge is left
+  out to match the light meter (`perception.lightAt`). The old additive glow
+  decals are gone.
+- **Night image-based light**: the environment map is a PMREM of the
+  mission's own sky (moon, clouds, horizon glow) instead of the studio
+  room, so metal and puddles mirror the night. The viewmodel uses the same
+  map, brighter, to keep the blade readable.
+- **Post-processing on MEDIUM/HIGH** (`MissionPost.ts`), in linear HDR:
+  world → viewmodel (depth cleared) → bloom with a high threshold (lamp
+  heads, lit windows, the moon) → grade (cool shadows, warm highlights, fine
+  grain; grain frozen with *Reduce motion*) → OutputPass (tone mapping and
+  sRGB once). MSAA ×4 on the HDR buffer. LOW renders straight to the screen
+  as before. The chain is rebuilt after a context loss.
+- **Weathering** (`weathering.ts`): world-space shader noise adds rust
+  streaks and blotches (containers, cladding, roofs, bins, pipes, vehicles),
+  damp stains on concrete and grime near the ground. Stains are rough and
+  non-metallic.
+
 ## Adding a level
 
 1. Create `src/data/missions/<id>.ts` with a `LevelDefinition`. Use `box()`
