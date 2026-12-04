@@ -3,7 +3,9 @@
  * the reflection environment (procedural studio or HDRI), the visible
  * background, direct key/fill/rim lights, fog and contact-shadow strength.
  */
-export type LightingPresetId = 'industrial' | 'technical' | 'cinematic' | 'photo';
+import { HDRIS } from '../data/hdris';
+
+export type LightingPresetId = 'industrial' | 'technical' | 'cinematic' | 'photo' | 'harbour';
 
 /** Emissive panel in the procedural reflection studio (room is 20×10×20, floor at y=-1). */
 export interface StudioPanel {
@@ -159,9 +161,31 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingPresetId, LightingPreset>
     contactShadowOpacity: 0.6,
     shadowOpacity: 0.3,
   },
+  harbour: {
+    id: 'harbour',
+    label: 'Night Harbour',
+    description: 'Reflections from a real night promenade (CC0 HDRI), warm street lamps, low key.',
+    exposure: 1,
+    environmentIntensity: 1.4,
+    hdriPath: HDRIS['blue-lagoon-night'].path,
+    // Fallback studio when the HDRI can't be loaded: dim, sodium-warm panels.
+    studio: {
+      roomColor: '#14171c',
+      roomIntensity: 1,
+      panels: [top('#ffd2a1', 1.6, 6, 3), side(-9.9, 2, '#ffb877', 1.4), side(9.9, -2, '#9fb3d6', 0.8), back('#ffe0b8', 1.2)],
+    },
+    background: { inner: '#14171c', outer: '#07080a' },
+    fog: { color: '#08090b', near: 9, far: 28 },
+    key: { color: '#ffd9ae', intensity: 1.8, azimuth: 0.9, elevation: 0.7 },
+    fill: { color: '#8fa4c8', intensity: 0.35, azimuth: -1.2, elevation: 0.4 },
+    rim: { color: '#ffe3c2', intensity: 1.2, azimuth: 2.7, elevation: 0.45 },
+    ambient: { sky: '#7d8aa3', ground: '#0a0a0b', intensity: 0.12 },
+    contactShadowOpacity: 0.8,
+    shadowOpacity: 0.5,
+  },
 };
 
-export const LIGHTING_PRESET_ORDER: readonly LightingPresetId[] = ['industrial', 'technical', 'cinematic', 'photo'];
+export const LIGHTING_PRESET_ORDER: readonly LightingPresetId[] = ['industrial', 'technical', 'cinematic', 'photo', 'harbour'];
 
 export function isLightingPresetId(value: unknown): value is LightingPresetId {
   return typeof value === 'string' && value in LIGHTING_PRESETS;

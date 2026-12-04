@@ -118,6 +118,27 @@ export interface LevelDefinition {
   intel?: IntelDefinition[];
   exits?: ExitDefinition[];
   roofs?: Solid[];
+  /** Licensed 3D set dressing (presentation only, never collides; see `data/missionProps.ts`). */
+  props?: PropPlacement[];
+  /** Licensed HDRI id (`data/hdris.ts`) for the first-person knife's reflections; presentation only. */
+  reflectionHdri?: string;
+}
+
+/**
+ * A decorative model in a level. `mount` says what holds it, which keeps
+ * dressing out of walkable space (checked by `validatePropPlacements`):
+ *  - `top`: standing on an obstacle, inside its footprint, at its height;
+ *  - `wall`: fixed to the outside face of an obstacle (lamps, rings);
+ *  - `water`: in harbour water (floating, or hung on the quay face).
+ */
+export interface PropPlacement {
+  model: string;
+  x: number;
+  z: number;
+  /** Height of the model's base (m). */
+  y: number;
+  yaw?: number;
+  mount: 'top' | 'wall' | 'water';
 }
 
 /** Helper for authoring: box centred at (cx, cz). */

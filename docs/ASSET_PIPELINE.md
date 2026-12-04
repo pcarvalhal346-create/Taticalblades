@@ -119,3 +119,48 @@ materials whose **name contains** `materialMatch` (`*` = all).
 * Check Meshy's current terms for your plan and record the date checked.
 * No ripped game assets, no recreations of trademarked designs without
   permission; manufacturer names are configurable data only.
+
+## 7. Bundled third-party assets
+
+Every file below comes from [Poly Haven](https://polyhaven.com). Its licence
+page (https://polyhaven.com/license, checked 2026-12-04) says that all of its
+assets are CC0 1.0: public domain, free for commercial use, redistributable,
+with no attribution required. We credit the authors anyway. The source files
+were downloaded from Poly Haven's own API (`api.polyhaven.com`,
+`dl.polyhaven.org`), at 1K, in glTF or HDR form.
+
+Processing (gltf-transform CLI, computer side):
+`optimize --compress meshopt --texture-compress webp`, with textures at 1024
+for the knives and 512 for the props. The props were also simplified
+(`--simplify-ratio 0.35 --simplify-error 0.002`); the knives were not. The
+output uses `EXT_meshopt_compression`, `EXT_texture_webp` and
+`KHR_mesh_quantization`, which `AssetManager` and `MissionProps` decode. The
+HDRI is the unmodified 1K `.hdr`.
+
+| File | Source | Author | Size | Triangles |
+|---|---|---|---|---|
+| `models/knives/fish-knife.glb` | https://polyhaven.com/a/fish_knife | Mateusz Sadek | 493 KB | 2.7k |
+| `models/knives/machete.glb` | https://polyhaven.com/a/machete | Ulan Cabanilla | 495 KB | 3.0k |
+| `models/knives/ornate-medieval-dagger.glb` (with scabbard) | https://polyhaven.com/a/ornate_medieval_dagger | Sofia Pahaoja | 378 KB | 6.3k |
+| `models/props/old-tyre.glb` | https://polyhaven.com/a/old_tyre | MP | 113 KB | 2.0k |
+| `models/props/ocean-buoy.glb` | https://polyhaven.com/a/ocean_buoy | Mateusz Sadek | 185 KB | 4.3k |
+| `models/props/lifebuoy.glb` | https://polyhaven.com/a/lifebuoy | Hank Kaamura | 147 KB | 3.8k |
+| `models/props/metal-jerrycan-green.glb` | https://polyhaven.com/a/metal_jerrycan_green | Ulan Cabanilla | 154 KB | 3.4k |
+| `models/props/propane-tank.glb` | https://polyhaven.com/a/propane_tank | Slinc | 105 KB | 3.1k |
+| `models/props/plastic-crate-02.glb` | https://polyhaven.com/a/plastic_crate_02 | Fabi_G | 109 KB | 2.5k |
+| `models/props/industrial-wall-lamp.glb` | https://polyhaven.com/a/industrial_wall_lamp | Kuutti Siitonen | 166 KB | 3.5k |
+| `hdri/blue-lagoon-night.hdr` (1024×512) | https://polyhaven.com/a/blue_lagoon_night | Greg Zaal | 1.6 MB | — |
+
+Where each one is recorded in code:
+
+- **Knives:** `public/assets/manifest.json`. Each entry is `licensed`, with
+  its author, source URL, licence text and attribution.
+- **Props:** `src/data/missionProps.ts` (`PROP_MODELS`).
+- **HDRIs:** `src/data/hdris.ts`.
+
+`tests/missionProps.test.ts` checks that every file listed in those records
+is bundled, is CC0 and has an https source.
+
+The knives are display pieces in the workshop. They are not mission
+viewmodels: the first-person blades stay procedural, because each one has its
+own moveset and grip data.

@@ -1,4 +1,6 @@
-import { Mesh, PerspectiveCamera, PMREMGenerator, Scene, Vector2, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { EquirectangularReflectionMapping, Mesh, PerspectiveCamera, PMREMGenerator, Scene, Vector2, type DataTexture, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { hdriById } from '../../data/hdris';
 import { clamp } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
 import { MissionSimulation, type MissionEvent, type PlayerControl } from '../../game/mission/MissionSimulation';
@@ -9,6 +11,7 @@ import type { GameScene } from '../GameScene';
 import type { SoundSources } from '../../audio/MissionAudio';
 import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
+import { MissionProps } from './MissionProps';
 import { ThrowEffects } from './ThrowEffects';
 import { MissionPost, type MissionPostOptions } from './MissionPost';
 import { MissionWorld } from './MissionWorld';
@@ -86,6 +89,8 @@ const FOCUS_ZOOM = 0.86;
 /** Night-sky environment strength (the sky itself is dark; this mostly drives reflections). */
 const ENV_INTENSITY = 1.0;
 const VIEWMODEL_ENV_INTENSITY = 8;
+/** The HDRI is a real exposure (street lamps are bright); scaled to sit with the night world. */
+const VIEWMODEL_HDRI_INTENSITY = 0.35;
 
 /**
  * First-person stealth mission scene (Phases M1–M4). Owns a MissionSimulation and
@@ -109,7 +114,12 @@ export class MissionScene implements GameScene {
   private readonly viewmodel: Viewmodel;
   private readonly effects = new ImpactEffects();
   private readonly throwFx: ThrowEffects;
+  private readonly props: MissionProps;
   private envTarget: WebGLRenderTarget | null = null;
+  /** Licensed night HDRI for the knife's reflections; the CPU copy survives a context loss. */
+  private hdriSource: DataTexture | null = null;
+  private hdriTarget: WebGLRenderTarget | null = null;
+  private disposed = false;
   /** MEDIUM/HIGH post-processing; built lazily, null on LOW. */
   private post: MissionPost | null = null;
   private postOptions: MissionPostOptions | null = null;
@@ -173,7 +183,14 @@ export class MissionScene implements GameScene {
       return c;
     });
     this.scene.add(this.effects.points, this.throwFx.root);
+    // Licensed set dressing streams in after the level is up (decor only).
+    this.props = new MissionProps(level.props ?? [], import.meta.env.BASE_URL, () => {
+      this.settleFrames = Math.max(this.settleFrames, 2);
+    });
+    this.scene.add(this.props.root);
+    void this.props.load();
     this.buildEnvironment();
+    void this.loadReflectionHdri(level.reflectionHdri);
     this.syncCamera(0, 0);
   }
 
@@ -266,6 +283,7 @@ export class MissionScene implements GameScene {
     }
     this.effects.update(dt);
     this.throwFx.update(dt, sim.projectiles, visual.reduceMotion);
+    this.props.update(sim.stats.time, this.camera, visual.reduceMotion);
     const doorMoving = this.world.update(running ? delta : 0, sim.stats.time, sim, visual.reduceMotion);
     this.world.extractionMaterial.opacity = sim.targetDown ? 0.75 + Math.sin(sim.stats.time * 3) * 0.2 : 0.3;
     const realDt = running ? delta : 0;
@@ -345,6 +363,8 @@ export class MissionScene implements GameScene {
     this.post = null;
     this.envTarget?.dispose();
     this.envTarget = null;
+    this.hdriTarget?.dispose();
+    this.hdriTarget = null;
     this.buildEnvironment();
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -355,10 +375,16 @@ export class MissionScene implements GameScene {
     this.kit.dispose();
     this.effects.dispose();
     this.throwFx.dispose();
+    this.props.dispose();
     this.viewmodel.dispose();
     this.world.dispose();
     this.envTarget?.dispose();
     this.envTarget = null;
+    this.hdriTarget?.dispose();
+    this.hdriTarget = null;
+    this.hdriSource?.dispose();
+    this.hdriSource = null;
+    this.disposed = true;
     this.post?.dispose();
     this.post = null;
     this.scene.environment = null;
@@ -373,7 +399,37 @@ export class MissionScene implements GameScene {
     pmrem.dispose();
     this.scene.environment = this.envTarget.texture;
     this.scene.environmentIntensity = ENV_INTENSITY;
-    this.viewmodel.setEnvironment(this.envTarget.texture, VIEWMODEL_ENV_INTENSITY);
+    this.applyViewmodelEnvironment();
+  }
+
+  /** The knife reflects the licensed HDRI when it is ready, else the procedural night sky. */
+  private applyViewmodelEnvironment(): void {
+    if (this.hdriSource && !this.hdriTarget) {
+      const pmrem = new PMREMGenerator(this.renderer);
+      this.hdriTarget = pmrem.fromEquirectangular(this.hdriSource);
+      pmrem.dispose();
+      this.hdriSource.dispose(); // GPU copy only; the pixels stay for a context restore
+    }
+    if (this.hdriTarget) this.viewmodel.setEnvironment(this.hdriTarget.texture, VIEWMODEL_HDRI_INTENSITY);
+    else if (this.envTarget) this.viewmodel.setEnvironment(this.envTarget.texture, VIEWMODEL_ENV_INTENSITY);
+  }
+
+  private async loadReflectionHdri(id: string | undefined): Promise<void> {
+    const hdri = hdriById(id);
+    if (!hdri) return;
+    try {
+      const texture = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}${hdri.path}`);
+      if (this.disposed) {
+        texture.dispose();
+        return;
+      }
+      texture.mapping = EquirectangularReflectionMapping;
+      this.hdriSource = texture;
+      this.applyViewmodelEnvironment();
+      this.settleFrames = Math.max(this.settleFrames, 2);
+    } catch (error) {
+      console.warn(`[Mission] reflection HDRI "${hdri.path}" unavailable, keeping the procedural sky`, error);
+    }
   }
 
   private handleEvent(e: MissionEvent, visual: MissionVisualSettings): void {

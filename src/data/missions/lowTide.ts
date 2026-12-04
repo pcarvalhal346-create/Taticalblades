@@ -1,4 +1,4 @@
-import { box, pipeRack, span, type LevelDefinition, type Obstacle } from '../../game/mission/level';
+import { box, pipeRack, span, type LevelDefinition, type Obstacle, type PropPlacement } from '../../game/mission/level';
 
 /** Facing helpers (yaw): north = −Z. */
 const N = 0;
@@ -13,6 +13,39 @@ const LAMPS = [
   { x: 22, z: -15 }, // container yard
   { x: 0, z: 15 }, // quay
   { x: 14.6, z: 16.2 }, // pier head
+];
+
+/** Harbour water surface height (MissionWorld's water plane). */
+const WATER = -0.35;
+
+/** Licensed set dressing (Poly Haven, CC0): fenders, buoys, wall lamps, clutter on crates. */
+const PROPS: PropPlacement[] = [
+  // Tyre fenders hung on the quay face between the bollards, and along the pier.
+  ...[-29, -19, -9, 1, 11, 30].map((x): PropPlacement => ({ model: 'old-tyre', x, z: 18.1, y: -0.38, mount: 'water' })),
+  { model: 'old-tyre', x: 15.9, z: 23, y: -0.38, yaw: W, mount: 'water' },
+  { model: 'old-tyre', x: 15.9, z: 28, y: -0.38, yaw: W, mount: 'water' },
+  { model: 'old-tyre', x: 20.1, z: 24, y: -0.38, yaw: E, mount: 'water' },
+  // Channel buoys, riding low in the water.
+  { model: 'ocean-buoy', x: -20, z: 26.5, y: WATER - 0.6, yaw: 0.4, mount: 'water' },
+  { model: 'ocean-buoy', x: 32, z: 28.5, y: WATER - 0.6, yaw: -0.9, mount: 'water' },
+  // Life rings on the quay lamp posts, facing the water.
+  { model: 'lifebuoy', x: 0, z: 15.24, y: 1.0, mount: 'wall' },
+  { model: 'lifebuoy', x: 14.6, z: 16.44, y: 1.0, mount: 'wall' },
+  // Caged lamps over the warehouse openings and on the site office (glow only; lighting stays the lamp posts').
+  { model: 'industrial-wall-lamp', x: -18.75, z: -14.29, y: 2.6, yaw: S, mount: 'wall' },
+  { model: 'industrial-wall-lamp', x: -12.6, z: 4.29, y: 2.6, mount: 'wall' },
+  { model: 'industrial-wall-lamp', x: -5.71, z: -6.6, y: 2.6, yaw: W, mount: 'wall' },
+  { model: 'industrial-wall-lamp', x: 9, z: -20.91, y: 3.0, mount: 'wall' },
+  { model: 'industrial-wall-lamp', x: 19, z: -20.91, y: 3.0, mount: 'wall' },
+  // Clutter left on the crates.
+  { model: 'metal-jerrycan-green', x: -3.25, z: 11.85, y: 1, yaw: 0.3, mount: 'top' },
+  { model: 'plastic-crate-02', x: 7.4, z: 10.4, y: 1, yaw: 0.1, mount: 'top' },
+  { model: 'propane-tank', x: 8.6, z: 10.6, y: 1, mount: 'top' },
+  { model: 'metal-jerrycan-green', x: -21.6, z: 11.4, y: 1, yaw: -0.2, mount: 'top' },
+  { model: 'metal-jerrycan-green', x: -21.15, z: 11.6, y: 1, yaw: 0.15, mount: 'top' },
+  { model: 'propane-tank', x: 4.3, z: -15.6, y: 1.1, mount: 'top' },
+  { model: 'plastic-crate-02', x: 4.75, z: -15.3, y: 1.1, yaw: -0.3, mount: 'top' },
+  { model: 'metal-jerrycan-green', x: 29.7, z: -7.1, y: 1, yaw: 1.2, mount: 'top' },
 ];
 
 /** Walk-in warehouse: cladded shell with three openings, racks inside, roofed. */
@@ -200,4 +233,6 @@ export const LOW_TIDE: LevelDefinition = {
     },
   ],
   roofs: [{ minX: -26.2, minZ: -14.2, maxX: -5.8, maxZ: 4.2, height: 6.8 }],
+  props: PROPS,
+  reflectionHdri: 'blue-lagoon-night',
 };
