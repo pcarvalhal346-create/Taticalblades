@@ -1,3 +1,4 @@
+import { AudioEngine } from './audio/AudioEngine';
 import './styles/main.css';
 import { EventBus } from './core/EventBus';
 import type { AppError, GameEvents } from './core/GameEvents';
@@ -52,9 +53,14 @@ import { CollectionsScreen } from './ui/screens/CollectionsScreen';
 import { ProfileScreen } from './ui/screens/ProfileScreen';
 import { DevCatalogScreen } from './ui/screens/DevCatalogScreen';
 import { openBladeDetail, openItemDetail } from './ui/screens/details';
+import { MissionsScreen } from './ui/screens/MissionsScreen';
+import { MissionRunner } from './systems/MissionRunner';
+import { MISSIONS, missionById } from './data/missions';
+import { KNIVES } from './data/knives';
+import { missionFinishes } from './game/Armoury';
 
-const VERSION = `v${__APP_VERSION__} · Phase 03`;
-const SCREEN_SECTIONS: NavSection[] = ['home', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
+const VERSION = `v${__APP_VERSION__} · Phase M5`;
+const SCREEN_SECTIONS: NavSection[] = ['home', 'missions', 'catalog', 'inventory', 'collections', 'profile', 'dev'];
 
 /** IndexedDB must never block start-up: give up after a few seconds. */
 async function openDatabase(): Promise<Database | null> {
@@ -172,7 +178,11 @@ async function boot(): Promise<void> {
     toasts.show('Saved progress could not be read; playing without saving.', 'error');
   }
   if (loaded.recoveredFrom) toasts.show(`Saved data was unreadable and a new profile was started. ${loaded.recoveredFrom}`, 'error', 9000);
-  const session = new GameSession(registry, loaded.save, bus, saves);
+  const session = new GameSession(registry, loaded.save, bus, saves, {
+    knives: KNIVES,
+    finishes: missionFinishes(VARIANTS),
+    missions: MISSIONS.map((m) => ({ id: m.id, name: m.name, intel: m.intel?.length ?? 0 })),
+  });
   const rebuild = async () => {
     registry = await buildRegistry();
     session.setRegistry(registry);
@@ -231,8 +241,40 @@ async function boot(): Promise<void> {
     isDeveloper: () => settings.get().developerMode,
   };
 
+  // ---- Operations (missions share the engine; the bench stays alive meanwhile)
+  // One audio context for the app, created on the first gesture that needs it.
+  const audio = new AudioEngine();
+  const syncVolumes = () => audio.setVolumes(settings.get().soundVolume, settings.get().ambienceVolume);
+  syncVolumes();
+  settings.subscribe(syncVolumes);
+  const missions = new MissionRunner({
+    engine,
+    audio,
+    bus,
+    settings,
+    session,
+    quality,
+    fullscreen,
+    host: shell.root,
+    restoreScene: () => inspection,
+    onExit: () => navigate('missions'),
+  });
+  const playMission = (id: string) => {
+    const level = missionById(id);
+    if (!level) return toasts.show('This mission is not available.', 'error');
+    navigate('play');
+    missions.start(level);
+  };
+
   const screens: Partial<Record<NavSection, Screen>> = {
     home: new HomeScreen(ctx),
+    missions: new MissionsScreen({
+      missions: MISSIONS,
+      session,
+      play: playMission,
+      toast: (message, tone) => toasts.show(message, tone),
+      isDeveloper: () => settings.get().developerMode,
+    }),
     catalog: new CatalogScreen(ctx),
     inventory: new InventoryScreen(ctx),
     collections: new CollectionsScreen(ctx),
@@ -368,8 +410,9 @@ async function boot(): Promise<void> {
       });
     }
     if (section === 'dev' && !settings.get().developerMode) section = 'home';
+    if (section !== 'play' && missions.active) missions.stop();
     shell.setActiveSection(section);
-    if (section === 'inspect') {
+    if (section === 'inspect' || section === 'play') {
       engine.loop.resume('screen');
       recordIfVisible();
     } else engine.loop.suspend('screen');
@@ -389,7 +432,8 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('popstate', () => {
     const section = location.hash.replace('#/', '') as NavSection;
-    navigate([...SCREEN_SECTIONS, 'inspect'].includes(section) ? section : 'home', false);
+    // A mission is never resumed from history: '#/play' leads to the list.
+    navigate(section === 'play' ? 'missions' : [...SCREEN_SECTIONS, 'inspect'].includes(section) ? section : 'home', false);
   });
 
   // ---- Inspection panels (Phase 02)
@@ -723,12 +767,12 @@ async function boot(): Promise<void> {
 
   // ---- Start
   const initial = location.hash.replace('#/', '') as NavSection;
-  navigate([...SCREEN_SECTIONS, 'inspect'].includes(initial) ? initial : 'home', false);
+  navigate(initial === 'play' ? 'missions' : [...SCREEN_SECTIONS, 'inspect'].includes(initial) ? initial : 'home', false);
   await ctl.showDemo();
   if (!session.profile.onboardingDone) runOnboarding(ctx, () => navigate('inspect'));
 
   if (import.meta.env.DEV || settings.get().developerMode) {
-    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
+    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, missions, audio, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
   }
 }
 

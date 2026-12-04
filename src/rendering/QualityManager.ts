@@ -2,7 +2,7 @@ import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/GameEvents';
 import type { SettingsStore } from '../state/SettingsStore';
 
-export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 
 export interface QualityPreset {
   level: QualityLevel;
@@ -83,7 +83,27 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     contactShadowSize: 1024,
     proceduralTextureSize: 512,
   },
+  ultra: {
+    level: 'ultra',
+    label: 'Ultra',
+    description: 'Desktop GPUs: largest shadow maps, screen-space ambient occlusion in missions, sharpest reflections.',
+    pixelRatioCap: 2,
+    renderScale: 1,
+    antialias: true,
+    shadows: true,
+    shadowMapSize: 4096,
+    shadowRadius: 8,
+    environmentIntensity: 1,
+    anisotropy: 16,
+    rimIntensity: 1.15,
+    environmentSize: 1024,
+    contactShadowSize: 1024,
+    proceduralTextureSize: 1024,
+  },
 };
+
+/** Levels in ascending cost. */
+export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
 export interface DeviceHints {
   coarsePointer: boolean;

@@ -25,9 +25,14 @@ a clear "close other tabs" message.
 
 `src/state/SaveGame.ts`:
 
-* `SAVE_VERSION` (currently 2). `SAVE_MIGRATIONS[v]` upgrades v → v+1.
+* `SAVE_VERSION` (currently 3). `SAVE_MIGRATIONS[v]` upgrades v → v+1.
   v1→v2 rebuilds the reward ledger from past first-inspections so those rewards
-  can never be granted twice.
+  can never be granted twice. v2→v3 (Phase M5) adds `profile.armoury`
+  (credits 0, the issued karambit, no finishes, karambit equipped) and
+  `profile.missions` (empty records).
+* `sanitizeArmoury()` keeps credits ≥ 0, always includes issued knives,
+  accepts only id-shaped knife/finish ids; `sanitizeMissionRecords()` drops
+  records without a valid mission id, duplicates and unknown ranks.
 * `parseSave()` migrates, then sanitises field by field: unknown values fall
   back to defaults, invalid inventory items are dropped (never guessed),
   duplicates removed.

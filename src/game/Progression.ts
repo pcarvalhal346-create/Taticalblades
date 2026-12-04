@@ -42,18 +42,23 @@ export function levelProgress(xp: number): { level: number; current: number; nex
 export interface GrantResult {
   granted: boolean;
   xp: number;
+  credits: number;
   levelBefore: number;
   levelAfter: number;
 }
 
 /**
- * Idempotent XP grant: each reward has a stable key stored in the profile's
+ * Idempotent grant: each reward has a stable key stored in the profile's
  * ledger, so reloads, retries and rapid clicks can never award it twice.
+ * Phase M5: a reward may also pay fictional credits (same ledger key).
  */
-export function grantReward(profile: PlayerProfile, key: string, xp: number): GrantResult {
+export function grantReward(profile: PlayerProfile, key: string, xp: number, credits = 0): GrantResult {
   const levelBefore = levelForXp(profile.xp);
-  if (profile.rewardLedger.includes(key) || xp <= 0) return { granted: false, xp: 0, levelBefore, levelAfter: levelBefore };
+  const x = Math.max(0, Math.floor(xp));
+  const c = Math.max(0, Math.floor(credits));
+  if (profile.rewardLedger.includes(key) || (x <= 0 && c <= 0)) return { granted: false, xp: 0, credits: 0, levelBefore, levelAfter: levelBefore };
   profile.rewardLedger.push(key);
-  profile.xp += xp;
-  return { granted: true, xp, levelBefore, levelAfter: levelForXp(profile.xp) };
+  profile.xp += x;
+  profile.armoury.credits += c;
+  return { granted: true, xp: x, credits: c, levelBefore, levelAfter: levelForXp(profile.xp) };
 }

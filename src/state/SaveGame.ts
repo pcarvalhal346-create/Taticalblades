@@ -1,8 +1,10 @@
 import { SURFACE_CONDITIONS, type SurfaceConditionId } from '../materials/SurfaceCondition';
-import type { ItemInstance, PlayerProfile, SaveGame } from '../game/types';
+import type { ArmouryState, ItemInstance, MissionRecord, MissionRecordRank, PlayerProfile, SaveGame } from '../game/types';
+import { createArmoury } from '../game/Armoury';
+import { KNIVES } from '../data/knives';
 
 /** Current save-game schema version. Bump + add a migration for any shape change. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const BACKUP_SCHEMA = 'tactical-blades.backup';
 export const BACKUP_VERSION = 1;
 
@@ -25,6 +27,8 @@ export function createProfile(now = new Date(), displayName = 'Collector'): Play
     photosCaptured: 0,
     onboardingDone: false,
     preferences: { catalogView: 'grid', hideUnavailable: false },
+    armoury: createArmoury(KNIVES),
+    missions: [],
   };
 }
 
@@ -36,6 +40,69 @@ const strList = (v: unknown, max = 10_000) => (Array.isArray(v) ? [...new Set(v.
 const iso = (v: unknown, fallback: string) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : fallback);
 const CONDITIONS = new Set<string>(SURFACE_CONDITIONS.map((c) => c.id));
 const SOURCES = new Set(['starter', 'catalog-claim', 'import', 'developer', 'restored-backup']);
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const idList = (v: unknown, max = 200) => strList(v, max).filter((id) => ID_RE.test(id));
+const RANKS = new Set<string>(['professional', 'shadow', 'ghost']);
+const recordRank = (v: unknown): MissionRecordRank | null => (typeof v === 'string' && RANKS.has(v) ? (v as MissionRecordRank) : null);
+
+/** Phase M5 armoury: unknown shapes fall back to a fresh armoury; starter knives are always owned. */
+export function sanitizeArmoury(raw: unknown): ArmouryState {
+  const base = createArmoury(KNIVES);
+  if (!isObj(raw)) return base;
+  const finishes: Record<string, string | null> = {};
+  if (isObj(raw.knifeFinish)) {
+    for (const [k, v] of Object.entries(raw.knifeFinish).slice(0, 200)) {
+      if (ID_RE.test(k)) finishes[k] = typeof v === 'string' && ID_RE.test(v) ? v : null;
+    }
+  }
+  const loadout = isObj(raw.loadout) ? raw.loadout : {};
+  return {
+    credits: Math.floor(Math.min(num(raw.credits), 10_000_000)),
+    ownedKnifeIds: [...new Set([...base.ownedKnifeIds, ...idList(raw.ownedKnifeIds)])],
+    ownedFinishIds: idList(raw.ownedFinishIds),
+    knifeFinish: finishes,
+    loadout: {
+      knifeId: typeof loadout.knifeId === 'string' && ID_RE.test(loadout.knifeId) ? loadout.knifeId : base.loadout.knifeId,
+      instanceId: typeof loadout.instanceId === 'string' ? loadout.instanceId.slice(0, 80) : null,
+    },
+  };
+}
+
+/** Phase M5 mission records; invalid entries are dropped, duplicates keep the first. */
+export function sanitizeMissionRecords(raw: unknown, fallbackDate: string): MissionRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MissionRecord[] = [];
+  const seen = new Set<string>();
+  for (const r of raw.slice(0, 500)) {
+    if (!isObj(r) || typeof r.missionId !== 'string' || !ID_RE.test(r.missionId) || seen.has(r.missionId)) continue;
+    seen.add(r.missionId);
+    const last = isObj(r.lastResult) ? r.lastResult : null;
+    const lastRank = last ? recordRank(last.rank) : null;
+    const lastOutcome = last?.outcome === 'complete' && lastRank ? 'complete' : 'failed';
+    out.push({
+      missionId: r.missionId,
+      attempts: Math.floor(num(r.attempts)),
+      completions: Math.floor(num(r.completions)),
+      failures: Math.floor(num(r.failures)),
+      bestRank: recordRank(r.bestRank),
+      bestScore: Math.floor(num(r.bestScore)),
+      bestTime: typeof r.bestTime === 'number' && Number.isFinite(r.bestTime) && r.bestTime >= 0 ? r.bestTime : null,
+      intelFound: idList(r.intelFound),
+      lastPlayedAt: typeof r.lastPlayedAt === 'string' && !Number.isNaN(Date.parse(r.lastPlayedAt)) ? r.lastPlayedAt : null,
+      lastResult: last
+        ? {
+            outcome: lastOutcome,
+            rank: lastOutcome === 'complete' && lastRank ? lastRank : 'compromised',
+            score: Math.floor(num(last.score)),
+            time: num(last.time),
+            knifeId: str(last.knifeId, '', 80),
+            at: iso(last.at, fallbackDate),
+          }
+        : null,
+    });
+  }
+  return out;
+}
 
 export class SaveValidationError extends Error {}
 
@@ -68,6 +135,8 @@ export function sanitizeProfile(raw: unknown, now = new Date()): PlayerProfile {
       catalogView: prefs.catalogView === 'list' ? 'list' : 'grid',
       hideUnavailable: prefs.hideUnavailable === true,
     },
+    armoury: sanitizeArmoury(raw.armoury),
+    missions: sanitizeMissionRecords(raw.missions, base.createdAt),
   };
 }
 
@@ -104,6 +173,13 @@ export const SAVE_MIGRATIONS: Record<number, (save: Raw) => Raw> = {
     profile.presentationModesUsed ??= [];
     profile.photosCaptured ??= 0;
     return { ...save, profile, version: 2 };
+  },
+  /** Phase M5: add the armoury (starter knives, no credits) and empty mission records. */
+  2: (save) => {
+    const profile = isObj(save.profile) ? { ...save.profile } : {};
+    profile.armoury ??= createArmoury(KNIVES);
+    profile.missions ??= [];
+    return { ...save, profile, version: 3 };
   },
 };
 

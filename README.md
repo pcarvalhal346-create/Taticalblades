@@ -1,10 +1,34 @@
-# TACTICAL BLADES — Workshop Simulator
+# TACTICAL BLADES
 
-Browser-based 3D knife inspection and collection simulator (single-player,
-non-combat). Built with Three.js, TypeScript and Vite; runs on any static host
-and targets mid-range smartphones first.
+Browser-based, single-player first-person stealth game built around knives,
+with a workshop/collection hub for inspecting and customising them. Built
+with Three.js, TypeScript and Vite; runs on any static host and targets
+mid-range smartphones first.
 
-**Current state: Phase 03 — catalog, inventory & collection system.**
+**Current state: Operations Phase M5 — link to the workshop.**
+The *Operations* tab now has an **armoury**: earn fictional credits and XP
+from missions (first completion, Shadow/Ghost ranks, extracted intel, field
+pay — each reward paid once), requisition knives and finishes, or carry an
+owned inventory item of a linked category into a mission with its name and
+finish. Mission results (best rank, score, fastest time, intel) are saved.
+
+*Operations* tab: **Low Tide**, a night mission at a harbour depot — learn the
+target's routine from intel, get past its escort, and choose a route (the lit
+yard, a locked warehouse, or crawling under a pipe rack). Also the grey-box
+test compound. Pick a knife (karambit, tanto, tracker, trench knife; each
+with its own moves, tempo, reach and noise): patrolling guards, view cones,
+detection, noise, body discovery and a target; touch joystick and look
+controls (keyboard/mouse on desktop).
+Close in and open **Focus** (time slows) to choose a move by zone and outcome:
+eliminate, neutralise or — face to face with an armed guard — disarm.
+Stay in the shadows, throw bolts to draw guards away, carry and hide bodies
+(downed guards still miss their radio check-ins) and manage the caution and
+alert phases; when spotted, a slowed counter window lets you silence the
+guard before the alarm. Ranks and results. Figures and knife models are
+placeholders. See
+[`docs/MISSION_SYSTEM.md`](docs/MISSION_SYSTEM.md).
+
+Workshop track — Phase 03: catalog, inventory & collection system.
 Home, searchable catalog with encyclopedia, persistent inventory of individual
 items, collections, XP/levels and achievements, local profile with backups,
 and a developer catalog manager — on top of the Phase 02 studio renderer,
@@ -96,6 +120,7 @@ catalog manager and export a manifest: [`docs/CATALOG_MANAGEMENT.md`](docs/CATAL
 
 | Section | What it does |
 | --- | --- |
+| OPERATIONS | Armoury, saved results and stealth missions (Phases M1–M5) |
 | HOME | Level/XP, continue inspection, featured model, recent items, collection progress, achievements |
 | CATALOG | Search (name/maker/`#tag`), filters, sorting, grid/list, entry detail & encyclopedia, add to inventory |
 | INSPECT | 3D bench: lighting, materials, surface, photo mode, import |

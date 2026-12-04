@@ -1,5 +1,69 @@
 {
   "schema": "tactical-blades.asset-manifest",
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "fish-knife",
+      "displayName": "Fish Knife",
+      "manufacturer": "Unbranded (Poly Haven model)",
+      "category": "survival-knife",
+      "description": "Free 3D model from the Poly Haven library, released into the public domain (CC0). Display piece for the workshop.",
+      "modelPath": "assets/models/knives/fish-knife.glb",
+      "thumbnailPath": null,
+      "cosmeticVariants": [],
+      "rarity": "standard",
+      "assetAuthor": "Mateusz Sadek (Poly Haven)",
+      "sourceURL": "https://polyhaven.com/a/fish_knife",
+      "license": "CC0 1.0 Universal (public domain dedication), per https://polyhaven.com/license (checked 2026-12-04)",
+      "attribution": "Fish Knife by Mateusz Sadek, Poly Haven, CC0",
+      "assetStatus": "licensed",
+      "presentation": {
+        "autoOrient": true,
+        "lightingPreset": "industrial",
+        "mode": "bench"
+      }
+    },
+    {
+      "id": "machete",
+      "displayName": "Machete",
+      "manufacturer": "Unbranded (Poly Haven model)",
+      "category": "survival-knife",
+      "description": "Free 3D model from the Poly Haven library, released into the public domain (CC0). Display piece for the workshop.",
+      "modelPath": "assets/models/knives/machete.glb",
+      "thumbnailPath": null,
+      "cosmeticVariants": [],
+      "rarity": "standard",
+      "assetAuthor": "Ulan Cabanilla (Poly Haven)",
+      "sourceURL": "https://polyhaven.com/a/machete",
+      "license": "CC0 1.0 Universal (public domain dedication), per https://polyhaven.com/license (checked 2026-12-04)",
+      "attribution": "Machete by Ulan Cabanilla, Poly Haven, CC0",
+      "assetStatus": "licensed",
+      "presentation": {
+        "autoOrient": true,
+        "lightingPreset": "industrial",
+        "mode": "bench"
+      }
+    },
+    {
+      "id": "ornate-medieval-dagger",
+      "displayName": "Ornate Medieval Dagger",
+      "manufacturer": "Unbranded (Poly Haven model)",
+      "category": "historical-military-knife",
+      "description": "Free 3D model from the Poly Haven library, released into the public domain (CC0). Display piece for the workshop.",
+      "modelPath": "assets/models/knives/ornate-medieval-dagger.glb",
+      "thumbnailPath": null,
+      "cosmeticVariants": [],
+      "rarity": "standard",
+      "assetAuthor": "Sofia Pahaoja (Poly Haven)",
+      "sourceURL": "https://polyhaven.com/a/ornate_medieval_dagger",
+      "license": "CC0 1.0 Universal (public domain dedication), per https://polyhaven.com/license (checked 2026-12-04)",
+      "attribution": "Ornate Medieval Dagger by Sofia Pahaoja, Poly Haven, CC0",
+      "assetStatus": "licensed",
+      "presentation": {
+        "autoOrient": true,
+        "lightingPreset": "industrial",
+        "mode": "bench"
+      }
+    }
+  ]
 }

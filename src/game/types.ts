@@ -203,6 +203,43 @@ export interface PlayerPreferences {
   hideUnavailable: boolean;
 }
 
+/** Ranks a completed mission can earn (failed runs are never recorded as a best). */
+export type MissionRecordRank = 'professional' | 'shadow' | 'ghost';
+
+/** Phase M5: the player's saved results for one mission. */
+export interface MissionRecord {
+  missionId: string;
+  /** Deployments started (the briefing's Deploy). */
+  attempts: number;
+  completions: number;
+  failures: number;
+  bestRank: MissionRecordRank | null;
+  bestScore: number;
+  /** Fastest completed run, seconds. */
+  bestTime: number | null;
+  /** Intel ids ever extracted with (completed runs only). */
+  intelFound: string[];
+  lastPlayedAt: string | null;
+  lastResult: { outcome: 'complete' | 'failed'; rank: MissionRecordRank | 'compromised'; score: number; time: number; knifeId: string; at: string } | null;
+}
+
+/**
+ * Phase M5: mission equipment. Credits are a fictional in-game currency
+ * earned only by playing (no real money). Knives owned here are mission
+ * knife types; an inventory item of a linked catalog category also issues
+ * its knife type (see game/Armoury.ts).
+ */
+export interface ArmouryState {
+  credits: number;
+  ownedKnifeIds: string[];
+  /** Mission finishes bought with credits. */
+  ownedFinishIds: string[];
+  /** Chosen finish per knife id (null = factory placeholder colours). */
+  knifeFinish: Record<string, string | null>;
+  /** Equipped knife; instanceId carries an inventory item's name and finish. */
+  loadout: { knifeId: string; instanceId: string | null };
+}
+
 export interface PlayerProfile {
   displayName: string;
   xp: number;
@@ -223,6 +260,10 @@ export interface PlayerProfile {
   photosCaptured: number;
   onboardingDone: boolean;
   preferences: PlayerPreferences;
+  /** Phase M5 (save v3). */
+  armoury: ArmouryState;
+  /** Phase M5 (save v3): one record per mission played. */
+  missions: MissionRecord[];
 }
 
 export interface SaveGame {

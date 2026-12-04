@@ -57,10 +57,16 @@ export class Engine {
     return this.activeScene;
   }
 
-  /** Swap the hosted scene, disposing the previous one. */
-  setScene(scene: GameScene): void {
-    this.activeScene?.dispose();
+  /**
+   * Swap the hosted scene. The previous scene is disposed unless
+   * `disposePrevious` is false (e.g. the inspection bench stays alive while
+   * a mission runs, and is hosted again afterwards).
+   */
+  setScene(scene: GameScene, options: { disposePrevious?: boolean } = {}): void {
+    if (scene === this.activeScene) return;
+    if (options.disposePrevious !== false) this.activeScene?.dispose();
     this.activeScene = scene;
+    scene.activate?.();
     const { width, height } = this.renderer.size;
     scene.resize(width, height);
     scene.applyQuality(this.options.quality.preset);
@@ -80,7 +86,7 @@ export class Engine {
     const scene = this.activeScene;
     if (!scene || this.renderer.isContextLost) return;
     scene.update(0, 0);
-    this.renderer.render(scene.scene, scene.camera);
+    this.draw(scene);
   }
 
   dispose(): void {
@@ -90,6 +96,12 @@ export class Engine {
     this.activeScene?.dispose();
     this.activeScene = null;
     this.renderer.dispose();
+  }
+
+  private draw(scene: GameScene): void {
+    if (scene.renderFrame) {
+      if (!this.renderer.isContextLost) scene.renderFrame(this.renderer.three);
+    } else this.renderer.render(scene.scene, scene.camera);
   }
 
   private applyQuality(): void {
@@ -105,7 +117,7 @@ export class Engine {
     if (!scene || this.renderer.isContextLost) return false;
     const start = performance.now();
     const changing = scene.update(delta, elapsed);
-    this.renderer.render(scene.scene, scene.camera);
+    this.draw(scene);
     this.monitor.record(performance.now() - start);
     return changing;
   };

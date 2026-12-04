@@ -1,6 +1,6 @@
-import { QUALITY_PRESETS, type QualityLevel, type QualityManager } from '../rendering/QualityManager';
+import { QUALITY_LEVELS, QUALITY_PRESETS, type QualityManager } from '../rendering/QualityManager';
 import type { SettingsStore } from '../state/SettingsStore';
-import { el, formatBytes } from './dom';
+import { el, formatBytes, rangeField } from './dom';
 
 export interface SettingsEnvironmentInfo {
   version: string;
@@ -20,7 +20,7 @@ export function buildSettingsContent(
   rerender: () => void,
 ): HTMLElement {
   const s = settings.get();
-  const levels: QualityLevel[] = ['low', 'medium', 'high'];
+  const levels = QUALITY_LEVELS;
 
   const qualityGroup = el(
     'div',
@@ -53,7 +53,7 @@ export function buildSettingsContent(
       ])
     : null;
 
-  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode', label: string, hint: string) => {
+  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode' | 'bloodEffects' | 'visionCones' | 'radar', label: string, hint: string) => {
     const id = `tb-setting-${key}`;
     const input = el('input', {
       attrs: { type: 'checkbox', id, role: 'switch', checked: s[key] },
@@ -89,8 +89,21 @@ export function buildSettingsContent(
     el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'Inspection' }),
       toggle('autoRotate', 'Turntable rotation', 'Slowly orbit the object when idle'),
-      toggle('reduceMotion', 'Reduce motion', 'Skip animated camera transitions'),
+      toggle('reduceMotion', 'Reduce motion', 'Skip animated camera transitions; no camera motion in missions'),
       toggle('showStats', 'Performance overlay', 'FPS, frame time, draw calls, triangles, textures'),
+    ]),
+    el('section', { class: 'tb-settings__section' }, [
+      el('h3', { class: 'tb-label', text: 'Operations' }),
+      toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations (off: neutral impact flash only)'),
+      toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
+      toggle('radar', 'Radar', 'Nearby guards, walls and exits in a corner of the screen'),
+      rangeField({ label: 'Look sensitivity', min: 0.4, max: 2.5, step: 0.1, value: s.lookSensitivity, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => settings.update({ lookSensitivity: v }) }),
+      rangeField({ label: 'Camera motion', min: 0, max: 1, step: 0.05, value: s.cameraMotion, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ cameraMotion: v }) }),
+    ]),
+    el('section', { class: 'tb-settings__section' }, [
+      el('h3', { class: 'tb-label', text: 'Sound' }),
+      rangeField({ label: 'Sound volume', min: 0, max: 1, step: 0.05, value: s.soundVolume, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ soundVolume: v }) }),
+      rangeField({ label: 'Ambience', min: 0, max: 1, step: 0.05, value: s.ambienceVolume, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ ambienceVolume: v }) }),
     ]),
     el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'Development' }),

@@ -1,6 +1,6 @@
 import { SURFACE_CONDITIONS, findCondition, type SurfaceConditionId } from '../../materials/SurfaceCondition';
 import { InventoryError } from '../../game/Inventory';
-import { BLADE_CATEGORY_LABELS, type BladeDefinition, type VerifiedText } from '../../game/types';
+import { BLADE_CATEGORY_LABELS, type BladeDefinition, type ItemInstance, type VerifiedText } from '../../game/types';
 import { el, section } from '../dom';
 import { ICONS } from '../icons';
 import { availabilityChip, bladeThumb, formatDuration, itemName, rarityChip, relativeTime, type ScreenContext } from './common';
@@ -224,6 +224,7 @@ export function openItemDetail(ctx: ScreenContext, instanceId: string): void {
             ),
           ]),
         ]),
+        operationsSection(ctx, item),
         section('History', [
           el('dl', { class: 'tb-kv' }, [
             el('dt', { text: 'Acquired' }),
@@ -266,4 +267,34 @@ export function openItemDetail(ctx: ScreenContext, instanceId: string): void {
     });
   };
   render();
+}
+
+/** Phase M5: the mission knife type an item issues, and a shortcut to carry it. */
+function operationsSection(ctx: ScreenContext, item: ItemInstance): HTMLElement {
+  const knives = ctx.session.knivesForItem(item);
+  if (!knives.length) {
+    return section('Operations', [el('p', { class: 'tb-muted', text: 'This item’s category has no mission knife type yet, so it cannot be carried into missions.' })]);
+  }
+  const loadout = ctx.session.loadout();
+  const carried = loadout.item?.instanceId === item.instanceId;
+  return section('Operations', [
+    el('p', { class: 'tb-muted', text: `Issues the ${knives.map((k) => k.name).join(' / ')} in missions. Its name and finish come with it; the mission uses the placeholder knife model.` }),
+    el('div', { class: 'tb-actions' }, [
+      carried
+        ? el('span', { class: 'tb-label', text: 'Carried into missions' })
+        : el('button', {
+            class: 'tb-btn tb-btn--secondary',
+            attrs: { type: 'button', 'data-carry': item.instanceId },
+            text: 'Carry into missions',
+            on: {
+              click: () => {
+                ctx.session.equipKnife(knives[0].id, item.instanceId);
+                ctx.toast(`${itemName(ctx, item)} equipped for Operations.`);
+                ctx.modal.close();
+                ctx.navigate('missions');
+              },
+            },
+          }),
+    ]),
+  ]);
 }

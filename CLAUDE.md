@@ -1,23 +1,34 @@
-# CLAUDE.md — TACTICAL BLADES: Workshop Simulator
+# CLAUDE.md — TACTICAL BLADES
 
 Persistent instructions for anyone (human or AI) developing this repository.
 Read this file fully before changing code.
 
 ## 1. Vision
 
-A realistic, **non-combat**, single-player virtual workshop and collection
-simulator for tactical, military, historical and survival knives, running in
-the browser. References: World of Guns: Gun Disassembly, Gunsmith Simulator,
-CS2 item inspection, professional industrial simulators.
+A single-player, **first-person stealth game** in the browser (mobile first)
+built around knives, plus a **workshop/collection hub** where knives are
+inspected, collected and customised. The two tracks are in `docs/ROADMAP.md`:
 
-Long-term features (see `docs/ROADMAP.md`): collections, inspection, exploded
-views, cosmetic customisation, virtual restoration, abstract blacksmithing
-minigames, workshop management, customer orders, economy/career, displays,
-manufacturer collections.
+- **Operations (M1–M6):** missions on stealth maps. The player approaches
+  unseen and uses contextual takedowns. Each knife type will have its own
+  moveset (eliminate, neutralise, disarm). See `docs/MISSION_SYSTEM.md`.
+- **Workshop (01–10):** inspection, collections, exploded views, cosmetic
+  customisation, abstract restoration minigames, economy. Later it becomes
+  the armoury between missions.
 
-**All crafting/restoration mechanics are fictional game abstractions.** Never
-write content that works as real-world manufacturing, sharpening, heat-treat
-or weapon-modification instructions.
+Content rules (non-negotiable):
+- Violence is **stylised**. Takedowns are short choreographed sequences with
+  cuts and camera motion. Blood is limited to optional stylised effects behind
+  the **Blood effects** setting, and the game must stay fully playable with it
+  off.
+- Takedowns, zones and knife "styles" are game abstractions. Never write
+  content that works as real-world knife fighting technique, anatomy
+  targeting, manufacturing, sharpening, heat-treat or weapon-modification
+  instructions.
+- Map style may follow the stealth genre but must not copy a specific
+  existing game (names, characters, gadgets, levels, look). Target names are
+  fictional code names.
+- **All crafting/restoration mechanics are fictional game abstractions.**
 
 The project owner develops **from a smartphone** (GitHub web/app + Meshy for
 3D assets). Prefer workflows that need no local tooling: CI builds, GitHub
@@ -32,7 +43,7 @@ Pages previews, configuration through data files.
   PWA-ready (no server-only features).
 - IndexedDB (via `state/db/Database.ts`, versioned migrations) for binary
   assets and game data; localStorage only for small preferences.
-- Future: Web Audio API for sound.
+- Web Audio API for sound, synthesised at run time (`src/audio/`; no audio files).
 
 Never bump a dependency without running `npm run typecheck && npm test && npm run build`.
 
@@ -50,26 +61,34 @@ src/
                SurfaceCondition (wear shader layer), TextureLibrary,
                proceduralTextures (pure JS generators)
   camera/      InspectionCameraController (orbit, views, insets), framing maths
-  input/       ViewportInput (scroll/zoom prevention, double-tap, file drop)
+  input/       ViewportInput (scroll/zoom prevention, double-tap, file drop),
+               MissionInput (touch joystick/look, keyboard, pointer lock)
   assets/      AssetManager (GLTF+DRACO+Meshopt+KTX2, cache, progress),
                AssetAnalyzer, ModelPreparer, DemoSpecimen, dispose, validation
-  scenes/      GameScene interface, InspectionScene
-  systems/     InspectionController, PerformanceMonitor, AdaptiveQuality,
+  scenes/      GameScene interface, InspectionScene, mission/ (MissionScene,
+               MissionWorld grey-box, NpcFigure, VisionCone, Viewmodel, effects)
+  systems/     InspectionController, MissionRunner, PerformanceMonitor, AdaptiveQuality,
                PhotoCapture, ThumbnailService, FullscreenService
   state/       SettingsStore (localStorage), db/Database (IndexedDB, migrations),
                AssetLibrary (imported GLBs), SaveGame (schema, migrations,
                backups), SaveSystem (autosave, local catalog, thumbnails)
-  data/        builtinCatalog (groups, collections, variants, slots), catalog
+  data/        missions/ (level data), knives (mission movesets), builtinCatalog (groups, collections, variants, slots), catalog
                manifests, presentation, legacy CatalogEntry types/validation
   game/        types (Blade/Asset/Item/Variant/Collection/Profile/SaveGame),
                Registry, CatalogQuery, Inventory, Collections, Progression,
-               Achievements, GameSession (single owner of player state)
+               Achievements, Armoury (mission loadout/rewards/records, pure),
+               GameSession (single owner of player state),
+               mission/ (pure stealth simulation: geometry, navigation,
+               perception, Npc, knives, takedowns, MissionSimulation, rating)
   ui/          Framework-free DOM: AppShell (nav + screen host + inspection
                layout), inspection panels, wizard, photo mode, onboarding,
-               screens/ (home, catalog, inventory, collections, profile, dev)
+               MissionHud, screens/ (home, missions, catalog, inventory,
+               collections, profile, dev)
+  audio/       AudioEngine (single AudioContext, buses, offline render),
+               MissionAudio (ambience, footsteps, event cues), voices, soundMath
   styles/      main.css (design tokens + layout)
 tests/         Vitest unit tests (pure logic + fake IndexedDB; no WebGL)
-docs/          ASSET_PIPELINE, ASSET_QUALITY_STANDARD, RENDERING_PIPELINE,
+docs/          MISSION_SYSTEM, ASSET_PIPELINE, ASSET_QUALITY_STANDARD, RENDERING_PIPELINE,
                DATA_ARCHITECTURE, SAVE_SYSTEM, CATALOG_MANAGEMENT,
                PROGRESSION_SYSTEM, ROADMAP, examples/
 public/assets/ Static assets + manifest.json
@@ -105,6 +124,18 @@ Rules:
   "verified" requires an https source. Never write specifications, usage or
   effectiveness content.
 - One WebGL context: thumbnails render off-screen with the shared renderer.
+- One `AudioContext` (`AudioEngine`), created on a user gesture and suspended
+  when nothing plays. Sound is presentation: it reads game state and events,
+  never decides gameplay. No recorded audio ships without a verified licence.
+- **Missions:** gameplay lives in `MissionSimulation` (deterministic,
+  render-free, unit-tested). Scenes, HUD and input read it and never decide
+  gameplay. Levels, NPCs, knives and their moves (motion templates) are data;
+  a new knife is a `KnifeDefinition` that passes `validateKnife`. A mission is
+  hosted with `engine.setScene(scene, { disposePrevious: false })` so the
+  bench survives. Optional `GameScene.activate()` / `renderFrame()` restore
+  renderer state and draw the viewmodel pass.
+- Mission shadow maps are static. Moving figures never cast into them
+  (blob shadows instead).
 - Non-inspection screens suspend the render loop.
 - Version every persisted shape (IndexedDB `MIGRATIONS`, `SAVE_VERSION` +
   `SAVE_MIGRATIONS`, manifest/backup `version`) and add tests for migrations.
@@ -151,7 +182,10 @@ Rules:
 - A catalog entry with `assetStatus: 'licensed'` must have `modelPath`,
   `license` and `assetAuthor` (enforced by `validateCatalogEntry` + tests).
 - Never present a procedural or placeholder object as a realistic knife.
-  The built-in demo object is explicitly labelled as a demonstration object.
+  The built-in demo object is explicitly labelled as a demonstration object,
+  and the mission "training blade" and figures are labelled as placeholders.
+- Real knife *types* (karambit, tanto, tracker…) are fine as categories.
+  Branded models need licensed assets and must not imply endorsement.
 - Manufacturer names are configurable data. Do not claim brand partnerships
   or verified reproduction accuracy.
 - Track provenance per asset (see `docs/ASSET_PIPELINE.md`).

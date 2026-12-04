@@ -1,4 +1,4 @@
-import type { QualityLevel } from '../rendering/QualityManager';
+import { QUALITY_LEVELS, type QualityLevel } from '../rendering/QualityManager';
 import { isLightingPresetId, type LightingPresetId } from '../rendering/LightingPresets';
 import type { PresentationMode } from '../rendering/StudioStage';
 
@@ -15,6 +15,20 @@ export interface Settings {
   adaptiveQuality: boolean;
   /** Shows developer catalog tools (explicit opt-in). */
   developerMode: boolean;
+  /** Missions: stylised blood particles on eliminations. */
+  bloodEffects: boolean;
+  /** Missions: draw guard view cones on the ground. */
+  visionCones: boolean;
+  /** Missions: show the radar (nearby guards, walls, exits). */
+  radar: boolean;
+  /** Missions: look speed multiplier (0.4–2.5). */
+  lookSensitivity: number;
+  /** Missions: strength of head bob, breathing and sway (0 = off … 1). */
+  cameraMotion: number;
+  /** Master sound volume (0 = muted … 1). */
+  soundVolume: number;
+  /** Ambience loops (wind, hum, machinery) relative to the master (0…1). */
+  ambienceVolume: number;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -25,7 +39,6 @@ export interface KeyValueStorage {
 }
 
 const STORAGE_KEY = 'tactical-blades.settings';
-const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
 
 export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
   return {
@@ -38,6 +51,13 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     presentationMode: 'bench',
     adaptiveQuality: true,
     developerMode: false,
+    bloodEffects: true,
+    visionCones: true,
+    radar: true,
+    lookSensitivity: 1,
+    cameraMotion: 0.6,
+    soundVolume: 0.8,
+    ambienceVolume: 0.7,
   };
 }
 
@@ -45,6 +65,8 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
 export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
   if (!raw || typeof raw !== 'object') return { ...defaults };
   const r = raw as Record<string, unknown>;
+  const unit = (key: 'cameraMotion' | 'soundVolume' | 'ambienceVolume'): number =>
+    typeof r[key] === 'number' && Number.isFinite(r[key]) ? Math.min(1, Math.max(0, r[key] as number)) : defaults[key];
   const bool = (key: keyof Settings): boolean =>
     typeof r[key] === 'boolean' ? (r[key] as boolean) : (defaults[key] as boolean);
   return {
@@ -57,6 +79,16 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
     presentationMode: r.presentationMode === 'floating' || r.presentationMode === 'bench' ? r.presentationMode : defaults.presentationMode,
     adaptiveQuality: bool('adaptiveQuality'),
     developerMode: bool('developerMode'),
+    bloodEffects: bool('bloodEffects'),
+    visionCones: bool('visionCones'),
+    radar: bool('radar'),
+    lookSensitivity:
+      typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
+        ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))
+        : defaults.lookSensitivity,
+    cameraMotion: unit('cameraMotion'),
+    soundVolume: unit('soundVolume'),
+    ambienceVolume: unit('ambienceVolume'),
   };
 }
 

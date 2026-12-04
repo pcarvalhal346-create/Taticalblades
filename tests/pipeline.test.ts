@@ -116,7 +116,7 @@ describe('presentation, framing, settings', () => {
   });
 
   it('lighting presets are complete and physically plausible', () => {
-    expect(LIGHTING_PRESET_ORDER).toHaveLength(4);
+    expect(LIGHTING_PRESET_ORDER).toHaveLength(5);
     for (const id of LIGHTING_PRESET_ORDER) {
       const p = LIGHTING_PRESETS[id];
       expect(isLightingPresetId(id)).toBe(true);
