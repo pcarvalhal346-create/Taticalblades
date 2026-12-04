@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera, PMREMGenerator, Scene, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { Mesh, PerspectiveCamera, PMREMGenerator, Scene, Vector2, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { clamp } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
 import { MissionSimulation, type MissionEvent, type PlayerControl } from '../../game/mission/MissionSimulation';
@@ -9,7 +9,7 @@ import type { GameScene } from '../GameScene';
 import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
 import { ThrowEffects } from './ThrowEffects';
-import { MissionPost } from './MissionPost';
+import { MissionPost, type MissionPostOptions } from './MissionPost';
 import { MissionWorld } from './MissionWorld';
 import { Viewmodel, type ViewmodelFinish } from './Viewmodel';
 import { VisionCone } from './VisionCone';
@@ -108,8 +108,9 @@ export class MissionScene implements GameScene {
   private envTarget: WebGLRenderTarget | null = null;
   /** MEDIUM/HIGH post-processing; built lazily, null on LOW. */
   private post: MissionPost | null = null;
-  private postOptions: { samples: number; bloomStrength: number } | null = null;
+  private postOptions: MissionPostOptions | null = null;
   private frameCount = 0;
+  private readonly bufferSize = new Vector2();
   private shadowsEnabled: boolean | null = null;
   private eye = EYE_STAND;
   private bobPhase = 0;
@@ -275,6 +276,8 @@ export class MissionScene implements GameScene {
     const info = renderer.info;
     info.autoReset = false;
     info.reset();
+    renderer.getDrawingBufferSize(this.bufferSize);
+    this.world.setViewport(this.bufferSize.y, this.camera.projectionMatrix.elements[5]);
     if (this.postOptions) {
       this.post ??= new MissionPost(renderer, this.scene, this.viewmodel.scene, this.camera, this.postOptions);
       if (!this.options.visual().reduceMotion) this.post.grainTime = ++this.frameCount * 0.016;
@@ -303,7 +306,7 @@ export class MissionScene implements GameScene {
   applyQuality(preset: QualityPreset): void {
     const moon = this.world.lights.moon;
     moon.castShadow = preset.shadows;
-    const size = Math.min(2048, preset.shadowMapSize * 2);
+    const size = Math.min(preset.level === 'ultra' ? 4096 : 2048, preset.shadowMapSize * 2);
     if (moon.shadow.mapSize.x !== size) {
       moon.shadow.mapSize.set(size, size);
       moon.shadow.map?.dispose();
@@ -311,7 +314,8 @@ export class MissionScene implements GameScene {
     }
     this.world.setBakedMoonShadows(!preset.shadows);
     // Post chain only above LOW (fill rate is the limit on phones).
-    const post = preset.level === 'low' ? null : { samples: preset.antialias ? 4 : 0, bloomStrength: preset.level === 'high' ? 0.32 : 0.26 };
+    const post: MissionPostOptions | null =
+      preset.level === 'low' ? null : { samples: preset.antialias ? 4 : 0, bloomStrength: preset.level === 'medium' ? 0.26 : 0.32, ambientOcclusion: preset.level === 'ultra' };
     if (JSON.stringify(post) !== JSON.stringify(this.postOptions)) {
       this.post?.dispose();
       this.post = null;

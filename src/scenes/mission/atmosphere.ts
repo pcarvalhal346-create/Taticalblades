@@ -1,10 +1,13 @@
 import {
   AdditiveBlending,
   BackSide,
+  BufferAttribute,
+  BufferGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
   Mesh,
+  Points,
   ShaderMaterial,
   SphereGeometry,
   Vector3,
@@ -188,4 +191,90 @@ export function createBeamGeometry(height: number, topRadius = 0.14, bottomRadiu
   const g = new CylinderGeometry(topRadius, bottomRadius, height, 24, 1, true);
   g.translate(0, -height / 2, 0);
   return g;
+}
+
+const DUST_VERTEX = /* glsl */ `
+uniform float uTime;
+uniform float uScale;
+attribute vec4 aCenter; // lamp head xyz, w = beam height
+attribute float aPhase;
+varying float vAlpha;
+void main() {
+  float p = aPhase * 6.2831;
+  // Slow Brownian-looking drift (sums of incommensurate sines), mostly sideways.
+  vec3 drift = vec3(
+    sin( uTime * 0.11 + p ) + 0.5 * sin( uTime * 0.29 + p * 2.3 ),
+    0.6 * sin( uTime * 0.07 + p * 1.7 ),
+    cos( uTime * 0.13 + p * 0.7 ) + 0.5 * sin( uTime * 0.23 + p * 3.1 )
+  ) * 0.18;
+  vec3 world = position + drift;
+  // Lit only inside the lamp's cone: fade with distance from its axis.
+  float below = clamp( ( aCenter.y - world.y ) / aCenter.w, 0.0, 1.0 );
+  float coneR = mix( 0.14, 2.3, below );
+  float off = length( world.xz - aCenter.xz ) / coneR;
+  vAlpha = ( 1.0 - smoothstep( 0.5, 1.0, off ) ) * smoothstep( 0.0, 0.15, below ) * ( 0.55 + 0.45 * sin( p * 7.0 + uTime * 0.5 ) );
+  vec4 mv = viewMatrix * vec4( world, 1.0 );
+  float dist = -mv.z;
+  vAlpha *= smoothstep( 0.6, 1.6, dist ) * ( 1.0 - smoothstep( 14.0, 24.0, dist ) );
+  gl_PointSize = clamp( uScale / max( dist, 0.1 ), 1.2, 6.0 );
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const DUST_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+varying float vAlpha;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = 1.0 - smoothstep( 0.15, 0.5, length( c ) );
+  gl_FragColor = vec4( uColor * d * vAlpha, 1.0 );
+  #include <colorspace_fragment>
+}`;
+
+/**
+ * Dust motes drifting in the lamp beams (one draw call for the level).
+ * Positions are deterministic per seed; motion is in the vertex shader.
+ */
+export function createDustMotes(lamps: readonly { x: number; y: number; z: number }[], perLamp = 45, seed = 3): { points: Points; material: ShaderMaterial } {
+  let s = seed >>> 0 || 1;
+  const rand = () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+  const n = lamps.length * perLamp;
+  const pos = new Float32Array(n * 3);
+  const center = new Float32Array(n * 4);
+  const phase = new Float32Array(n);
+  let k = 0;
+  for (const l of lamps) {
+    for (let i = 0; i < perLamp; i++, k++) {
+      const below = 0.12 + rand() * 0.85;
+      const r = (0.14 + (2.3 - 0.14) * below) * Math.sqrt(rand()) * 0.85;
+      const a = rand() * Math.PI * 2;
+      pos.set([l.x + Math.cos(a) * r, l.y - below * l.y, l.z + Math.sin(a) * r], k * 3);
+      center.set([l.x, l.y, l.z, l.y], k * 4);
+      phase[k] = rand();
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('aCenter', new BufferAttribute(center, 4));
+  g.setAttribute('aPhase', new BufferAttribute(phase, 1));
+  const material = new ShaderMaterial({
+    name: 'dustMotes',
+    uniforms: { uTime: { value: 0 }, uScale: { value: 30 }, uColor: { value: new Color('#ffcf9a').multiplyScalar(0.4) } },
+    vertexShader: DUST_VERTEX,
+    fragmentShader: DUST_FRAGMENT,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+  const points = new Points(g, material);
+  points.name = 'DustMotes';
+  points.frustumCulled = false;
+  points.renderOrder = 4;
+  return { points, material };
 }

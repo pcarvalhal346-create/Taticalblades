@@ -1,4 +1,4 @@
-import { QUALITY_PRESETS, type QualityLevel, type QualityManager } from '../rendering/QualityManager';
+import { QUALITY_LEVELS, QUALITY_PRESETS, type QualityManager } from '../rendering/QualityManager';
 import type { SettingsStore } from '../state/SettingsStore';
 import { el, formatBytes, rangeField } from './dom';
 
@@ -20,7 +20,7 @@ export function buildSettingsContent(
   rerender: () => void,
 ): HTMLElement {
   const s = settings.get();
-  const levels: QualityLevel[] = ['low', 'medium', 'high'];
+  const levels = QUALITY_LEVELS;
 
   const qualityGroup = el(
     'div',

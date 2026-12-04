@@ -1,4 +1,4 @@
-import type { QualityLevel } from '../rendering/QualityManager';
+import { QUALITY_LEVELS, type QualityLevel } from '../rendering/QualityManager';
 import { isLightingPresetId, type LightingPresetId } from '../rendering/LightingPresets';
 import type { PresentationMode } from '../rendering/StudioStage';
 
@@ -31,7 +31,6 @@ export interface KeyValueStorage {
 }
 
 const STORAGE_KEY = 'tactical-blades.settings';
-const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
 
 export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
   return {

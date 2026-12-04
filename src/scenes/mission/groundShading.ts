@@ -73,10 +73,11 @@ export function applyGroundShading(material: MeshStandardMaterial, o: GroundShad
     uLampColor: { value: lampColor },
     uLampPos: { value: lampPos },
     uLampCount: { value: Math.min(MAX_GROUND_LAMPS, o.lamps.length) },
-    uMoonBake: { value: 1 },
     uWetness: { value: o.wetness },
   };
   const lightsBegin = lightsWithoutPointLights();
+  // Live uniforms, for developer inspection (window.__tb).
+  material.userData.groundUniforms = uniforms;
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -96,7 +97,6 @@ uniform float uLampPeak;
 uniform vec3 uLampColor;
 uniform vec3 uLampPos[${MAX_GROUND_LAMPS}];
 uniform int uLampCount;
-uniform float uMoonBake;
 uniform float uWetness;
 vec4 tbBake;
 float tbPuddle;
@@ -117,7 +117,7 @@ diffuseColor.rgb *= mix( 1.0, 0.62, tbDamp ) * mix( 1.0, 0.45, tbPuddle );`,
       '#include <roughnessmap_fragment>',
       /* glsl */ `#include <roughnessmap_fragment>
 roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.5, tbDamp );
-roughnessFactor = mix( roughnessFactor, 0.09, tbPuddle );`,
+roughnessFactor = mix( roughnessFactor, 0.035, tbPuddle );`,
     );
     fs = fs.replace(
       '#include <normal_fragment_maps>',
@@ -127,7 +127,7 @@ normal = normalize( mix( normal, nonPerturbedNormal, tbPuddle * 0.8 ) ); // fain
     if (lightsBegin) fs = fs.replace('#include <lights_fragment_begin>', lightsBegin);
     fs = fs.replace(
       'getDirectionalLightInfo( directionalLight, directLight );',
-      'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= mix( 1.0, tbBake.b, uMoonBake );',
+      'getDirectionalLightInfo( directionalLight, directLight );\n\t\t#ifdef TB_MOON_BAKE\n\t\tdirectLight.color *= tbBake.b;\n\t\t#endif\n\t\tdirectLight.color *= 1.0 - 0.8 * tbPuddle; // tame the mirror-puddle moon glint',
     );
     fs = fs.replace(
       '#include <lights_fragment_maps>',
@@ -172,12 +172,19 @@ reflectedLight.indirectSpecular *= mix( tbBake.g, 1.0, 0.5 );`,
   };
   // Distinct program from other MeshStandardMaterials.
   material.customProgramCacheKey = () => `tb-ground:${lightsBegin ? 1 : 0}`;
+  material.defines = { ...material.defines, TB_MOON_BAKE: '' };
   material.needsUpdate = true;
 
   return {
     texture,
     setBakedMoonShadows(on: boolean) {
-      uniforms.uMoonBake.value = on ? 1 : 0;
+      // A define, not a uniform: it changes only with the quality preset.
+      const has = material.defines?.TB_MOON_BAKE !== undefined;
+      if (has === on) return;
+      material.defines ??= {};
+      if (on) material.defines.TB_MOON_BAKE = '';
+      else delete material.defines.TB_MOON_BAKE;
+      material.needsUpdate = true;
     },
     dispose() {
       texture.dispose();

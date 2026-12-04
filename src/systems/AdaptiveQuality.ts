@@ -4,7 +4,7 @@ import type { QualityLevel, QualityManager } from '../rendering/QualityManager';
 import type { SettingsStore } from '../state/SettingsStore';
 import type { PerformanceMonitor } from './PerformanceMonitor';
 
-const LOWER: Record<QualityLevel, QualityLevel | null> = { high: 'medium', medium: 'low', low: null };
+const LOWER: Record<QualityLevel, QualityLevel | null> = { ultra: 'high', high: 'medium', medium: 'low', low: null };
 
 /**
  * Recovers from excessive GPU load: when the player is interacting and the

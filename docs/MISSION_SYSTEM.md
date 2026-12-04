@@ -312,6 +312,24 @@ Still no asset files; everything is generated at load time or in shaders.
   damp stains on concrete and grime near the ground. Stains are rough and
   non-metallic.
 
+## Realism pass, stage 2 (atmosphere and presets)
+
+- **ULTRA preset** (desktop GPUs): 4096 moon shadow map in missions,
+  screen-space ambient occlusion (`GTAOPass`, after the world and before the
+  viewmodel; beams, cones, decals, sprites, points and the sky are hidden
+  from its normal/depth pass), larger PMREM and procedural textures. Adaptive
+  quality steps ULTRA → HIGH first. ~154 draw calls in Low Tide's opening
+  view (GTAO draws the world twice) against ~104 on LOW.
+- **Height fog** (`heightFog.ts`): the `FogExp2` chunks (used only by
+  missions) add exponential ground haze integrated along the view ray, so
+  the quay and low ground sit in mist while walls and sky stay clear. The
+  base fog is thinner to compensate.
+- **Dust motes** (`createDustMotes`): ~45 points per lamp drifting in the
+  beams, lit only inside each cone, one draw call, motion in the vertex
+  shader (frozen with *Reduce motion*).
+- The baked moon shadows switch with a shader define (recompiled only on a
+  quality change).
+
 ## Adding a level
 
 1. Create `src/data/missions/<id>.ts` with a `LevelDefinition`. Use `box()`

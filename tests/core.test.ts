@@ -39,7 +39,7 @@ describe('Settings', () => {
 
   it('sanitises unknown/invalid persisted data field by field', () => {
     expect(sanitizeSettings(null, defaults)).toEqual(defaults);
-    expect(sanitizeSettings({ quality: 'ultra', autoRotate: true, showStats: 'yes' }, defaults)).toEqual({
+    expect(sanitizeSettings({ quality: 'cinematic', autoRotate: true, showStats: 'yes' }, defaults)).toEqual({
       ...defaults,
       autoRotate: true,
     });
@@ -77,6 +77,8 @@ describe('QualityManager', () => {
     expect(medium.pixelRatioCap).toBeLessThan(high.pixelRatioCap);
     expect(low.shadows).toBe(false);
     expect(high.shadowMapSize).toBeGreaterThan(medium.shadowMapSize);
+    expect(QUALITY_PRESETS.ultra.shadowMapSize).toBeGreaterThan(high.shadowMapSize);
+    expect(QUALITY_PRESETS.ultra.pixelRatioCap).toBeLessThanOrEqual(2);
   });
 
   it('emits once per real change, including settings reset, and flags MSAA reloads', () => {

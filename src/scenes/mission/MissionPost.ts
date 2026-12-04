@@ -1,5 +1,6 @@
-import { HalfFloatType, Vector2, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from 'three';
+import { HalfFloatType, Vector2, WebGLRenderTarget, type Camera, type Material, type Mesh, type Object3D, type Scene, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -77,11 +78,38 @@ export interface MissionPostOptions {
   /** MSAA samples on the HDR buffer (0 = off). */
   samples: number;
   bloomStrength: number;
+  /** Screen-space ambient occlusion (GTAO, ULTRA only: it renders the world twice). */
+  ambientOcclusion: boolean;
+}
+
+/**
+ * GTAO's normal/depth pass would draw additive beams, vision cones, decals
+ * and the sky dome as solid surfaces; hide them (and points/sprites) there.
+ */
+function excludeFromAo(pass: GTAOPass, scene: Scene): void {
+  const hidden: Object3D[] = [];
+  const p = pass as unknown as { _overrideVisibility: () => void; _restoreVisibility: () => void };
+  p._overrideVisibility = () => {
+    scene.traverseVisible((o) => {
+      const m = o as Mesh;
+      const mats = m.material ? ((Array.isArray(m.material) ? m.material : [m.material]) as Material[]) : [];
+      const skip = o.userData.noAo === true || (o as { isPoints?: boolean }).isPoints || (o as { isSprite?: boolean }).isSprite || (o as { isLine?: boolean }).isLine || mats.some((x) => x.transparent || x.depthWrite === false);
+      if (skip && o.visible) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+  };
+  p._restoreVisibility = () => {
+    for (const o of hidden) o.visible = true;
+    hidden.length = 0;
+  };
 }
 
 export class MissionPost {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  private readonly ao: GTAOPass | null = null;
   private readonly grade: ShaderPass;
   private readonly output: OutputPass;
   private readonly size = new Vector2();
@@ -96,6 +124,13 @@ export class MissionPost {
     // Sizes below are drawing-buffer pixels already.
     this.composer.setPixelRatio(1);
     this.composer.addPass(new RenderPass(world, camera));
+    if (options.ambientOcclusion) {
+      this.ao = new GTAOPass(world, camera, this.size.x, this.size.y);
+      this.ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1, samples: 12 });
+      this.ao.blendIntensity = 0.85;
+      excludeFromAo(this.ao, world);
+      this.composer.addPass(this.ao);
+    }
     this.composer.addPass(new OverlayPass(overlay, camera));
     // Threshold in linear HDR: lamp heads, lit windows, the moon; not lit walls.
     this.bloom = new UnrealBloomPass(new Vector2(this.size.x, this.size.y), options.bloomStrength, 0.55, 0.9);
@@ -120,6 +155,7 @@ export class MissionPost {
   }
 
   dispose(): void {
+    this.ao?.dispose();
     this.bloom.dispose();
     this.grade.dispose();
     this.output.dispose();

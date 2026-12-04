@@ -31,10 +31,11 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInRect, type Rect, type Solid } from '../../game/mission/geometry';
 import type { LevelDefinition } from '../../game/mission/level';
-import { createBeamGeometry, createBeamMaterial, createSky, type SkyOptions } from './atmosphere';
+import { createBeamGeometry, createBeamMaterial, createDustMotes, createSky, type SkyOptions } from './atmosphere';
 import { bakeGround, type BakeLamp } from './groundBake';
 import { applyGroundShading, type GroundShading } from './groundShading';
 import { applyWeathering } from './weathering';
+import { installHeightFog } from './heightFog';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
 /** Muted container paints (rust, olive, slate). */
@@ -42,7 +43,7 @@ const CONTAINER_TINTS = ['#6a3d2e', '#46563f', '#3f4b5a'];
 const SKY_ZENITH = new Color('#070a11');
 const SKY_HORIZON = new Color('#323a48');
 export const FOG_COLOR = new Color('#262b33');
-const FOG_DENSITY = 0.024;
+const FOG_DENSITY = 0.019;
 /** Toward the moon: the moonlight comes from here, and the sky draws the moon here. */
 const MOON_DIRECTION = new Vector3(-24, 25, -15).normalize();
 
@@ -145,6 +146,7 @@ export class MissionWorld {
   private waterNormal: Texture | null = null;
   private skyMaterial: ShaderMaterial | null = null;
   private groundShading: GroundShading | null = null;
+  private dust: ShaderMaterial | null = null;
   private keypadLocked!: Material;
   private keypadOpen!: Material;
 
@@ -157,6 +159,7 @@ export class MissionWorld {
     }
     scene.background = SKY_HORIZON.clone().lerp(FOG_COLOR, 0.5);
     scene.fog = new FogExp2(FOG_COLOR.getHex(), FOG_DENSITY);
+    installHeightFog();
 
     this.buildGround();
     this.buildObstacles();
@@ -175,6 +178,7 @@ export class MissionWorld {
    */
   update(dt: number, time: number, state: WorldState, reduceMotion: boolean): boolean {
     if (this.skyMaterial && !reduceMotion) this.skyMaterial.uniforms.uTime.value = time;
+    if (this.dust && !reduceMotion) this.dust.uniforms.uTime.value = time;
     if (this.waterNormal && dt > 0) {
       this.waterNormal.offset.x = (this.waterNormal.offset.x + dt * 0.012) % 1;
       this.waterNormal.offset.y = (this.waterNormal.offset.y + dt * 0.007) % 1;
@@ -219,7 +223,8 @@ export class MissionWorld {
     const materials = new Set<Material>();
     this.root.traverse((o) => {
       const m = o as Mesh;
-      if (!m.isMesh) return;
+      // Meshes and the dust points (sprites share three's global geometry).
+      if (!m.isMesh && !(o as { isPoints?: boolean }).isPoints) return;
       geometries.add(m.geometry);
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) materials.add(mat);
     });
@@ -672,7 +677,18 @@ export class MissionWorld {
   private buildSky(): void {
     const { mesh, material } = createSky(this.skyOptions());
     this.skyMaterial = material;
+    mesh.userData.noAo = true;
     this.root.add(mesh);
+    if (this.level.lamps.length) {
+      const dust = createDustMotes(this.lampHeads());
+      this.dust = dust.material;
+      this.root.add(dust.points);
+    }
+  }
+
+  /** Drawing-buffer height and vertical projection scale, for point sizes. */
+  setViewport(heightPx: number, projectionY: number): void {
+    if (this.dust) this.dust.uniforms.uScale.value = heightPx * 0.5 * projectionY * 0.014;
   }
 
   /**
