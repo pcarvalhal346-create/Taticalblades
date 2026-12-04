@@ -1,96 +1,55 @@
 import {
-  BoxGeometry,
-  CapsuleGeometry,
+  Bone,
   CircleGeometry,
-  Color,
   CylinderGeometry,
-  Float32BufferAttribute,
   Group,
-  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  SphereGeometry,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
   Sprite,
   SpriteMaterial,
-  Vector2,
+  Vector3,
   type BufferGeometry,
   type CanvasTexture,
   type Material,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Npc } from '../../game/mission/Npc';
+import { buildCharacter, CHARACTER_VARIANTS, SKELETON } from './characters/CharacterGenerator';
+import { createCharacterMaterial } from './characters/characterMaterial';
 import { glyphTexture, radialTexture } from './missionTextures';
 
-/** Body segments of a figure; each is one merged, vertex-coloured mesh (one draw call). */
-type Segment = 'hips' | 'chest' | 'thigh' | 'shin' | 'upperArm' | 'forearm';
 type Role = 'guard' | 'target';
 
-/** Part placed in a segment: geometry already in segment space, plus its colour. */
-type Part = [BufferGeometry, string];
-
-const tmpColor = new Color();
-
-/** Bake a flat colour into a non-indexed geometry so parts can be merged into one draw call. */
-function paint(g: BufferGeometry, color: string): BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  if (out !== g) g.dispose();
-  for (const key of Object.keys(out.attributes)) if (key !== 'position' && key !== 'normal') out.deleteAttribute(key);
-  tmpColor.set(color); // hex is sRGB; Color stores it in the linear working space
-  const n = out.attributes.position.count;
-  const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) colors.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
-  out.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return out;
+/** Stable small hash of an NPC id (variant and proportions). */
+function hashId(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
-
-function merge(parts: Part[]): BufferGeometry {
-  const painted = parts.map(([g, c]) => paint(g, c));
-  const merged = mergeGeometries(painted)!;
-  for (const g of painted) g.dispose();
-  return merged;
-}
-
-/** Tapered limb: a capsule-like lathe from radius r0 (top) to r1 (bottom), `length` long, hanging down from the origin. */
-function limb(r0: number, r1: number, length: number, segments = 10): BufferGeometry {
-  const pts: Vector2[] = [];
-  const cap = 6;
-  for (let i = 0; i <= cap; i++) {
-    const a = (i / cap) * (Math.PI / 2);
-    pts.push(new Vector2(Math.sin(a) * r1, -length - Math.cos(a) * r1 + r1));
-  }
-  for (let i = cap; i >= 0; i--) {
-    const a = (i / cap) * (Math.PI / 2);
-    pts.push(new Vector2(Math.sin(a) * r0, Math.cos(a) * r0 - r0 * 0.2));
-  }
-  return new LatheGeometry(pts, segments);
-}
-
-const PALETTE: Record<Role, { cloth: string; legs: string; top: string; skin: string; boots: string; gloves: string; head: string; belt: string }> = {
-  guard: { cloth: '#4b5045', legs: '#434839', top: '#25282a', skin: '#6f6b66', boots: '#19191a', gloves: '#202122', head: '#2b2e2f', belt: '#1d1e1c' },
-  target: { cloth: '#2b2c31', legs: '#222428', top: '#8d8a83', skin: '#6f6b66', boots: '#141414', gloves: '#5f5b56', head: '#1f1e1d', belt: '#121212' },
-};
 
 /**
- * Shared geometry, materials and textures for placeholder NPC figures
- * (stylised mannequins with grey heads, deliberately not realistic people).
+ * Shared geometry, materials and textures for the procedural NPC figures:
+ * one skinned body mesh per character variant (built once per mission),
+ * one character material, blob shadows, icons.
  */
 export class FigureKit {
   readonly geo: Record<'blob' | 'pool' | 'baton', BufferGeometry>;
-  readonly parts: Record<Role, Record<Segment, BufferGeometry>>;
+  readonly bodies: Record<Role, BufferGeometry[]>;
   readonly mat: Record<'body' | 'blob' | 'pool' | 'baton', Material>;
   readonly icons: Record<'suspicious' | 'alerted' | 'target', SpriteMaterial>;
   private readonly textures: CanvasTexture[];
 
   constructor() {
-    this.parts = { guard: FigureKit.build('guard'), target: FigureKit.build('target') };
+    this.bodies = { guard: CHARACTER_VARIANTS.guard.map(buildCharacter), target: CHARACTER_VARIANTS.target.map(buildCharacter) };
     const blob = new CircleGeometry(0.42, 20);
     blob.rotateX(-Math.PI / 2);
     const pool = new CircleGeometry(0.5, 20);
     pool.rotateX(-Math.PI / 2);
-    // Placeholder baton carried by guards (what a disarm takes away).
-    const baton = new CylinderGeometry(0.017, 0.019, 0.52, 8);
+    // Baton carried by guards (what a disarm takes away).
+    const baton = new CylinderGeometry(0.017, 0.019, 0.52, 10);
     this.geo = { blob, pool, baton };
 
     const blobTex = radialTexture(64, 0.1, 1);
@@ -99,112 +58,18 @@ export class FigureKit {
     const t = glyphTexture('target', '#e8ad52');
     this.textures = [blobTex, q, a, t];
     this.mat = {
-      body: new MeshStandardMaterial({ name: 'npc_body', vertexColors: true, roughness: 0.82, metalness: 0.02 }),
-      blob: new MeshBasicMaterial({ name: 'npc_blob', map: blobTex, color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }),
-      baton: new MeshStandardMaterial({ name: 'npc_baton', color: '#161718', roughness: 0.55, metalness: 0.2 }),
+      body: createCharacterMaterial(),
+      blob: new MeshBasicMaterial({ name: 'npc_blob', map: blobTex, color: '#000000', transparent: true, opacity: 0.5, depthWrite: false }),
+      baton: new MeshStandardMaterial({ name: 'npc_baton', color: '#161718', roughness: 0.45, metalness: 0.3 }),
       pool: new MeshBasicMaterial({ name: 'npc_pool', color: '#2a0707', transparent: true, opacity: 0.85, depthWrite: false }),
     };
     const icon = (map: CanvasTexture) => new SpriteMaterial({ map, depthTest: false, transparent: true, fog: false });
     this.icons = { suspicious: icon(q), alerted: icon(a), target: icon(t) };
   }
 
-  /**
-   * Segment geometry in pivot space. Pivots: hips at 0.94 m; thighs hang
-   * from the hip joints (knee at −0.43); shins from the knee (ankle at
-   * −0.43); upper arms from the shoulders (elbow at −0.27); forearms from
-   * the elbow. The figure faces −Z.
-   */
-  private static build(role: Role): Record<Segment, BufferGeometry> {
-    const c = PALETTE[role];
-    const target = role === 'target';
-    // Hips / pelvis with a belt.
-    const pelvis = new CapsuleGeometry(0.135, 0.1, 4, 12);
-    pelvis.rotateZ(Math.PI / 2);
-    pelvis.scale(1, 0.85, 0.7);
-    const belt = new CylinderGeometry(0.168, 0.168, 0.05, 16, 1, true);
-    belt.scale(1, 1, 0.68);
-    belt.translate(0, 0.07, 0);
-    const hips: Part[] = [[pelvis, c.legs], [belt, c.belt]];
-
-    // Torso: a lathe from the waist to the shoulders, flattened front to back.
-    const torsoPts = [
-      [0.001, 0.02], [0.15, 0.03], [0.165, 0.12], [0.185, 0.3], [0.2, 0.44], [0.19, 0.52], [0.13, 0.58], [0.06, 0.6], [0.001, 0.6],
-    ].map(([x, y]) => new Vector2(x, y));
-    const torso = new LatheGeometry(torsoPts, 16);
-    torso.scale(1, 1, 0.62);
-    const neck = new CylinderGeometry(0.048, 0.055, 0.1, 10);
-    neck.translate(0, 0.63, 0);
-    const head = new SphereGeometry(0.1, 16, 12);
-    head.scale(0.92, 1.08, 1);
-    head.translate(0, 0.75, -0.005);
-    const chest: Part[] = [[torso, c.cloth], [neck, c.skin], [head, c.skin]];
-    for (const x of [-0.19, 0.19]) {
-      const shoulder = new SphereGeometry(0.07, 10, 8);
-      shoulder.scale(1, 0.85, 0.9);
-      shoulder.translate(x, 0.52, 0);
-      chest.push([shoulder, c.cloth]);
-    }
-    if (target) {
-      // Open coat over a light shirt, collar up; short dark hair.
-      const shirt = new RoundedBoxGeometry(0.15, 0.42, 0.05, 2, 0.02);
-      shirt.translate(0, 0.33, -0.1);
-      const collarL = new BoxGeometry(0.05, 0.12, 0.04);
-      collarL.rotateZ(0.35);
-      collarL.translate(-0.07, 0.56, -0.09);
-      const collarR = collarL.clone();
-      collarR.scale(-1, 1, 1);
-      const hair = new SphereGeometry(0.104, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
-      hair.scale(0.94, 1.08, 1.02);
-      hair.translate(0, 0.76, 0.006);
-      const hem = new CylinderGeometry(0.17, 0.2, 0.24, 16, 1, true);
-      hem.scale(1, 1, 0.66);
-      hem.translate(0, -0.08, 0);
-      chest.push([shirt, c.top], [collarL, c.cloth], [collarR, c.cloth], [hair, c.head]);
-      hips.push([hem, c.cloth]);
-    } else {
-      // Plate-carrier style vest with pouches, helmet with a brim.
-      const vest = new RoundedBoxGeometry(0.36, 0.34, 0.26, 2, 0.04);
-      vest.translate(0, 0.34, 0);
-      const pouches: Part[] = [-0.1, 0, 0.1].map((x) => {
-        const p = new RoundedBoxGeometry(0.075, 0.09, 0.05, 1, 0.015);
-        p.translate(x, 0.24, -0.14);
-        return [p, '#2f3331'] as Part;
-      });
-      const helmet = new SphereGeometry(0.122, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      helmet.scale(1, 0.9, 1.05);
-      helmet.translate(0, 0.77, 0);
-      const brim = new CylinderGeometry(0.13, 0.135, 0.02, 16);
-      brim.scale(1, 1, 1.08);
-      brim.translate(0, 0.765, -0.004);
-      const radio = new RoundedBoxGeometry(0.05, 0.1, 0.04, 1, 0.01);
-      radio.translate(0.13, 0.46, -0.13);
-      chest.push([vest, c.top], ...pouches, [helmet, c.head], [brim, c.head], [radio, '#151617']);
-    }
-
-    const thigh: Part[] = [[limb(0.085, 0.066, 0.43), c.legs]];
-    const shinLeg = limb(0.064, 0.05, 0.4);
-    const boot = new RoundedBoxGeometry(0.1, 0.1, 0.23, 2, 0.03);
-    boot.translate(0, -0.44, -0.04);
-    const shin: Part[] = [[shinLeg, c.legs], [boot, c.boots]];
-    if (!target) {
-      const pocket = new RoundedBoxGeometry(0.05, 0.12, 0.1, 1, 0.02);
-      pocket.translate(0.07, -0.2, 0);
-      thigh.push([pocket, c.legs]);
-      const knee = new SphereGeometry(0.06, 8, 6);
-      knee.scale(1, 1, 0.7);
-      knee.translate(0, -0.02, -0.04);
-      shin.push([knee, c.top]);
-    }
-    const upperArm: Part[] = [[limb(0.058, 0.048, 0.27), c.cloth]];
-    const hand = new RoundedBoxGeometry(0.06, 0.09, 0.04, 2, 0.018);
-    hand.translate(0, -0.31, 0);
-    const forearm: Part[] = [[limb(0.047, 0.038, 0.25), c.cloth], [hand, c.gloves]];
-    return { hips: merge(hips), chest: merge(chest), thigh: merge(thigh), shin: merge(shin), upperArm: merge(upperArm), forearm: merge(forearm) };
-  }
-
   dispose(): void {
     for (const g of Object.values(this.geo)) g.dispose();
-    for (const set of Object.values(this.parts)) for (const g of Object.values(set)) g.dispose();
+    for (const set of Object.values(this.bodies)) for (const g of set) g.dispose();
     for (const m of Object.values(this.mat)) m.dispose();
     for (const m of Object.values(this.icons)) m.dispose();
     for (const t of this.textures) t.dispose();
@@ -214,23 +79,33 @@ export class FigureKit {
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const easeIn = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u);
 
+/** Leg length hip → ankle (m), for stride maths. */
+const LEG = 0.86;
+const TAU = Math.PI * 2;
+const wrapAngle = (a: number) => a - TAU * Math.floor((a + Math.PI) / TAU);
+
 /**
- * One NPC: a pivot hierarchy animated procedurally (walk cycle, idle,
+ * One NPC: a skinned procedural character on a 12-bone skeleton, animated
+ * procedurally (stride-matched walk with hip sway and counter-rotation,
+ * weight-shifting idle with breathing, head tracking toward a stimulus,
  * takedown reactions). Reads simulation state; never changes it.
  */
 export class NpcFigure {
   readonly root = new Group();
-  private readonly body = new Group(); // pivot at the feet (falls)
-  private readonly hips = new Group();
-  private readonly chest = new Group();
-  private readonly legL = new Group();
-  private readonly legR = new Group();
-  private readonly armL = new Group();
-  private readonly armR = new Group();
-  private readonly shinL = new Group();
-  private readonly shinR = new Group();
-  private readonly foreL = new Group();
-  private readonly foreR = new Group();
+  private readonly bones: Bone[];
+  private readonly body: Bone; // pivot at the feet (falls)
+  private readonly hips: Bone;
+  private readonly chest: Bone;
+  private readonly head: Bone;
+  private readonly legL: Bone;
+  private readonly legR: Bone;
+  private readonly armL: Bone;
+  private readonly armR: Bone;
+  private readonly shinL: Bone;
+  private readonly shinR: Bone;
+  private readonly foreL: Bone;
+  private readonly foreR: Bone;
+  private readonly mesh: SkinnedMesh;
   private readonly icon: Sprite;
   private readonly marker: Sprite | null;
   private readonly pool: Mesh;
@@ -239,41 +114,51 @@ export class NpcFigure {
   /** Set by the scene: hides the status icon when the NPC is right next to the camera. */
   near = false;
   private phase = 0;
+  /** 0 idle … 1 walking, eased so gait changes blend instead of snapping. */
+  private gait = 0;
+  /** Displayed yaw, turning smoothly toward the simulation's yaw. */
+  private yaw: number;
+  private headYaw = 0;
+  private readonly idleSeed: number;
 
   constructor(private readonly kit: FigureKit, readonly npc: Npc) {
     const isTarget = npc.role === 'target';
-    const parts = kit.parts[isTarget ? 'target' : 'guard'];
-    const body = kit.mat.body;
+    const h = hashId(npc.id);
+    const variants = kit.bodies[isTarget ? 'target' : 'guard'];
+    this.idleSeed = (h % 1000) / 1000;
     this.root.name = `npc:${npc.id}`;
-    this.hips.position.y = 0.94;
-    this.hips.add(new Mesh(parts.hips, body));
-    this.chest.add(new Mesh(parts.chest, body));
-    this.hips.add(this.chest);
-    for (const [leg, shin, x] of [[this.legL, this.shinL, -0.095], [this.legR, this.shinR, 0.095]] as const) {
-      leg.position.set(x, -0.02, 0);
-      leg.add(new Mesh(parts.thigh, body));
-      shin.position.y = -0.43;
-      shin.add(new Mesh(parts.shin, body));
-      leg.add(shin);
-      this.hips.add(leg);
-    }
-    for (const [arm, fore, x] of [[this.armL, this.foreL, -0.215], [this.armR, this.foreR, 0.215]] as const) {
-      arm.position.set(x, 0.52, 0);
-      arm.add(new Mesh(parts.upperArm, body));
-      fore.position.y = -0.27;
-      fore.add(new Mesh(parts.forearm, body));
-      arm.add(fore);
-      this.chest.add(arm);
-    }
+    this.yaw = npc.yaw;
+
+    this.bones = SKELETON.map(([name, , x, y, z]) => {
+      const b = new Bone();
+      b.name = name;
+      b.position.set(x, y, z);
+      return b;
+    });
+    SKELETON.forEach(([, parent], i) => {
+      if (parent >= 0) this.bones[parent].add(this.bones[i]);
+    });
+    [this.body, this.hips, this.chest, this.head, this.legL, this.shinL, this.legR, this.shinR, this.armL, this.foreL, this.armR, this.foreR] = this.bones;
+
+    this.mesh = new SkinnedMesh(variants[h % variants.length], kit.mat.body);
+    this.mesh.name = 'npcBody';
+    this.mesh.add(this.body);
+    this.mesh.updateMatrixWorld(true);
+    this.mesh.bind(new Skeleton(this.bones));
+    // Generous fixed bounds: covers falls and outstretched arms around the feet.
+    this.mesh.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 2.1);
+    // Slight height variation between people (proportions stay human).
+    const scale = 0.96 + ((h >>> 8) % 100) / 1000;
+    this.mesh.scale.setScalar(scale);
+    this.root.add(this.mesh);
+
     this.baton = npc.armed ? new Mesh(kit.geo.baton, kit.mat.baton) : null;
     if (this.baton) {
-      // Held in the right hand, pointing forward.
-      this.baton.position.set(0, -0.31, -0.1);
-      this.baton.rotation.x = Math.PI / 2 - 0.45;
+      // Held in the right fist, pointing forward and down.
+      this.baton.position.set(0.0, -0.33, -0.1);
+      this.baton.rotation.x = 0.6;
       this.foreR.add(this.baton);
     }
-    this.body.add(this.hips);
-    this.root.add(this.body);
     // Figures move, while the shadow map is static (rendered once per
     // level): they use blob shadows instead of casting into the map.
 
@@ -311,7 +196,10 @@ export class NpcFigure {
     this.root.visible = !n.hidden;
     if (n.hidden) return;
     this.root.position.set(n.x, 0, n.z);
-    this.root.rotation.y = n.yaw;
+    // Turn smoothly (visual only: perception uses the simulation's yaw).
+    const dy = wrapAngle(n.yaw - this.yaw);
+    this.yaw = reduceMotion || n.isDown || Math.abs(dy) > 2.6 ? n.yaw : this.yaw + dy * Math.min(1, dt * 9);
+    this.root.rotation.y = this.yaw;
 
     // Status icon.
     const suspicious = n.state === 'suspicious' || n.state === 'investigate' || n.state === 'search';
@@ -326,7 +214,13 @@ export class NpcFigure {
     if (this.baton && !n.armed) this.dropBaton(simTime - n.disarmedAt);
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);
+    this.hips.position.set(0, 0.94, 0);
+    this.hips.rotation.set(0, 0, 0);
     this.chest.rotation.set(0, 0, 0);
+    this.head.rotation.set(0, 0, 0);
+    for (const b of [this.legL, this.legR, this.armL, this.armR]) b.rotation.set(0, 0, 0);
+    this.armL.rotation.z = -0.06;
+    this.armR.rotation.z = 0.06;
     this.shinL.rotation.x = this.shinR.rotation.x = 0;
     this.foreL.rotation.x = this.foreR.rotation.x = 0.15;
     if (n.isDown) return this.poseDown(simTime - n.downAt, bloodEffects);
@@ -334,29 +228,68 @@ export class NpcFigure {
       // Brief stiffening while the sequence closes in.
       this.body.rotation.set(0.12, 0, 0);
       this.armL.rotation.x = this.armR.rotation.x = 0.3;
+      this.head.rotation.x = 0.2;
       return;
     }
     if (n.stunned) return this.poseStunned(simTime - n.disarmedAt, reduceMotion);
 
-    // Walk cycle scaled by speed; idle breathing otherwise.
+    // Gait: stride length grows with speed; the cycle rate follows so feet
+    // cover the distance the body moves (no sliding at any speed).
     const moving = n.speed > 0.05;
-    this.phase += dt * (moving ? n.speed * 5.2 : 1.6);
-    const swing = moving ? Math.min(1, n.speed / 1.5) * 0.55 : 0;
+    this.gait += ((moving ? 1 : 0) - this.gait) * Math.min(1, dt * 5);
+    const speed = Math.max(n.speed, 0.4);
+    const stride = Math.min(0.8, 0.42 + speed * 0.16); // metres per step
+    const amp = Math.asin(Math.min(0.9, stride / (2 * LEG))) * this.gait;
+    this.phase += dt * (moving ? (Math.PI * n.speed) / stride : 0);
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);
-    this.legL.rotation.x = s * swing;
-    this.legR.rotation.x = -s * swing;
-    // Knees bend while each leg swings forward; elbows stay a little bent.
-    this.shinL.rotation.x = -(0.06 + Math.max(0, c) * swing * 1.5);
-    this.shinR.rotation.x = -(0.06 + Math.max(0, -c) * swing * 1.5);
-    this.armL.rotation.x = -s * swing * 0.7;
-    this.armR.rotation.x = s * swing * 0.7;
-    this.foreL.rotation.x = 0.22 + Math.max(0, -s) * swing * 0.6;
-    this.foreR.rotation.x = (this.npc.armed ? 0.5 : 0.22) + Math.max(0, s) * swing * 0.6;
-    this.hips.position.y = 0.94 + (moving ? Math.abs(Math.cos(this.phase)) * 0.03 : 0);
-    this.chest.rotation.x = moving ? 0.06 : Math.sin(this.phase) * 0.012;
-    // Looking around while searching.
-    this.chest.rotation.y = n.state === 'search' ? Math.sin(simTime * 1.4) * 0.35 : 0;
+    const g = this.gait;
+    this.legL.rotation.x = s * amp;
+    this.legR.rotation.x = -s * amp;
+    // Knee flexes in the swing phase (leg moving forward), nearly straight in stance.
+    this.shinL.rotation.x = -(0.05 + Math.max(0, c) * amp * 2.1);
+    this.shinR.rotation.x = -(0.05 + Math.max(0, -c) * amp * 2.1);
+    // Arms swing opposite the legs; elbows a little bent, more when armed.
+    this.armL.rotation.x = -s * amp * 0.75;
+    this.armR.rotation.x = s * amp * (this.npc.armed ? 0.35 : 0.75);
+    this.foreL.rotation.x = 0.2 + Math.max(0, -s) * amp * 0.7;
+    this.foreR.rotation.x = (this.npc.armed ? 0.55 : 0.2) + Math.max(0, s) * amp * 0.7;
+    // Pelvis: bob twice per cycle, sway over the stance leg, rotate with the stride.
+    this.hips.position.y = 0.94 - 0.012 * g + Math.abs(c) * 0.028 * g;
+    this.hips.position.x = s * 0.018 * g;
+    this.hips.rotation.y = s * 0.09 * g;
+    this.hips.rotation.z = -s * 0.035 * g;
+    // Chest counter-rotates; slight forward lean when walking.
+    this.chest.rotation.y = -s * 0.12 * g;
+    this.chest.rotation.x = 0.05 * g;
+    this.chest.rotation.z = s * 0.02 * g;
+
+    // Idle: slow weight shift and breathing (not with reduce motion).
+    if (!reduceMotion) {
+      const t = simTime + this.idleSeed * 40;
+      const idle = 1 - g;
+      this.hips.position.x += Math.sin(t * 0.45) * 0.014 * idle;
+      this.hips.rotation.z += Math.sin(t * 0.45) * 0.02 * idle;
+      this.chest.rotation.x += Math.sin(t * 1.7) * 0.012 * idle;
+      this.armL.rotation.z -= Math.sin(t * 1.7) * 0.01 * idle;
+      this.armR.rotation.z += Math.sin(t * 1.7) * 0.01 * idle;
+      // Opposite knee eases when the weight is on one leg.
+      this.shinL.rotation.x -= Math.max(0, Math.sin(t * 0.45)) * 0.08 * idle;
+      this.shinR.rotation.x -= Math.max(0, -Math.sin(t * 0.45)) * 0.08 * idle;
+    }
+
+    // Head: looks toward the stimulus when one is being checked, around while searching.
+    let lookYaw = 0;
+    if (n.stimulus && (suspicious || alerted)) {
+      const want = Math.atan2(-(n.stimulus.x - n.x), -(n.stimulus.z - n.z));
+      lookYaw = Math.max(-1.1, Math.min(1.1, wrapAngle(want - this.yaw)));
+    } else if (n.state === 'search' && !reduceMotion) lookYaw = Math.sin(simTime * 1.4) * 0.7;
+    else if (!reduceMotion) lookYaw = Math.sin(simTime * 0.23 + this.idleSeed * 9) * 0.25 * (1 - g);
+    this.headYaw += (lookYaw - this.headYaw) * Math.min(1, dt * 4);
+    // Split the turn between chest and head like a person does.
+    this.chest.rotation.y += this.headYaw * 0.3;
+    this.head.rotation.y = this.headYaw * 0.7 - this.chest.rotation.y * 0.5;
+    this.head.rotation.x = -0.04 * g;
   }
 
   private poseDown(t: number, bloodEffects: boolean): void {

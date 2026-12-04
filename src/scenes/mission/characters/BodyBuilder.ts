@@ -1,0 +1,252 @@
+import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Uint16BufferAttribute, Vector3, type ColorRepresentation } from 'three';
+
+/**
+ * Builds one skinned, indexed mesh for a procedural character out of lofted
+ * tubes (limbs, torso, clothing shells), shaped ellipsoids (head, hands) and
+ * rigid detail parts (pouches, buckles). Every vertex carries up to four bone
+ * weights, a linear colour and a material id; rings at joints blend their
+ * weights so the surface bends smoothly instead of separating into parts.
+ */
+
+/** Material ids read by the character shader (roughness, metalness, micro detail). */
+export const MAT = { cloth: 0, leather: 1, skin: 2, hard: 3, metal: 4, rubber: 5, knit: 6, hair: 7 } as const;
+export type MatId = (typeof MAT)[keyof typeof MAT];
+
+export type Weights = ReadonlyArray<readonly [number, number]>;
+
+export interface Ring {
+  x: number;
+  y: number;
+  z: number;
+  /** Half-width along x. */
+  rx: number;
+  /** Half-depth along z (or half-height along y for `axis: 'z'`). */
+  rz: number;
+  w: Weights;
+  /** Extra depth toward −z (front) / +z (back), as a fraction of rz. */
+  front?: number;
+  back?: number;
+  /** Superellipse exponent: 2 = ellipse, larger = boxier. */
+  power?: number;
+  color?: ColorRepresentation;
+  mat?: MatId;
+}
+
+export interface LoftOptions {
+  color: ColorRepresentation;
+  mat: MatId;
+  segments: number;
+  /** Rings lie in the xz plane (vertical tube) or the xy plane (tube along z). */
+  axis?: 'y' | 'z';
+  capStart?: boolean;
+  capEnd?: boolean;
+  /** Open tube: only angles in [from, to] (radians, 0 = +x, π/2 = +z / +y). */
+  arc?: [number, number];
+}
+
+const tmpColor = new Color();
+const v0 = new Vector3();
+const v1 = new Vector3();
+const v2 = new Vector3();
+
+export class BodyBuilder {
+  private readonly pos: number[] = [];
+  private readonly col: number[] = [];
+  private readonly mat: number[] = [];
+  private readonly skinIndex: number[] = [];
+  private readonly skinWeight: number[] = [];
+  private readonly index: number[] = [];
+
+  get vertexCount(): number {
+    return this.pos.length / 3;
+  }
+
+  vertex(x: number, y: number, z: number, color: ColorRepresentation, mat: MatId, w: Weights): number {
+    this.pos.push(x, y, z);
+    tmpColor.set(color);
+    this.col.push(tmpColor.r, tmpColor.g, tmpColor.b);
+    this.mat.push(mat);
+    const sorted = [...w].filter(([, k]) => k > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const total = sorted.reduce((s, [, k]) => s + k, 0) || 1;
+    for (let i = 0; i < 4; i++) {
+      this.skinIndex.push(sorted[i]?.[0] ?? 0);
+      this.skinWeight.push(sorted[i] ? sorted[i][1] / total : 0);
+    }
+    return this.vertexCount - 1;
+  }
+
+  /** Triangle; winding is fixed later per part so normals face outward. */
+  private tri(a: number, b: number, c: number): void {
+    this.index.push(a, b, c);
+  }
+
+  /** Make the triangles appended since `start` face away from `center`. */
+  private orient(start: number, center: (vi: number) => Vector3): void {
+    const p = this.pos;
+    for (let t = start; t < this.index.length; t += 3) {
+      const [a, b, c] = [this.index[t], this.index[t + 1], this.index[t + 2]];
+      v0.set(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]);
+      v1.set(p[b * 3], p[b * 3 + 1], p[b * 3 + 2]).sub(v0);
+      v2.set(p[c * 3], p[c * 3 + 1], p[c * 3 + 2]).sub(v0);
+      const n = v1.cross(v2);
+      const out = v0.sub(center(a));
+      if (n.dot(out) < 0) {
+        this.index[t + 1] = c;
+        this.index[t + 2] = b;
+      }
+    }
+  }
+
+  /** Tube through a list of cross-section rings. */
+  loft(rings: readonly Ring[], o: LoftOptions): void {
+    const seg = o.segments;
+    const axisY = (o.axis ?? 'y') === 'y';
+    const closed = !o.arc;
+    const [a0, a1] = o.arc ?? [0, Math.PI * 2];
+    const count = closed ? seg : seg + 1;
+    const startTri = this.index.length;
+    const centers: Vector3[] = [];
+    const ringStart: number[] = [];
+    const vertexRing = new Map<number, number>();
+    rings.forEach((r, ri) => {
+      ringStart.push(this.vertexCount);
+      centers.push(new Vector3(r.x, r.y, r.z));
+      const p = r.power ?? 2;
+      for (let j = 0; j < count; j++) {
+        const a = a0 + ((a1 - a0) * j) / seg;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        const ec = Math.sign(c) * Math.abs(c) ** (2 / p);
+        const es = Math.sign(s) * Math.abs(s) ** (2 / p);
+        const depth = r.rz * (1 + (es < 0 ? (r.front ?? 0) : (r.back ?? 0)));
+        const x = r.x + ec * r.rx;
+        const vi = axisY
+          ? this.vertex(x, r.y, r.z + es * depth, r.color ?? o.color, r.mat ?? o.mat, r.w)
+          : this.vertex(x, r.y + es * depth, r.z, r.color ?? o.color, r.mat ?? o.mat, r.w);
+        vertexRing.set(vi, ri);
+      }
+    });
+    for (let i = 0; i < rings.length - 1; i++) {
+      for (let j = 0; j < (closed ? seg : seg); j++) {
+        const jn = closed ? (j + 1) % seg : j + 1;
+        const a = ringStart[i] + j;
+        const b = ringStart[i] + jn;
+        const c = ringStart[i + 1] + j;
+        const d = ringStart[i + 1] + jn;
+        this.tri(a, c, b);
+        this.tri(b, c, d);
+      }
+    }
+    const cap = (ri: number) => {
+      const r = rings[ri];
+      const center = this.vertex(r.x, r.y, r.z, r.color ?? o.color, r.mat ?? o.mat, r.w);
+      vertexRing.set(center, ri);
+      for (let j = 0; j < seg; j++) this.tri(center, ringStart[ri] + j, ringStart[ri] + ((j + 1) % seg));
+    };
+    if (closed && o.capStart) cap(0);
+    if (closed && o.capEnd) cap(rings.length - 1);
+    // Outward = away from the ring's centre line (for caps: along the tube).
+    const capDir = (ri: number) => {
+      const k = ri === 0 ? 1 : rings.length - 2;
+      return centers[ri].clone().sub(centers[k]).normalize();
+    };
+    const capStartTri = this.index.length - (closed ? ((o.capStart ? seg : 0) + (o.capEnd ? seg : 0)) * 3 : 0);
+    this.orient(startTri, (vi) => centers[vertexRing.get(vi) ?? 0]);
+    // Caps: re-orient by the tube direction.
+    if (closed && (o.capStart || o.capEnd)) {
+      const p = this.pos;
+      for (let t = capStartTri; t < this.index.length; t += 3) {
+        const [a, b, c] = [this.index[t], this.index[t + 1], this.index[t + 2]];
+        const ri = vertexRing.get(a) ?? 0;
+        v0.set(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]);
+        v1.set(p[b * 3], p[b * 3 + 1], p[b * 3 + 2]).sub(v0);
+        v2.set(p[c * 3], p[c * 3 + 1], p[c * 3 + 2]).sub(v0);
+        if (v1.cross(v2).dot(capDir(ri)) < 0) {
+          this.index[t + 1] = c;
+          this.index[t + 2] = b;
+        }
+      }
+    }
+  }
+
+  /**
+   * Shaped ellipsoid: `shape(u, v)` returns the unit-sphere point to use for
+   * latitude u (1 top … −1 bottom) and longitude v (0…2π), already deformed.
+   * `paint` chooses colour/material per vertex.
+   */
+  ellipsoid(
+    center: Vector3,
+    radii: Vector3,
+    lat: number,
+    lon: number,
+    w: Weights,
+    paint: (u: number, x: number, y: number, z: number) => { color: ColorRepresentation; mat: MatId },
+    shape?: (u: number, dir: Vector3) => void,
+    /** Latitude range kept (1 = top … −1 = bottom). */
+    uRange: [number, number] = [1, -1],
+  ): void {
+    const startTri = this.index.length;
+    const first = this.vertexCount;
+    const dir = new Vector3();
+    const theta0 = Math.acos(Math.max(-1, Math.min(1, uRange[0])));
+    const theta1 = Math.acos(Math.max(-1, Math.min(1, uRange[1])));
+    const topPole = uRange[0] >= 1;
+    const bottomPole = uRange[1] <= -1;
+    for (let i = 0; i <= lat; i++) {
+      const th = theta0 + ((theta1 - theta0) * i) / lat;
+      const u = Math.cos(th);
+      for (let j = 0; j < lon; j++) {
+        const ph = (j / lon) * Math.PI * 2;
+        dir.set(Math.sin(th) * Math.cos(ph), u, Math.sin(th) * Math.sin(ph));
+        shape?.(u, dir);
+        const x = center.x + dir.x * radii.x;
+        const y = center.y + dir.y * radii.y;
+        const z = center.z + dir.z * radii.z;
+        const p = paint(u, x, y, z);
+        this.vertex(x, y, z, p.color, p.mat, w);
+      }
+    }
+    for (let i = 0; i < lat; i++) {
+      if ((i === 0 && topPole) || (i === lat - 1 && bottomPole)) {
+        // Degenerate pole rows still triangulate fine as thin quads; keep them simple.
+      }
+      for (let j = 0; j < lon; j++) {
+        const jn = (j + 1) % lon;
+        const a = first + i * lon + j;
+        const b = first + i * lon + jn;
+        const c = first + (i + 1) * lon + j;
+        const d = first + (i + 1) * lon + jn;
+        this.tri(a, c, b);
+        this.tri(b, c, d);
+      }
+    }
+    this.orient(startTri, () => center);
+  }
+
+  /** Append an existing geometry (rigid detail), transformed, with fixed weights. */
+  part(g: BufferGeometry, matrix: Matrix4, color: ColorRepresentation, mat: MatId, w: Weights): void {
+    const base = this.vertexCount;
+    const p = g.attributes.position;
+    const v = new Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(matrix);
+      this.vertex(v.x, v.y, v.z, color, mat, w);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) this.index.push(base + g.index.getX(i));
+    else for (let i = 0; i < p.count; i++) this.index.push(base + i);
+    g.dispose();
+  }
+
+  build(): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
+    g.setAttribute('aMat', new Float32BufferAttribute(this.mat, 1));
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(this.skinIndex, 4));
+    g.setAttribute('skinWeight', new Float32BufferAttribute(this.skinWeight, 4));
+    g.setIndex(this.index);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  }
+}
