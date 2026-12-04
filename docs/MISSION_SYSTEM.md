@@ -674,8 +674,53 @@ maths over the simulation's solids and the figure's own bones.
     - standing feet slide 0 mm per frame, against 0.9 to 1.3 before;
     - the escort, who turns on the spot constantly, now steps (2.1 against
       5.4 mm per frame).
-- Not done: a full ragdoll with joint limits and secondary motion, and IK on
-  slopes and steps (the levels' walkable ground is flat).
+- Not done: IK on slopes and steps (the levels' walkable ground is flat).
+  The scripted falls described above were replaced by the ragdoll in stage 15.
+
+### Physics pass, stage 15 — ragdoll falls
+
+Physics here are written in the project, not a library (CLAUDE.md: no physics
+engines), and stay presentation: the simulation still decides who is down
+and where the body is.
+
+- `ragdoll.ts` (pure, no three.js):
+  - position-based dynamics: 13 Verlet particles at the joints (hips,
+    shoulders, head, knees, ankles, elbows, wrists);
+  - constraints:
+    - bones keep their lengths, and the torso is rigid (all six distances);
+    - the head has a little give;
+    - range constraints set how far a leg or an arm can fold;
+    - limbs keep apart from each other;
+    - hinges keep the knees in front of the hip–ankle line and the elbows
+      behind the shoulder–wrist line, relative to the torso's facing;
+  - collisions:
+    - with the ground (water rectangles are lower ground: the surface);
+    - with the sim's solids, as boxes from base to height: pushed out the
+      shortest way, so a body drapes over a crate, slides down a wall or
+      passes under a raised rack;
+  - friction: sliding friction, plus static friction that stops slow slides
+    dead;
+  - a fixed 120 Hz step (the same at any frame rate), 10 iterations;
+  - it sleeps once the mean speed stays under 6 cm/s for 0.4 s, with a 6 s
+    cap.
+- `ragdollPose.ts` reads the joints from the current pose to start a fall.
+  It turns the particles back into bone rotations: each bone aims along its
+  limb, with its hinge axis from the torso. Bind pose → particles → bones is
+  an exact round trip (tested).
+- The takedown reaction sets the first push:
+  - collapse: knees give, the top goes over;
+  - sweep: feet go out the other way;
+  - slump: the knees soften and the weight goes to the side.
+  The stage 14 fall plan turns that push toward open ground.
+- A carried body moves its ragdoll with it, which settles again where it is
+  put down. The pool forms under the chest.
+- Tests (`tests/ragdoll.test.ts`):
+  - comes to rest and sleeps, bone lengths kept, no backward knees;
+  - stops at a wall, drapes over a crate;
+  - deterministic, and the same at 30 and 120 fps;
+  - carried bodies, water ignored as a box, the mapping round trip.
+- Cost: one ragdoll per falling body for a few seconds (13 particles, about
+  40 constraints, the solids within 3 m); nothing once asleep.
 
 ## Controls
 

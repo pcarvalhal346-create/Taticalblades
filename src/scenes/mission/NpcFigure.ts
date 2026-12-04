@@ -19,8 +19,10 @@ import {
 } from 'three';
 import type { Solid } from '../../game/mission/geometry';
 import type { Npc } from '../../game/mission/Npc';
-import { planFall, type FallPlan } from './fallPlan';
+import { planFall } from './fallPlan';
 import { FootPlanter, solveLeg, type LegSolution } from './legIk';
+import { Ragdoll, RP, solidsNear } from './ragdoll';
+import { bonesFromJoints, jointsFromBones } from './ragdollPose';
 import { buildCharacter, CHARACTER_VARIANTS, SKELETON } from './characters/CharacterGenerator';
 import { blinkAt, EYE_PITCH_MAX, EYE_YAW_MAX, lidAngle, saccadeAt } from './characters/faceMotion';
 import { createCharacterMaterial } from './characters/characterMaterial';
@@ -94,6 +96,8 @@ const FOOT_Y = 0.06;
 const HIP_X = 0.095;
 /** Feet to the top of the head, for planning falls. */
 const BODY_LENGTH = 1.72;
+/** Height of the harbour water's surface (MissionWorld's water plane). */
+const WATER_SURFACE = -0.33;
 // Scratch (no per-frame allocation).
 const V = new Vector3();
 const INV = new Matrix4();
@@ -128,10 +132,11 @@ export class NpcFigure {
   private readonly gaze = { yaw: 0, pitch: 0 };
   private readonly planter = new FootPlanter();
   private readonly scale: number;
-  /** Fall for the current down position (recomputed when the body is moved). */
-  private fall: FallPlan | null = null;
+  /** The fall being simulated (from the moment the figure goes down), and where the body was. */
+  private ragdoll: Ragdoll | null = null;
   private fallX = 0;
   private fallZ = 0;
+  private readonly joints = new Float64Array(13 * 3);
   private readonly mesh: SkinnedMesh;
   private readonly icon: Sprite;
   private readonly marker: Sprite | null;
@@ -264,11 +269,11 @@ export class NpcFigure {
     this.shinL.rotation.x = this.shinR.rotation.x = 0;
     this.foreL.rotation.x = this.foreR.rotation.x = 0.15;
     if (n.isDown || n.state === 'subdued' || n.stunned) this.planter.release();
-    if (!n.isDown) this.fall = null;
+    if (!n.isDown) this.ragdoll = null;
     if (n.isDown) {
       // Eyes close as the figure goes down.
       this.poseFace(simTime, true, Math.min(1, (simTime - n.downAt) / 0.5), 0, 0, 0);
-      return this.poseDown(simTime - n.downAt, bloodEffects);
+      return this.poseDown(dt, simTime - n.downAt, bloodEffects);
     }
     if (n.state === 'subdued') {
       this.poseFace(simTime, true, 0, 1, 0, -0.1);
@@ -399,59 +404,79 @@ export class NpcFigure {
     }
   }
 
-  private poseDown(t: number, bloodEffects: boolean): void {
+  /**
+   * Down: a ragdoll takes over from the standing pose. The reaction sets the
+   * first push (knees giving, legs taken away, a slump to the side) and the
+   * fall plan turns it toward open ground; from there the body falls under
+   * gravity, against the ground and the solids around it, and comes to rest.
+   */
+  private poseDown(dt: number, t: number, bloodEffects: boolean): void {
     const n = this.npc;
-    const reaction = n.downReaction;
-    // Falls away from the player: forward when hit from behind, backward otherwise.
-    const dir = n.hitFromBehind ? -1 : 1;
-    // Clear of walls: planned once per resting place (a carried body gets a new plan when put down elsewhere).
-    if (!this.fall || Math.hypot(n.x - this.fallX, n.z - this.fallZ) > 0.2) {
-      const side = reaction !== 'collapse' && reaction !== 'sweep';
-      this.fall = planFall(n.x, n.z, this.yaw, side ? -1 : 0, side ? 0 : dir, BODY_LENGTH * this.scale, this.solids);
+    if (!this.ragdoll) this.startRagdoll();
+    const r = this.ragdoll!;
+    // A carried or dropped body: the ragdoll moves with it and settles again.
+    if (n.x !== this.fallX || n.z !== this.fallZ) {
+      r.translate(n.x - this.fallX, n.z - this.fallZ);
       this.fallX = n.x;
       this.fallZ = n.z;
     }
-    const { turn, tilt } = this.fall;
-    this.legL.rotation.x = this.legR.rotation.x = 0;
-    this.pool.visible = false;
-    if (reaction === 'collapse') {
-      // Knees give, then the body tips over.
-      const knees = ease(t / 0.35);
-      const fall = easeIn((t - 0.15) / 0.65);
-      // Leaning on a wall, the knees stay bent and the arms come down.
-      const bent = 1 - fall * tilt;
-      this.legL.rotation.x = this.legR.rotation.x = knees * 0.5 * bent;
-      this.shinL.rotation.x = this.shinR.rotation.x = -knees * 0.9 * bent;
-      this.hips.position.y = 0.94 - knees * 0.25 * bent;
-      this.body.rotation.set(dir * fall * tilt * (Math.PI / 2), turn * fall, 0);
-      this.body.position.y = fall * tilt * 0.17;
-      this.armL.rotation.x = this.armR.rotation.x = -dir * fall * tilt * tilt * 2.6;
-      this.pool.position.set(dir * 0.9 * tilt * Math.sin(turn), 0.018, dir * 0.9 * tilt * Math.cos(turn));
-      this.pool.visible = bloodEffects && n.downKind === 'eliminate' && t > 0.9;
-      if (this.pool.visible) this.pool.scale.setScalar(Math.min(1, (t - 0.9) / 2.5) * 0.9 + 0.1);
-    } else if (reaction === 'sweep') {
-      // Footing taken away: legs go out, a fast fall flat.
-      const kick = ease(t / 0.2);
-      const fall = easeIn(t / 0.45);
-      this.legL.rotation.x = -dir * kick * 0.9 * (1 - fall * 0.8);
-      this.legR.rotation.x = -dir * kick * 0.6 * (1 - fall * 0.8);
-      this.hips.position.y = 0.94;
-      this.body.rotation.set(dir * fall * tilt * (Math.PI / 2), turn * fall, 0.2 * fall * tilt);
-      this.body.position.y = fall * tilt * 0.15;
-      this.armL.rotation.x = -dir * fall * tilt * 1.4;
-      this.armR.rotation.x = -dir * fall * tilt * 2.2;
-    } else {
-      // Slump: drop to the knees, then fall onto the side.
-      const kneel = ease(t / 0.45);
-      const side = easeIn((t - 0.35) / 0.6);
-      this.legL.rotation.x = this.legR.rotation.x = kneel * 0.35 * (1 - side * 0.6);
-      this.shinL.rotation.x = this.shinR.rotation.x = -kneel * 1.6 * (1 - side * 0.5);
-      this.hips.position.y = 0.94 - kneel * 0.45;
-      this.body.rotation.set(0, turn * side, side * tilt * (Math.PI / 2) * 0.95);
-      this.body.position.y = side * tilt * 0.12;
-      this.armL.rotation.x = this.armR.rotation.x = side * 0.6;
-    }
+    r.update(dt);
+    bonesFromJoints(r.pos, this.mesh, this.bones);
+    // The pool spreads under the chest once the body is down.
+    const p = r.pos;
+    V.set((p[RP.shL * 3] + p[RP.shR * 3]) / 2, 0, (p[RP.shL * 3 + 2] + p[RP.shR * 3 + 2]) / 2);
+    this.root.worldToLocal(V);
+    this.pool.position.set(V.x, 0.018, V.z);
+    this.pool.visible = bloodEffects && n.downKind === 'eliminate' && t > 0.9;
+    if (this.pool.visible) this.pool.scale.setScalar(Math.min(1, (t - 0.9) / 2.5) * 0.9 + 0.1);
     this.icon.visible = false;
+  }
+
+  private startRagdoll(): void {
+    const n = this.npc;
+    this.root.updateMatrixWorld(true);
+    jointsFromBones(this.bones, this.joints);
+    const waters = (this.solids as ReadonlyArray<Solid & { kind?: string }>).filter((s) => s.kind === 'water');
+    const r = new Ragdoll(this.joints, this.scale, {
+      solids: solidsNear(this.solids, n.x, n.z, 3),
+      // Water is lower ground: a body at the edge ends up at the surface.
+      ground: (x, z) => (waters.some((w) => x > w.minX && x < w.maxX && z > w.minZ && z < w.maxZ) ? WATER_SURFACE : 0),
+    });
+    // Falls away from the player: forward when hit from behind, backward otherwise; slumps go to the side.
+    const reaction = n.downReaction;
+    const dir = n.hitFromBehind ? -1 : 1;
+    const side = reaction !== 'collapse' && reaction !== 'sweep';
+    const lx = side ? -1 : 0;
+    const lz = side ? 0 : dir;
+    const plan = planFall(n.x, n.z, this.yaw, lx, lz, BODY_LENGTH * this.scale, this.solids);
+    const a = this.yaw + plan.turn;
+    const fx = lx * Math.cos(a) + lz * Math.sin(a);
+    const fz = -lx * Math.sin(a) + lz * Math.cos(a);
+    // The figure's own forward (knees fold this way).
+    const kx = -Math.sin(this.yaw);
+    const kz = -Math.cos(this.yaw);
+    const top = (speed: number, up = 0) => {
+      for (const i of [RP.shL, RP.shR, RP.head]) r.push(i, fx * speed, up, fz * speed);
+    };
+    const knees = (speed: number, down: number) => {
+      for (const i of [RP.kneeL, RP.kneeR]) r.push(i, kx * speed, -down, kz * speed);
+      for (const i of [RP.hipL, RP.hipR]) r.push(i, 0, -down, 0);
+    };
+    if (reaction === 'collapse') {
+      top(1.2);
+      knees(0.9, 0.6);
+    } else if (reaction === 'sweep') {
+      // Footing taken away: the feet go out the other way, the body drops flat.
+      for (const i of [RP.ankleL, RP.ankleR]) r.push(i, -fx * 3, 0.9, -fz * 3);
+      top(1.4, -0.3);
+    } else {
+      // Slump: knees give first, then the weight goes over to the side.
+      knees(0.6, 0.7);
+      top(1.1);
+    }
+    this.ragdoll = r;
+    this.fallX = n.x;
+    this.fallZ = n.z;
   }
 
   /** Disarmed: staggers back, arms up, swaying while the stun runs. */
