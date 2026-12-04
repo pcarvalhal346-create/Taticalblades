@@ -116,3 +116,17 @@ export function bonesFromJoints(joints: ArrayLike<number>, space: Object3D, bone
   limb(bones[BONE.armL], bones[BONE.foreL], RP.elbowL, RP.wristL, Qc);
   limb(bones[BONE.armR], bones[BONE.foreR], RP.elbowR, RP.wristR, Qc);
 }
+
+const rodAxis = new Vector3();
+const rodRoll = new Quaternion();
+
+/**
+ * Place a rod-shaped object on a `StickBody`: centred between the two ends,
+ * its local `axis` (unit) along end A → B, turned by `roll` about that axis.
+ * The object's parent must have an identity world transform (the scene).
+ */
+export function poseRod(object: Object3D, ends: ArrayLike<number>, axis: Vector3, roll: number): void {
+  object.position.set((ends[0] + ends[3]) / 2, (ends[1] + ends[4]) / 2, (ends[2] + ends[5]) / 2);
+  rodAxis.set(ends[3] - ends[0], ends[4] - ends[1], ends[5] - ends[2]).normalize();
+  object.quaternion.setFromUnitVectors(axis, rodAxis).multiply(rodRoll.setFromAxisAngle(axis, roll));
+}

@@ -21,8 +21,9 @@ import type { Solid } from '../../game/mission/geometry';
 import type { Npc } from '../../game/mission/Npc';
 import { planFall } from './fallPlan';
 import { FootPlanter, solveLeg, type LegSolution } from './legIk';
-import { Ragdoll, RP, solidsNear } from './ragdoll';
-import { bonesFromJoints, jointsFromBones } from './ragdollPose';
+import { missionGround, Ragdoll, RP, solidsNear, WATER_SURFACE } from './ragdoll';
+import { StickBody } from './stickBody';
+import { bonesFromJoints, jointsFromBones, poseRod } from './ragdollPose';
 import { buildCharacter, CHARACTER_VARIANTS, SKELETON } from './characters/CharacterGenerator';
 import { blinkAt, EYE_PITCH_MAX, EYE_YAW_MAX, lidAngle, saccadeAt } from './characters/faceMotion';
 import { createCharacterMaterial } from './characters/characterMaterial';
@@ -84,7 +85,6 @@ export class FigureKit {
 }
 
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const easeIn = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u);
 
 /** Leg length hip → ankle (m), for stride maths. */
 const LEG = 0.86;
@@ -96,10 +96,13 @@ const FOOT_Y = 0.06;
 const HIP_X = 0.095;
 /** Feet to the top of the head, for planning falls. */
 const BODY_LENGTH = 1.72;
-/** Height of the harbour water's surface (MissionWorld's water plane). */
-const WATER_SURFACE = -0.33;
 // Scratch (no per-frame allocation).
 const V = new Vector3();
+const W = new Vector3();
+const Y_AXIS = new Vector3(0, 1, 0);
+/** The baton cylinder (kit geometry): length along y, radius at the grip. */
+const BATON_LENGTH = 0.52;
+const BATON_RADIUS = 0.019;
 const INV = new Matrix4();
 const LEG_SOLUTION: LegSolution = { thighX: 0, thighZ: 0, knee: 0, reach: 0 };
 const TAU = Math.PI * 2;
@@ -142,7 +145,7 @@ export class NpcFigure {
   private readonly marker: Sprite | null;
   private readonly pool: Mesh;
   private readonly baton: Mesh | null;
-  private batonDropped = false;
+  private batonBody: StickBody | null = null;
   /** Set by the scene: hides the status icon when the NPC is right next to the camera. */
   near = false;
   private phase = 0;
@@ -256,7 +259,7 @@ export class NpcFigure {
       if (!reduceMotion) this.marker.position.y = 2.2 + Math.sin(simTime * 2.4) * 0.05;
     }
 
-    if (this.baton && !n.armed) this.dropBaton(simTime - n.disarmedAt);
+    if (this.baton && !n.armed) this.dropBaton(dt);
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);
     this.hips.position.set(0, 0.94, 0);
@@ -436,11 +439,10 @@ export class NpcFigure {
     const n = this.npc;
     this.root.updateMatrixWorld(true);
     jointsFromBones(this.bones, this.joints);
-    const waters = (this.solids as ReadonlyArray<Solid & { kind?: string }>).filter((s) => s.kind === 'water');
     const r = new Ragdoll(this.joints, this.scale, {
       solids: solidsNear(this.solids, n.x, n.z, 3),
       // Water is lower ground: a body at the edge ends up at the surface.
-      ground: (x, z) => (waters.some((w) => x > w.minX && x < w.maxX && z > w.minZ && z < w.maxZ) ? WATER_SURFACE : 0),
+      ground: missionGround(this.solids),
     });
     // Falls away from the player: forward when hit from behind, backward otherwise; slumps go to the side.
     const reaction = n.downReaction;
@@ -492,20 +494,38 @@ export class NpcFigure {
     this.armR.rotation.x = hit * 0.9 + sway;
   }
 
-  /** The baton leaves the hand and falls in front of the guard (root space). */
-  private dropBaton(t: number): void {
+  /**
+   * The baton leaves the hand as a rigid body: it is thrown clear of the
+   * guard's grip, tumbles, bounces off the ground or a crate, rolls a little
+   * and lies still (world space, so it stays put if the guard moves).
+   */
+  private dropBaton(dt: number): void {
     const baton = this.baton!;
-    if (!this.batonDropped) {
-      this.batonDropped = true;
-      this.root.add(baton);
+    if (!this.batonBody) {
+      const n = this.npc;
+      const space = this.root.parent ?? this.root;
+      baton.updateWorldMatrix(true, false);
+      baton.getWorldPosition(V);
+      const ax = W.set(0, 1, 0).transformDirection(baton.matrixWorld);
+      const body = new StickBody(BATON_LENGTH * this.scale, BATON_RADIUS * this.scale, { solids: solidsNear(this.solids, n.x, n.z, 2), ground: missionGround(this.solids, true), water: WATER_SURFACE });
+      // Knocked out of the hand: forward and to the guard's right, spinning end over end.
+      const fx = -Math.sin(this.yaw);
+      const fz = -Math.cos(this.yaw);
+      const rx = Math.cos(this.yaw);
+      const rz = -Math.sin(this.yaw);
+      body.launch(V.x, V.y, V.z, ax.x, ax.y, ax.z, fx * 0.9 + rx * 0.5, 0.6, fz * 0.9 + rz * 0.5, 7);
+      this.batonBody = body;
+      space.add(baton);
+      baton.scale.setScalar(this.scale);
     }
-    const u = easeIn(Math.min(1, t / 0.45));
-    baton.position.set(0.25 + u * 0.15, 0.95 - u * 0.93, -0.25 - u * 0.4);
-    baton.rotation.set(0.4 + u * 1.17, 0, u * 0.9);
+    if (this.batonBody.asleep) return;
+    this.batonBody.update(dt);
+    poseRod(baton, this.batonBody.pos, Y_AXIS, this.batonBody.roll);
   }
 
   dispose(): void {
     // Geometry and materials belong to the kit.
+    this.baton?.removeFromParent();
     this.root.removeFromParent();
   }
 }

@@ -108,7 +108,7 @@ export class MissionScene implements GameScene {
   private readonly cones: VisionCone[];
   private readonly viewmodel: Viewmodel;
   private readonly effects = new ImpactEffects();
-  private readonly throwFx = new ThrowEffects();
+  private readonly throwFx: ThrowEffects;
   private envTarget: WebGLRenderTarget | null = null;
   /** MEDIUM/HIGH post-processing; built lazily, null on LOW. */
   private post: MissionPost | null = null;
@@ -154,6 +154,7 @@ export class MissionScene implements GameScene {
     this.scene.name = `Mission:${level.id}`;
     this.sim = new MissionSimulation(level, options.knife);
     this.viewmodel = new Viewmodel(options.knife, options.finish ?? null);
+    this.throwFx = new ThrowEffects(this.sim.solids);
     this.look = { yaw: level.playerSpawn.yaw, pitch: -0.04 };
     this.control = { moveX: 0, moveY: 0, run: false, crouch: false, yaw: this.look.yaw };
     this.camera.rotation.order = 'YXZ';

@@ -722,6 +722,41 @@ and where the body is.
 - Cost: one ragdoll per falling body for a few seconds (13 particles, about
   40 constraints, the solids within 3 m); nothing once asleep.
 
+### Physics pass, stage 16 — rigid props
+
+- `stickBody.ts` (pure, no three.js): a thin rigid rod made of two Verlet
+  particles held at a fixed length.
+  - It tumbles as it flies.
+  - Collisions with the ground and the sim's solids give one response per
+    end and step: a bounce along the contact normal (restitution 0.32, none
+    for slow contacts, so no endless micro-hops) and friction along the
+    surface.
+  - It rolls about its own axis while it skids.
+  - Under harbour water it drags and sinks below the surface.
+  - Fixed 120 Hz step; it sleeps at rest (5 s cap).
+- **Thrown bolt** (`ThrowEffects`):
+  - it flies the simulation's arc unchanged, because the sim decides where
+    the noise lands;
+  - when the sim lands it, the bolt carries on from its last drawn pose with
+    the arc's end velocity, bounces, skids about a metre and stays lying
+    there;
+  - six bolts are pooled; a new throw reuses a free bolt, otherwise the one
+    that has lain longest;
+  - a bolt that lands in the water sinks out of sight.
+- **Dropped baton** (`NpcFigure`): when a guard is disarmed, the baton leaves
+  the hand from its real world pose, knocked forward and to the right while
+  spinning end over end. It bounces off the ground or a nearby crate and
+  lies there in world space, so it stays put when the guard moves.
+- `ragdoll.ts#missionGround` is the ground rule shared by bodies, batons
+  and bolts.
+- Tests:
+  - `tests/stickBody.test.ts`: bounce then lying flat and asleep with its
+    length kept, a wall, landing on a crate, determinism and frame rate;
+  - `tests/throwEffects.test.ts`: landing near the noise point, sinking in
+    water, bolt reuse.
+- Cost: one body per bolt in motion for a second or two; nothing once
+  asleep.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

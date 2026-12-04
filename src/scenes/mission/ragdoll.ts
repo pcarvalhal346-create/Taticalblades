@@ -296,3 +296,20 @@ export class Ragdoll {
 export function solidsNear(solids: readonly (Solid & { kind?: string })[], x: number, z: number, reach: number): Solid[] {
   return solids.filter((s) => s.kind !== 'water' && x > s.minX - reach && x < s.maxX + reach && z > s.minZ - reach && z < s.maxZ + reach);
 }
+
+/** Height of the harbour water's surface (MissionWorld's water plane). */
+export const WATER_SURFACE = -0.33;
+
+/**
+ * Ground height for presentation physics: 0, or lower inside harbour water.
+ * A body comes to rest at the surface; a small dense object (`sink`) settles
+ * below it, out of sight under the water plane.
+ */
+export function missionGround(solids: readonly (Solid & { kind?: string })[], sink = false): (x: number, z: number) => number {
+  const waters = solids.filter((s) => s.kind === 'water');
+  const low = sink ? -1 : WATER_SURFACE;
+  return (x, z) => {
+    for (const w of waters) if (x > w.minX && x < w.maxX && z > w.minZ && z < w.maxZ) return low;
+    return 0;
+  };
+}
