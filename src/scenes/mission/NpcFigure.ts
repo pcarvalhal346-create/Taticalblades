@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   CylinderGeometry,
   Group,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -16,7 +17,10 @@ import {
   type CanvasTexture,
   type Material,
 } from 'three';
+import type { Solid } from '../../game/mission/geometry';
 import type { Npc } from '../../game/mission/Npc';
+import { planFall, type FallPlan } from './fallPlan';
+import { FootPlanter, solveLeg, type LegSolution } from './legIk';
 import { buildCharacter, CHARACTER_VARIANTS, SKELETON } from './characters/CharacterGenerator';
 import { blinkAt, EYE_PITCH_MAX, EYE_YAW_MAX, lidAngle, saccadeAt } from './characters/faceMotion';
 import { createCharacterMaterial } from './characters/characterMaterial';
@@ -82,14 +86,27 @@ const easeIn = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u);
 
 /** Leg length hip → ankle (m), for stride maths. */
 const LEG = 0.86;
+/** Thigh and shin lengths to the foot point (bind pose), and its height above the ground. */
+const THIGH = 0.43;
+const SHIN = 0.43;
+const FOOT_Y = 0.06;
+/** Hip joints sit this far to either side of the body's centre. */
+const HIP_X = 0.095;
+/** Feet to the top of the head, for planning falls. */
+const BODY_LENGTH = 1.72;
+// Scratch (no per-frame allocation).
+const V = new Vector3();
+const INV = new Matrix4();
+const LEG_SOLUTION: LegSolution = { thighX: 0, thighZ: 0, knee: 0, reach: 0 };
 const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => a - TAU * Math.floor((a + Math.PI) / TAU);
 
 /**
- * One NPC: a skinned procedural character on a 12-bone skeleton, animated
+ * One NPC: a skinned procedural character on a 16-bone skeleton, animated
  * procedurally (stride-matched walk with hip sway and counter-rotation,
- * weight-shifting idle with breathing, head tracking toward a stimulus,
- * takedown reactions). Reads simulation state; never changes it.
+ * weight-shifting idle with breathing and feet planted by leg IK, head and
+ * eye tracking toward a stimulus, blinks, takedown reactions whose falls keep
+ * clear of walls). Reads simulation state; never changes it.
  */
 export class NpcFigure {
   readonly root = new Group();
@@ -109,6 +126,12 @@ export class NpcFigure {
   private readonly eyes: [Bone, Bone];
   private readonly lids: [Bone, Bone];
   private readonly gaze = { yaw: 0, pitch: 0 };
+  private readonly planter = new FootPlanter();
+  private readonly scale: number;
+  /** Fall for the current down position (recomputed when the body is moved). */
+  private fall: FallPlan | null = null;
+  private fallX = 0;
+  private fallZ = 0;
   private readonly mesh: SkinnedMesh;
   private readonly icon: Sprite;
   private readonly marker: Sprite | null;
@@ -127,7 +150,11 @@ export class NpcFigure {
   /** Blinks and saccades (other hash bits than idleSeed, so figures do not blink in step). */
   private readonly faceSeed: number;
 
-  constructor(private readonly kit: FigureKit, readonly npc: Npc) {
+  constructor(
+    private readonly kit: FigureKit,
+    readonly npc: Npc,
+    private readonly solids: readonly Solid[] = [],
+  ) {
     const isTarget = npc.role === 'target';
     const h = hashId(npc.id);
     const variants = kit.bodies[isTarget ? 'target' : 'guard'];
@@ -148,6 +175,9 @@ export class NpcFigure {
     [this.body, this.hips, this.chest, this.head, this.legL, this.shinL, this.legR, this.shinR, this.armL, this.foreL, this.armR, this.foreR] = this.bones;
     this.eyes = [this.bones[12], this.bones[13]];
     this.lids = [this.bones[14], this.bones[15]];
+    // Yaw first so a fall can turn toward open ground; thighs swing, then splay.
+    this.body.rotation.order = 'YXZ';
+    this.legL.rotation.order = this.legR.rotation.order = 'ZXY';
 
     this.mesh = new SkinnedMesh(variants[h % variants.length], kit.mat.body);
     this.mesh.name = 'npcBody';
@@ -158,6 +188,7 @@ export class NpcFigure {
     this.mesh.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 2.1);
     // Slight height variation between people (proportions stay human).
     const scale = 0.96 + ((h >>> 8) % 100) / 1000;
+    this.scale = scale;
     this.mesh.scale.setScalar(scale);
     this.root.add(this.mesh);
 
@@ -232,6 +263,8 @@ export class NpcFigure {
     this.armR.rotation.z = 0.06;
     this.shinL.rotation.x = this.shinR.rotation.x = 0;
     this.foreL.rotation.x = this.foreR.rotation.x = 0.15;
+    if (n.isDown || n.state === 'subdued' || n.stunned) this.planter.release();
+    if (!n.isDown) this.fall = null;
     if (n.isDown) {
       // Eyes close as the figure goes down.
       this.poseFace(simTime, true, Math.min(1, (simTime - n.downAt) / 0.5), 0, 0, 0);
@@ -307,9 +340,41 @@ export class NpcFigure {
     this.chest.rotation.y += this.headYaw * 0.3;
     this.head.rotation.y = this.headYaw * 0.7 - this.chest.rotation.y * 0.5;
     this.head.rotation.x = -0.04 * g;
+    this.plantFeet(dt, g);
     // Eyes lead the head toward the stimulus (the head is still turning), and wander at rest.
     const lead = n.stimulus && (suspicious || alerted) ? lookYaw - this.headYaw : null;
     this.poseFace(simTime, reduceMotion, 0, alerted ? 1 : suspicious ? 0.4 : 0, lead, 0);
+  }
+
+  /**
+   * Standing still or turning on the spot, the feet stay where they were put
+   * down (the hips sway and turn above them) and step when they fall too far
+   * behind; walking hands back to the stride-matched cycle.
+   */
+  private plantFeet(dt: number, gait: number): void {
+    const w = (1 - gait) * (1 - gait);
+    if (gait > 0.3) {
+      this.planter.release();
+      return;
+    }
+    const n = this.npc;
+    const c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw);
+    const hx = HIP_X * this.scale;
+    // Feet under the hips: local (∓HIP_X, 0) turned by the figure's yaw.
+    const feet = this.planter.update(dt, n.x - hx * c, n.z + hx * s, n.x + hx * c, n.z - hx * s);
+    this.root.updateMatrixWorld(true);
+    INV.copy(this.hips.matrixWorld).invert();
+    for (let i = 0; i < 2; i++) {
+      const leg = i === 0 ? this.legL : this.legR;
+      const shin = i === 0 ? this.shinL : this.shinR;
+      // A soft knee: the foot point just above its straight-leg height.
+      V.set(feet[i].x, (FOOT_Y + 0.006) * this.scale + feet[i].lift, feet[i].z).applyMatrix4(INV).sub(leg.position);
+      const sol = solveLeg(V.x, V.y, V.z, THIGH, SHIN, LEG_SOLUTION);
+      leg.rotation.x += (sol.thighX - leg.rotation.x) * w;
+      leg.rotation.z += (sol.thighZ - leg.rotation.z) * w;
+      shin.rotation.x += (sol.knee - shin.rotation.x) * w;
+    }
   }
 
   /**
@@ -339,19 +404,29 @@ export class NpcFigure {
     const reaction = n.downReaction;
     // Falls away from the player: forward when hit from behind, backward otherwise.
     const dir = n.hitFromBehind ? -1 : 1;
+    // Clear of walls: planned once per resting place (a carried body gets a new plan when put down elsewhere).
+    if (!this.fall || Math.hypot(n.x - this.fallX, n.z - this.fallZ) > 0.2) {
+      const side = reaction !== 'collapse' && reaction !== 'sweep';
+      this.fall = planFall(n.x, n.z, this.yaw, side ? -1 : 0, side ? 0 : dir, BODY_LENGTH * this.scale, this.solids);
+      this.fallX = n.x;
+      this.fallZ = n.z;
+    }
+    const { turn, tilt } = this.fall;
     this.legL.rotation.x = this.legR.rotation.x = 0;
     this.pool.visible = false;
     if (reaction === 'collapse') {
       // Knees give, then the body tips over.
       const knees = ease(t / 0.35);
       const fall = easeIn((t - 0.15) / 0.65);
-      this.legL.rotation.x = this.legR.rotation.x = knees * 0.5 * (1 - fall);
-      this.shinL.rotation.x = this.shinR.rotation.x = -knees * 0.9 * (1 - fall);
-      this.hips.position.y = 0.94 - knees * 0.25 * (1 - fall);
-      this.body.rotation.set(dir * fall * (Math.PI / 2), 0, 0);
-      this.body.position.y = fall * 0.17;
-      this.armL.rotation.x = this.armR.rotation.x = -dir * fall * 2.6;
-      this.pool.position.z = dir * 0.9;
+      // Leaning on a wall, the knees stay bent and the arms come down.
+      const bent = 1 - fall * tilt;
+      this.legL.rotation.x = this.legR.rotation.x = knees * 0.5 * bent;
+      this.shinL.rotation.x = this.shinR.rotation.x = -knees * 0.9 * bent;
+      this.hips.position.y = 0.94 - knees * 0.25 * bent;
+      this.body.rotation.set(dir * fall * tilt * (Math.PI / 2), turn * fall, 0);
+      this.body.position.y = fall * tilt * 0.17;
+      this.armL.rotation.x = this.armR.rotation.x = -dir * fall * tilt * tilt * 2.6;
+      this.pool.position.set(dir * 0.9 * tilt * Math.sin(turn), 0.018, dir * 0.9 * tilt * Math.cos(turn));
       this.pool.visible = bloodEffects && n.downKind === 'eliminate' && t > 0.9;
       if (this.pool.visible) this.pool.scale.setScalar(Math.min(1, (t - 0.9) / 2.5) * 0.9 + 0.1);
     } else if (reaction === 'sweep') {
@@ -361,10 +436,10 @@ export class NpcFigure {
       this.legL.rotation.x = -dir * kick * 0.9 * (1 - fall * 0.8);
       this.legR.rotation.x = -dir * kick * 0.6 * (1 - fall * 0.8);
       this.hips.position.y = 0.94;
-      this.body.rotation.set(dir * fall * (Math.PI / 2), 0, 0.2 * fall);
-      this.body.position.y = fall * 0.15;
-      this.armL.rotation.x = -dir * fall * 1.4;
-      this.armR.rotation.x = -dir * fall * 2.2;
+      this.body.rotation.set(dir * fall * tilt * (Math.PI / 2), turn * fall, 0.2 * fall * tilt);
+      this.body.position.y = fall * tilt * 0.15;
+      this.armL.rotation.x = -dir * fall * tilt * 1.4;
+      this.armR.rotation.x = -dir * fall * tilt * 2.2;
     } else {
       // Slump: drop to the knees, then fall onto the side.
       const kneel = ease(t / 0.45);
@@ -372,8 +447,8 @@ export class NpcFigure {
       this.legL.rotation.x = this.legR.rotation.x = kneel * 0.35 * (1 - side * 0.6);
       this.shinL.rotation.x = this.shinR.rotation.x = -kneel * 1.6 * (1 - side * 0.5);
       this.hips.position.y = 0.94 - kneel * 0.45;
-      this.body.rotation.set(0, 0, side * (Math.PI / 2) * 0.95);
-      this.body.position.y = side * 0.12;
+      this.body.rotation.set(0, turn * side, side * tilt * (Math.PI / 2) * 0.95);
+      this.body.position.y = side * tilt * 0.12;
       this.armL.rotation.x = this.armR.rotation.x = side * 0.6;
     }
     this.icon.visible = false;

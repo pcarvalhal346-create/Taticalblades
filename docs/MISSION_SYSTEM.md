@@ -647,6 +647,36 @@ audio files. `src/audio/`:
 - Pixel 7 LOW emulation: still 81 draw calls, triangles 60k → 67k in the
   same view (+12%).
 
+### Realism pass, stage 14 — falls that keep clear of walls, planted feet
+
+There is no physics engine (project rule), so both pieces are pure, tested
+maths over the simulation's solids and the figure's own bones.
+
+- **Falls** (`fallPlan.ts`):
+  - When a figure goes down, three parallel body-wide rays are cast across
+    the sim's live solids, for the natural fall direction and then for
+    directions turned progressively to either side.
+  - The first clear direction wins. The body turns toward it while it falls
+    (body bone yaw first, Euler order `YXZ`), and the pool follows it.
+  - Boxed in, it takes the freest direction and stops at the angle where its
+    head meets the obstacle. It leans with bent knees and lowered arms
+    instead of sinking into the wall.
+  - Solids below 0.25 m (kerbs) are fallen over, and raised racks are fallen
+    under. A carried body is replanned where it is put down.
+- **Feet** (`legIk.ts`):
+  - `solveLeg` is an analytic two-bone solver (thigh Euler order `ZXY`,
+    knee forward), checked against three.js forward kinematics.
+  - Standing or turning on the spot, `FootPlanter` keeps each foot where it
+    was put down while the hips sway and turn. A foot that falls more than
+    11 cm behind its home steps (0.3 s, 5 cm lift), one foot at a time.
+  - The IK fades out as the walk cycle takes over.
+  - Measured in the browser over 12 s:
+    - standing feet slide 0 mm per frame, against 0.9 to 1.3 before;
+    - the escort, who turns on the spot constantly, now steps (2.1 against
+      5.4 mm per frame).
+- Not done: a full ragdoll with joint limits and secondary motion, and IK on
+  slopes and steps (the levels' walkable ground is flat).
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

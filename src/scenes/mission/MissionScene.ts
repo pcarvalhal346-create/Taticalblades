@@ -160,7 +160,8 @@ export class MissionScene implements GameScene {
 
     this.world = new MissionWorld(this.scene, level, options.textureSize);
     this.figures = this.sim.npcs.map((n) => {
-      const f = new NpcFigure(this.kit, n);
+      // Live solids too: falls keep clear of walls and closed doors.
+      const f = new NpcFigure(this.kit, n, this.sim.solids);
       this.scene.add(f.root);
       return f;
     });
