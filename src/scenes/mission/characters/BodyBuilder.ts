@@ -178,7 +178,7 @@ export class BodyBuilder {
   sweep(
     points: readonly Vector3[],
     radii: readonly number[],
-    o: { color: ColorRepresentation; mat: MatId; segments: number; samples: number; w: Weights; flatten?: number; roundEnd?: boolean; capStart?: boolean },
+    o: { color: ColorRepresentation; mat: MatId; segments: number; samples: number; w: Weights | ((u: number) => Weights); flatten?: number; roundEnd?: boolean; capStart?: boolean },
   ): void {
     const curve = new CatmullRomCurve3(points.map((p) => p.clone()), false, 'centripetal');
     const n = o.samples;
@@ -193,7 +193,10 @@ export class BodyBuilder {
     const first = this.vertexCount;
     const centers: Vector3[] = [];
     const rows: number[] = [];
-    const ringAt = (center: Vector3, k: number, r: number) => {
+    // Skin weights may vary along the path (u = 0 start … 1 end): finger joints.
+    const weightsAt = (u: number): Weights => (typeof o.w === 'function' ? o.w(u) : o.w);
+    const ringAt = (center: Vector3, k: number, r: number, u = k / n) => {
+      const w = weightsAt(u);
       rows.push(this.vertexCount);
       centers.push(center.clone());
       for (let j = 0; j < o.segments; j++) {
@@ -206,7 +209,7 @@ export class BodyBuilder {
           center.z + frames.normals[k].z * c + frames.binormals[k].z * s,
           o.color,
           o.mat,
-          o.w,
+          w,
         );
       }
     };
@@ -217,7 +220,7 @@ export class BodyBuilder {
       const end = curve.getPointAt(1);
       const t = frames.tangents[n];
       const r = radiusAt(1);
-      for (const [f, s] of [[0.45, 0.9], [0.8, 0.6], [0.97, 0.25]] as const) ringAt(end.clone().addScaledVector(t, r * f), n, r * s);
+      for (const [f, s] of [[0.45, 0.9], [0.8, 0.6], [0.97, 0.25]] as const) ringAt(end.clone().addScaledVector(t, r * f), n, r * s, 1);
       tipCenter = end.clone().addScaledVector(t, r);
     }
     for (let i = 0; i < rows.length - 1; i++) {
@@ -232,7 +235,7 @@ export class BodyBuilder {
     const capTri = this.index.length;
     if (tipCenter) {
       const last = rows[rows.length - 1];
-      const tip = this.vertex(tipCenter.x, tipCenter.y, tipCenter.z, o.color, o.mat, o.w);
+      const tip = this.vertex(tipCenter.x, tipCenter.y, tipCenter.z, o.color, o.mat, weightsAt(1));
       for (let j = 0; j < o.segments; j++) this.tri(tip, last + j, last + ((j + 1) % o.segments));
       const back = curve.getPointAt(1);
       this.orient(capTri, () => back);
@@ -240,7 +243,7 @@ export class BodyBuilder {
     if (o.capStart) {
       const s = this.index.length;
       const c0 = centers[0];
-      const cv = this.vertex(c0.x, c0.y, c0.z, o.color, o.mat, o.w);
+      const cv = this.vertex(c0.x, c0.y, c0.z, o.color, o.mat, weightsAt(0));
       for (let j = 0; j < o.segments; j++) this.tri(cv, rows[0] + j, rows[0] + ((j + 1) % o.segments));
       const inward = c0.clone().addScaledVector(frames.tangents[0], 0.01);
       this.orient(s, () => inward);

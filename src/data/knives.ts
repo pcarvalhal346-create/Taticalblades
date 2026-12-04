@@ -65,6 +65,7 @@ export const KNIVES: readonly KnifeDefinition[] = [
       handleRadius: 0.016,
       ring: false,
       knuckleGuard: false,
+      thumb: 'spine',
       handleColor: '#1c1d1e',
       accentColor: '#a7a29a',
       bladeColor: '#5d6266',

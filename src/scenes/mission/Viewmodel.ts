@@ -21,6 +21,7 @@ import { createBladeGeometry } from './bladeGeometry';
 import { damp } from './CameraRig';
 import { BodyBuilder, MAT, type Ring, type Weights } from './characters/BodyBuilder';
 import { createCharacterMaterial } from './characters/characterMaterial';
+import { buildHand, poseHand, RING_RADIUS, RING_TUBE, type HandRig } from './viewmodelHand';
 import { IDLE_POSE, sampleViewmodel, type KnifeDefinition, type ViewmodelKey } from '../../game/mission/knives';
 
 /** Seconds for the knife inspection. */
@@ -65,6 +66,10 @@ export class Viewmodel {
   private equipT = 0;
   private inspectT = -1;
   private readonly idle: ViewmodelKey;
+  private readonly handRig: HandRig;
+  /** Per-finger opening (0 = gripping … 1 = open) and thumb lift, smoothed. */
+  private readonly fingerOpen = [1, 1, 1, 1];
+  private thumbLift = 1;
 
   /** @param finish Phase M5: visual finish carried from the armoury/workshop (blade and accents). */
   constructor(knife: KnifeDefinition, finish: ViewmodelFinish | null = null) {
@@ -94,14 +99,28 @@ export class Viewmodel {
 
     // Forearm: a sleeve that bunches a little and ends in an open, turned hem.
     const fb = new BodyBuilder();
+    // The elbow end runs well out of frame and is closed, so raising the hand
+    // (inspect, takedowns) never shows the inside of the sleeve.
     const rings: Ring[] = [{ x: 0, y: -0.158, z: 0, rx: 0.041, rz: 0.037, w: W }];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      const r = 0.047 + (0.036 - 0.047) * t;
-      const fold = 1 + 0.04 * Math.sin(i * 2.3 + 0.7) * (1 - t * 0.7);
-      rings.push({ x: 0, y: -0.17 + 0.34 * t, z: 0, rx: r * 1.06 * fold, rz: r * 0.95 * (2 - fold), w: W });
+    for (let i = 0; i <= 18; i++) {
+      const y = -0.17 + 0.6 * (i / 18);
+      const t = Math.min(1, (y + 0.17) / 0.34);
+      const r = 0.047 + (0.036 - 0.047) * t + Math.max(0, y - 0.17) * 0.04;
+      const fold = 1 + 0.04 * Math.sin(i * 1.55 + 0.7) * (1 - t * 0.7);
+      rings.push({ x: 0, y, z: 0, rx: r * 1.06 * fold, rz: r * 0.95 * (2 - fold), w: W });
     }
-    fb.loft(rings, { color: sleeveColor, mat: MAT.cloth, segments: 20 });
+    fb.loft(rings, { color: sleeveColor, mat: MAT.cloth, segments: 20, capEnd: true });
+    // The forearm inside the sleeve (a dark base layer): fills the gap between
+    // the glove and the hem when the wrist turns toward the view.
+    fb.loft(
+      [
+        { x: 0, y: -0.215, z: 0, rx: 0.02, rz: 0.019, w: W },
+        { x: 0, y: -0.2, z: 0, rx: 0.034, rz: 0.032, w: W },
+        { x: 0, y: -0.12, z: 0, rx: 0.038, rz: 0.035, w: W },
+        { x: 0, y: -0.04, z: 0, rx: 0.04, rz: 0.036, w: W },
+      ],
+      { color: '#1d1e1b', mat: MAT.cloth, segments: 16, capStart: true },
+    );
     const forearmGeo = this.geo(fb.build());
     forearmGeo.rotateX(tilt);
     const forearm = new Mesh(forearmGeo, skin);
@@ -118,7 +137,7 @@ export class Viewmodel {
         { x: 0, y: 0.026, z: 0, rx: 0.038, rz: 0.036, w: W },
       ],
       // Rounded and closed toward the hand, so the end never reads as a hoop or a disc.
-      { color: '#1a1b1a', mat: MAT.leather, segments: 18, capStart: true },
+      { color: '#1a1b1a', mat: MAT.leather, segments: 18, capStart: true, capEnd: true },
     );
     cb.loft(
       [
@@ -171,79 +190,16 @@ export class Viewmodel {
     knifeGroup.name = `vm_knife:${knife.id}`;
     knifeGroup.add(handleMesh, bandMesh, guardMesh, blade);
 
-    // Gloved hand wrapped around the handle (knife space, so it follows both
-    // grips): four fingers with three phalanges each curl from the knuckles
-    // on the outside (+X), under the handle (edge side, −Y), to the inside;
-    // the back of the hand covers the outside and the thumb lies on top.
-    const gb = new BodyBuilder();
-    const gripLength = Math.min(shape.handleLength - 0.01, 0.092);
-    const fingerGap = gripLength / 4;
-    const reverse = shape.grip === 'reverse';
-    const around = (a: number, rad: number, z: number) => new Vector3(Math.cos(a) * rad, Math.sin(a) * rad, z);
-    for (let i = 0; i < 4; i++) {
-      const ft = 0.0098 - i * 0.0006;
-      const z = -half + 0.008 + fingerGap * (i + 0.5);
-      const rf = r + ft * 0.95;
-      // Index finger reaches furthest; the little finger is shorter.
-      const tipA = -2.9 + i * 0.08;
-      const zt = z - 0.003 + i * 0.001;
-      gb.sweep(
-        [around(0.3, r + 0.028, z + 0.002), around(-0.42, r + 0.021, z), around(-1.6, rf + 0.0015, z), around(-2.55, rf + 0.0005, zt), around(tipA, rf - 0.0008, zt)],
-        [ft * 1.12, ft * 1.16, ft * 1.04, ft * 0.97, ft * 0.86],
-        { color: gloveColor, mat: MAT.leather, segments: 10, samples: 16, w: W, roundEnd: true, capStart: true },
-      );
-    }
-    // Back of the hand: a flattened shell over the metacarpals, to the wrist.
-    const backScale = reverse ? new Vector3(0.7, 0.82, 0.9) : new Vector3(1, 1, 1);
-    gb.ellipsoid(
-      new Vector3(r + (reverse ? 0.012 : 0.017), 0.004, -half + 0.012 + gripLength / 2),
-      new Vector3(0.012 * backScale.x, (r + 0.013) * backScale.y, (gripLength / 2 + 0.014) * backScale.z),
-      10,
-      16,
-      W,
-      () => ({ color: gloveColor, mat: MAT.leather }),
-      (_u, d) => {
-        // Flatter on the outside, rounder toward the knuckle ridge.
-        if (d.x > 0) d.x *= 0.8;
-      },
-    );
-    if (!reverse) {
-      // Heel of the palm against the pommel side of the handle.
-      gb.ellipsoid(new Vector3(r * 0.4 + 0.012, 0.002, half - 0.012), new Vector3(0.0135, r + 0.009, 0.021), 8, 14, W, () => ({ color: gloveColor, mat: MAT.leather }));
-    }
-    // Base of the thumb (thenar) and the web between thumb and index finger:
-    // the mass that covers the top of the grip from the pommel side forward.
-    gb.ellipsoid(
-      new Vector3(r * 0.45, r + 0.003, -half + 0.012 + gripLength * 0.58),
-      new Vector3(0.0175, 0.0115, gripLength * 0.4),
-      10,
-      16,
-      W,
-      () => ({ color: gloveColor, mat: MAT.leather }),
-      (_u, d) => {
-        // Flat underside against the handle.
-        if (d.y < 0) d.y *= 0.5;
-      },
-    );
-    // Thumb: from that mass across the top of the handle, closing over the
-    // index finger (mostly across the handle, hugging it).
-    gb.sweep(
-      [
-        new Vector3(r * 0.75, r + 0.006, -half + 0.045),
-        new Vector3(r * 0.35, r + 0.007, -half + 0.03),
-        new Vector3(-r * 0.25, r + 0.006, -half + 0.02),
-        new Vector3(-r * 0.85, r * 0.55, -half + 0.016),
-      ],
-      [0.0114, 0.0106, 0.0097, 0.0088],
-      { color: gloveColor, mat: MAT.leather, segments: 10, samples: 12, w: W, roundEnd: true, capStart: true },
-    );
-    knifeGroup.add(new Mesh(this.geo(gb.build()), skin));
+    // Gloved, skinned hand wrapped around the handle (knife space, so it
+    // follows both grips); its fingers are posed every frame.
+    this.handRig = buildHand(shape, skin, gloveColor, (g) => this.geo(g));
+    knifeGroup.add(this.handRig.root);
     if (shape.ring) {
       // Finger ring at the pommel, in the plane of the blade.
-      const ringGeo = this.geo(new TorusGeometry(0.014, 0.0038, 10, 24));
+      const ringGeo = this.geo(new TorusGeometry(RING_RADIUS, RING_TUBE, 10, 28));
       ringGeo.rotateY(Math.PI / 2);
       const ring = new Mesh(ringGeo, accent);
-      ring.position.z = half + 0.013;
+      ring.position.z = half + RING_RADIUS - 0.001;
       knifeGroup.add(ring);
     }
     if (shape.knuckleGuard) {
@@ -359,6 +315,7 @@ export class Viewmodel {
         this.pose.rot[2] -= 0.55 * env;
       }
     }
+    this.poseFingers(dt, keys !== null, reduceMotion);
     // Lag (weaker during a takedown so the choreography reads as authored).
     const lag = keys ? 0.35 : 1;
     this.pose.pos[0] += this.swayYaw * 0.006 * lag;
@@ -370,6 +327,30 @@ export class Viewmodel {
     const xScale = Math.min(1, Math.max(0.45, camera.aspect / 1.6));
     this.hand.position.set(this.pose.pos[0] * xScale, this.pose.pos[1], this.pose.pos[2]);
     this.hand.rotation.set(this.pose.rot[0], this.pose.rot[1], this.pose.rot[2]);
+  }
+
+  /**
+   * Fingers: open while the knife is drawn and close around it, a loose,
+   * slowly shifting grip at rest, tight while acting, running or in focus,
+   * and a loosening wave (index first) while the knife is turned over.
+   */
+  private poseFingers(dt: number, acting: boolean, reduceMotion: boolean): void {
+    const tight = Math.max(acting ? 1 : 0, this.ready, this.run);
+    const draw = 1 - smooth01((this.equipT - 0.05) / 0.5);
+    const u = this.inspectT >= 0 ? this.inspectT / INSPECT_TIME : -1;
+    const bump = (x: number, a: number, b: number) => smooth01((x - a) / 0.08) * (1 - smooth01((x - b) / 0.08));
+    for (let i = 0; i < 4; i++) {
+      const rest = 0.1 + (reduceMotion ? 0 : 0.035 * Math.sin(this.time * 0.8 + i * 1.3));
+      let target = rest * (1 - tight);
+      if (u >= 0) target = Math.max(target, 0.45 * bump(u, 0.3 + i * 0.04, 0.6 + i * 0.04));
+      target = Math.max(target, draw * 0.9);
+      this.fingerOpen[i] = reduceMotion ? target : damp(this.fingerOpen[i], target, 16, dt);
+    }
+    let lift = 0.08 * (1 - tight);
+    if (u >= 0) lift = Math.max(lift, 0.7 * bump(u, 0.26, 0.66));
+    lift = Math.max(lift, draw);
+    this.thumbLift = reduceMotion ? lift : damp(this.thumbLift, lift, 14, dt);
+    poseHand(this.handRig, this.fingerOpen, this.thumbLift);
   }
 
   dispose(): void {

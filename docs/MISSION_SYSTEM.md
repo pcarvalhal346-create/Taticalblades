@@ -548,6 +548,39 @@ audio files. `src/audio/`:
 - Not tested: real phone speakers and headphones, iOS Safari, and how the mix
   sounds to a person.
 
+### Realism pass, stage 10 — articulated hand and per-knife grips
+
+- `viewmodelHand.ts` builds the first-person glove as a `SkinnedMesh` with
+  eleven bones:
+  - two joints per finger (the knuckle, then the middle joints together) and
+    two for the thumb;
+  - `BodyBuilder.sweep` accepts weights that vary along the path, so each
+    finger blends from the hand to the knuckle to the middle joints.
+- Grips come from knife data:
+  - **forward** grip: the index finger sits by the guard;
+  - **reverse** grip: the same hand is turned end for end around the handle,
+    so the index finger and thumb are at the pommel;
+  - a **finger ring** on a reverse grip (karambit) takes the index finger
+    through it. The ring is sized for a gloved finger, and a test checks that
+    the finger passes through it without touching it;
+  - new optional `KnifeShape.thumb`: `'wrap'` (default) or `'spine'`, where
+    the thumb rests along the back of the blade. It is used by the tanto and
+    validated to need a forward grip.
+  - Poses are visual only.
+- Finger animation (`Viewmodel.poseFingers`):
+  - open while the knife is drawn, closing around the handle as it comes up;
+  - a loose, slowly shifting grip at rest;
+  - tight while acting, running or in focus;
+  - a loosening wave, index first, while the knife is turned over in inspect.
+  - Joints only open away from the handle, never closing past the modelled
+    grip, so fingers cannot sink into the handle.
+- Fixes found while checking:
+  - raising the hand showed the inside of the sleeve and the glove's open end.
+    The sleeve now runs out of frame and is closed, the glove end is capped,
+    and a dark forearm layer fills the gap at the hem.
+- Not done: per-move finger choreography in takedowns (the grip only
+  tightens), and fingers that react to contact.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

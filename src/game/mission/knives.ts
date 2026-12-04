@@ -50,6 +50,11 @@ export interface KnifeShape {
   ring: boolean;
   /** Closed guard arc over the fist. */
   knuckleGuard: boolean;
+  /**
+   * Thumb placement (visual only): wrapped over the fingers (default) or
+   * resting along the spine. Spine needs a forward grip.
+   */
+  thumb?: 'wrap' | 'spine';
   handleColor: string;
   accentColor: string;
   bladeColor: string;
@@ -257,6 +262,8 @@ export function validateKnife(k: KnifeDefinition): string[] {
   for (const [x, y] of s.profile) if (!(Math.abs(x) <= 0.3 && Math.abs(y) <= 0.1)) out.push(`${k.id}: blade profile point out of bounds`);
   if (!(s.handleLength > 0.05 && s.handleLength < 0.2) || !(s.handleRadius > 0.008 && s.handleRadius < 0.03)) out.push(`${k.id}: handle size out of range`);
   for (const c of [s.handleColor, s.accentColor, s.bladeColor]) if (!COLOR_RE.test(c)) out.push(`${k.id}: invalid colour ${c}`);
+  if (s.thumb !== undefined && s.thumb !== 'wrap' && s.thumb !== 'spine') out.push(`${k.id}: thumb must be wrap or spine`);
+  if (s.thumb === 'spine' && s.grip !== 'forward') out.push(`${k.id}: a thumb on the spine needs a forward grip`);
   if (!(Number.isInteger(k.price) && k.price >= 0 && k.price <= 10_000)) out.push(`${k.id}: price must be an integer 0–10000`);
   for (const c of k.workshopCategories) if (!(BLADE_CATEGORIES as readonly string[]).includes(c)) out.push(`${k.id}: unknown workshop category ${c}`);
   return out;
