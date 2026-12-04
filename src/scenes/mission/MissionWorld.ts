@@ -37,8 +37,9 @@ import { bakeGround, type BakeLamp } from './groundBake';
 import { applyGroundShading, type GroundShading } from './groundShading';
 import { applyWeathering } from './weathering';
 import { obstacleBox, withColor, worldBox } from './worldGeometry';
+import type { SoundSources } from '../../audio/MissionAudio';
 import { buildingDetail, containerDetail, overheadCables, poleDetail, vehicleDetail, wallDetail, rod, type GreebleAnchors } from './greebles';
-import { AmbientFx, type FlickerTube } from './ambientFx';
+import { AmbientFx, sparkOffset, type FlickerTube } from './ambientFx';
 import { createDecalAtlas, createDecalMesh, placeDecals } from './groundDecals';
 import { installHeightFog } from './heightFog';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
@@ -148,6 +149,7 @@ export class MissionWorld {
   private readonly intel: IntelVisual[] = [];
   private readonly routineMarkers = new Map<string, Group>();
   private waterNormal: Texture | null = null;
+  private sounds: SoundSources = { lamps: [], steam: [], fans: [], sparks: [], tubes: [], water: [], roofs: [], doors: [] };
   private skyMaterial: ShaderMaterial | null = null;
   private groundShading: GroundShading | null = null;
   private dust: ShaderMaterial | null = null;
@@ -211,6 +213,11 @@ export class MissionWorld {
     }
     for (const [id, g] of this.routineMarkers) g.visible = state.revealedRoutines.has(id);
     return moving;
+  }
+
+  /** Where the level's ambient and event sounds come from (MissionAudio). */
+  soundSources(): SoundSources {
+    return this.sounds;
   }
 
   /** Number of real point lights for the quality level (glows always show). */
@@ -710,6 +717,16 @@ export class MissionWorld {
     const lamps = this.lampHeads();
     const warmth = (x: number, z: number) => Math.max(0, Math.min(1, 1 - Math.min(...lamps.map((l) => Math.hypot(l.x - x, l.z - z)), 99) / 8));
     const wind = { x: 0.8, z: 0.35 };
+    this.sounds = {
+      lamps: lamps.map((l) => ({ x: l.x, y: l.y, z: l.z })),
+      steam: anchors.steam.map((a) => ({ x: a.x, y: a.y, z: a.z })),
+      fans: anchors.fans.map((a) => ({ x: a.x, y: a.y, z: a.z })),
+      sparks: anchors.sparks.map((a, i) => ({ x: a.x, y: a.y, z: a.z, offset: sparkOffset(i) })),
+      tubes: tubes.map((t) => ({ x: t.x, y: t.y, z: t.z })),
+      water: this.level.obstacles.filter((o) => o.kind === 'water'),
+      roofs: this.level.roofs ?? [],
+      doors: (this.level.doors ?? []).map((d) => ({ id: d.id, x: (d.minX + d.maxX) / 2, z: (d.minZ + d.maxZ) / 2 })),
+    };
     this.ambient = new AmbientFx({
       steam: anchors.steam.map((a) => ({ x: a.x, y: a.y, z: a.z, dirX: a.nx * 0.6 + wind.x * 0.5, dirZ: a.nz * 0.6 + wind.z * 0.5, warm: warmth(a.x, a.z), size: a.size })),
       sparks: anchors.sparks,

@@ -23,6 +23,10 @@ export interface Settings {
   lookSensitivity: number;
   /** Missions: strength of head bob, breathing and sway (0 = off … 1). */
   cameraMotion: number;
+  /** Master sound volume (0 = muted … 1). */
+  soundVolume: number;
+  /** Ambience loops (wind, hum, machinery) relative to the master (0…1). */
+  ambienceVolume: number;
 }
 
 /** Subset of the Web Storage API so tests can inject an in-memory store. */
@@ -49,6 +53,8 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     visionCones: true,
     lookSensitivity: 1,
     cameraMotion: 0.6,
+    soundVolume: 0.8,
+    ambienceVolume: 0.7,
   };
 }
 
@@ -56,6 +62,8 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
 export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
   if (!raw || typeof raw !== 'object') return { ...defaults };
   const r = raw as Record<string, unknown>;
+  const unit = (key: 'cameraMotion' | 'soundVolume' | 'ambienceVolume'): number =>
+    typeof r[key] === 'number' && Number.isFinite(r[key]) ? Math.min(1, Math.max(0, r[key] as number)) : defaults[key];
   const bool = (key: keyof Settings): boolean =>
     typeof r[key] === 'boolean' ? (r[key] as boolean) : (defaults[key] as boolean);
   return {
@@ -74,8 +82,9 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
       typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
         ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))
         : defaults.lookSensitivity,
-    cameraMotion:
-      typeof r.cameraMotion === 'number' && Number.isFinite(r.cameraMotion) ? Math.min(1, Math.max(0, r.cameraMotion)) : defaults.cameraMotion,
+    cameraMotion: unit('cameraMotion'),
+    soundVolume: unit('soundVolume'),
+    ambienceVolume: unit('ambienceVolume'),
   };
 }
 

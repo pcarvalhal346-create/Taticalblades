@@ -1,3 +1,4 @@
+import { AudioEngine } from './audio/AudioEngine';
 import './styles/main.css';
 import { EventBus } from './core/EventBus';
 import type { AppError, GameEvents } from './core/GameEvents';
@@ -241,8 +242,14 @@ async function boot(): Promise<void> {
   };
 
   // ---- Operations (missions share the engine; the bench stays alive meanwhile)
+  // One audio context for the app, created on the first gesture that needs it.
+  const audio = new AudioEngine();
+  const syncVolumes = () => audio.setVolumes(settings.get().soundVolume, settings.get().ambienceVolume);
+  syncVolumes();
+  settings.subscribe(syncVolumes);
   const missions = new MissionRunner({
     engine,
+    audio,
     bus,
     settings,
     session,
@@ -765,7 +772,7 @@ async function boot(): Promise<void> {
   if (!session.profile.onboardingDone) runOnboarding(ctx, () => navigate('inspect'));
 
   if (import.meta.env.DEV || settings.get().developerMode) {
-    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, missions, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
+    (window as unknown as { __tb: unknown }).__tb = { engine, scene: inspection, missions, audio, controller: ctl, settings, quality, assets, bus, library, textures, wizard, session, get registry() { return registry; }, thumbnails, saves, LIGHTING_PRESETS };
   }
 }
 

@@ -120,6 +120,20 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Spark bursts (shared by the shader and the audio, so the crackle lands on the burst). */
+export const SPARK_PERIOD = 11;
+export const SPARK_PERIOD_SLOPE = 0.37;
+export function sparkOffset(index: number): number {
+  return index * 4.3 + 2;
+}
+export function sparkPeriod(offset: number): number {
+  return SPARK_PERIOD + offset * SPARK_PERIOD_SLOPE;
+}
+/** Number of bursts started by `time` (a burst starts when this increases). */
+export function sparkBurstIndex(time: number, offset: number): number {
+  return Math.floor((time + offset) / sparkPeriod(offset));
+}
+
 const SPARK_VERTEX = /* glsl */ `
 uniform float uTime;
 uniform float uScale;
@@ -129,8 +143,8 @@ attribute vec2 aNormal;
 attribute vec3 aRand;
 varying float vHeat;
 void main() {
-  // A burst every ~11 s per box, lasting under a second.
-  float period = 11.0 + aOrigin.w * 0.37;
+  // A burst every ~11 s per box, lasting under a second (sparkPeriod).
+  float period = ${SPARK_PERIOD.toFixed(1)} + aOrigin.w * ${SPARK_PERIOD_SLOPE};
   float t = mod( uTime + aOrigin.w, period ) - aRand.z * 0.12;
   float life = 0.45 + aRand.x * 0.5;
   float alive = step( 0.0, t ) * ( 1.0 - step( life, t ) ) * uEnabled;
@@ -224,7 +238,7 @@ export class AmbientFx {
         for (let k = 0; k < per; k++) {
           const j = i * per + k;
           pos.set([s.x, s.y, s.z], j * 3);
-          origin.set([s.x, s.y, s.z, i * 4.3 + 2], j * 4);
+          origin.set([s.x, s.y, s.z, sparkOffset(i)], j * 4);
           normal.set([s.nx, s.nz], j * 2);
           r.set([rand(), rand(), rand()], j * 3);
         }

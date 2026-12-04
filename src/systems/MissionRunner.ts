@@ -1,3 +1,5 @@
+import type { AudioEngine } from '../audio/AudioEngine';
+import { MissionAudio } from '../audio/MissionAudio';
 import type { Engine } from '../core/Engine';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/GameEvents';
@@ -16,6 +18,8 @@ import type { FullscreenService } from './FullscreenService';
 
 export interface MissionRunnerDeps {
   engine: Engine;
+  /** The app's single audio context (synthesised sound). */
+  audio: AudioEngine;
   bus: EventBus<GameEvents>;
   settings: SettingsStore;
   /** Phase M5: loadout, mission records and rewards. */
@@ -41,6 +45,7 @@ export class MissionRunner {
   private scene: MissionScene | null = null;
   private hud: MissionHud | null = null;
   private input: MissionInput | null = null;
+  private sound: MissionAudio | null = null;
   private level: LevelDefinition | null = null;
   private knife: KnifeDefinition | null = null;
   private started = false;
@@ -85,9 +90,10 @@ export class MissionRunner {
     if (!s || !this.started || this.ended || s.paused) return;
     s.setPaused(true);
     this.input?.setEnabled(false);
+    this.deps.audio.suspend();
     const st = this.deps.settings.get();
     const intel = (this.level?.intel ?? []).map((item) => ({ item, found: s.sim.intelFound.has(item.id) }));
-    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity, cameraMotion: st.cameraMotion }, intel);
+    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity, cameraMotion: st.cameraMotion, soundVolume: st.soundVolume, ambienceVolume: st.ambienceVolume }, intel);
     this.deps.engine.invalidate(2);
   }
 
@@ -107,9 +113,13 @@ export class MissionRunner {
       visual: () => settings.get(),
       onEvent: (e) => this.onEvent(e),
       beforeUpdate: () => this.input?.read(scene.control),
-      afterUpdate: (state) => this.hud?.update(state),
+      afterUpdate: (state) => {
+        this.hud?.update(state);
+        this.updateSound(scene, state.detection);
+      },
     });
     this.scene = scene;
+    this.sound = new MissionAudio(this.deps.audio, scene.soundSources());
     engine.setScene(scene, { disposePrevious: replacingMission });
 
     const gear = { finish: loadout.finish?.name ?? null, item: loadout.itemName, record: this.deps.session.missionRecord(level.id) ?? null };
@@ -143,7 +153,9 @@ export class MissionRunner {
         else if (action === 'focus') this.toggleFocus();
         else if (action === 'carry') this.act(() => scene.toggleCarry());
         else if (action === 'throw') this.act(() => scene.throwDistraction());
-        else if (action === 'inspect') scene.inspectKnife();
+        else if (action === 'inspect') {
+          if (scene.inspectKnife()) this.sound?.inspect();
+        }
         else if (scene.sim.status === 'focus') this.toggleFocus();
         else this.pause();
       },
@@ -166,6 +178,9 @@ export class MissionRunner {
       });
     }
     this.started = true;
+    // The Deploy tap is the gesture that lets the browser start audio.
+    this.sound?.start();
+    this.sound?.draw();
     this.deps.session.recordMissionStart(this.level.id);
     this.deps.bus.emit('MISSION_STARTED', { missionId: this.level.id, knifeId: this.knife?.id ?? '' });
     this.resume();
@@ -175,6 +190,8 @@ export class MissionRunner {
     const s = this.scene;
     if (!s || this.ended) return;
     this.hud?.hidePanel();
+    this.deps.audio.unlock();
+    this.sound?.start();
     s.setPaused(false);
     this.input?.setEnabled(true);
     this.input?.requestPointerLock();
@@ -203,7 +220,25 @@ export class MissionRunner {
     this.deps.engine.invalidate();
   }
 
+  /** Feed the frame to the mission's sound (presentation only). */
+  private updateSound(scene: MissionScene, detection: number): void {
+    const sound = this.sound;
+    if (!sound) return;
+    const sim = scene.sim;
+    const visual = this.deps.settings.get();
+    sound.update({
+      time: sim.stats.time,
+      player: sim.player,
+      yaw: scene.look.yaw,
+      npcs: sim.npcs,
+      focus: sim.status === 'focus',
+      detection: sim.status === 'playing' || sim.status === 'focus' ? detection : 0,
+      reduceMotion: visual.reduceMotion,
+    });
+  }
+
   private onEvent(e: MissionEvent): void {
+    this.sound?.onEvent(e);
     const hud = this.hud;
     const level = this.level;
     const scene = this.scene;
@@ -285,6 +320,8 @@ export class MissionRunner {
 
   private disposeUi(): void {
     clearTimeout(this.resultTimer);
+    this.sound?.dispose();
+    this.sound = null;
     this.input?.dispose();
     this.hud?.dispose();
     this.input = null;
@@ -293,6 +330,7 @@ export class MissionRunner {
 
   private teardown(restore: boolean): void {
     this.disposeUi();
+    this.deps.audio.suspend();
     if (restore) this.deps.engine.setScene(this.deps.restoreScene());
     else this.scene?.dispose();
     this.scene = null;

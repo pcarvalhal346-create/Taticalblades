@@ -278,8 +278,11 @@ export class Viewmodel {
    * @param ready focus mode: the hand comes up, ready to act
    */
   /** Start the inspection: the hand brings the knife up and turns it over. */
-  inspect(): void {
-    if (this.inspectT < 0 && this.equipT > 0.8) this.inspectT = 0;
+  /** Start the inspect animation; false when it can't start now. */
+  inspect(): boolean {
+    if (this.inspectT >= 0 || this.equipT <= 0.8) return false;
+    this.inspectT = 0;
+    return true;
   }
 
   update(camera: PerspectiveCamera, dt: number, speed: number, crouched: boolean, keys: readonly ViewmodelKey[] | null, t: number, reduceMotion: boolean, ready = false, running = false): void {

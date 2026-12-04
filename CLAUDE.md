@@ -43,7 +43,7 @@ Pages previews, configuration through data files.
   PWA-ready (no server-only features).
 - IndexedDB (via `state/db/Database.ts`, versioned migrations) for binary
   assets and game data; localStorage only for small preferences.
-- Future: Web Audio API for sound.
+- Web Audio API for sound, synthesised at run time (`src/audio/`; no audio files).
 
 Never bump a dependency without running `npm run typecheck && npm test && npm run build`.
 
@@ -84,6 +84,8 @@ src/
                layout), inspection panels, wizard, photo mode, onboarding,
                MissionHud, screens/ (home, missions, catalog, inventory,
                collections, profile, dev)
+  audio/       AudioEngine (single AudioContext, buses, offline render),
+               MissionAudio (ambience, footsteps, event cues), voices, soundMath
   styles/      main.css (design tokens + layout)
 tests/         Vitest unit tests (pure logic + fake IndexedDB; no WebGL)
 docs/          MISSION_SYSTEM, ASSET_PIPELINE, ASSET_QUALITY_STANDARD, RENDERING_PIPELINE,
@@ -122,6 +124,9 @@ Rules:
   "verified" requires an https source. Never write specifications, usage or
   effectiveness content.
 - One WebGL context: thumbnails render off-screen with the shared renderer.
+- One `AudioContext` (`AudioEngine`), created on a user gesture and suspended
+  when nothing plays. Sound is presentation: it reads game state and events,
+  never decides gameplay. No recorded audio ships without a verified licence.
 - **Missions:** gameplay lives in `MissionSimulation` (deterministic,
   render-free, unit-tested). Scenes, HUD and input read it and never decide
   gameplay. Levels, NPCs, knives and their moves (motion templates) are data;

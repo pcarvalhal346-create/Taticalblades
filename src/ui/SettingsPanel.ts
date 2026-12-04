@@ -100,6 +100,11 @@ export function buildSettingsContent(
       rangeField({ label: 'Camera motion', min: 0, max: 1, step: 0.05, value: s.cameraMotion, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ cameraMotion: v }) }),
     ]),
     el('section', { class: 'tb-settings__section' }, [
+      el('h3', { class: 'tb-label', text: 'Sound' }),
+      rangeField({ label: 'Sound volume', min: 0, max: 1, step: 0.05, value: s.soundVolume, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ soundVolume: v }) }),
+      rangeField({ label: 'Ambience', min: 0, max: 1, step: 0.05, value: s.ambienceVolume, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ ambienceVolume: v }) }),
+    ]),
+    el('section', { class: 'tb-settings__section' }, [
       el('h3', { class: 'tb-label', text: 'Development' }),
       toggle('developerMode', 'Developer tools', 'Catalog manager, manifest export/import, synthetic test data'),
     ]),

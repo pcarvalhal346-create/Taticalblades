@@ -493,6 +493,61 @@ sparks; the tube stays steady). Headless check (Pixel 7 emulation, LOW):
 - Limits: the wear follows box faces only (greebles and cylinders have none),
   and it is hard to see under the night lighting except near lamps.
 
+### Realism pass, stage 9 — procedural sound
+
+All sound is synthesised with the Web Audio API at run time: there are no
+audio files. `src/audio/`:
+
+- `AudioEngine`: the app's single `AudioContext`, created on the first
+  gesture that needs it (the **Deploy** tap) and suspended while a mission is
+  paused, hidden or closed. Buses: world sounds and ambience pass through a
+  low-pass that closes during focus; UI cues do not. A short slap-back echo
+  serves indoor footsteps. A limiter protects the output. `attachOffline()`
+  renders into an `OfflineAudioContext` with a scripted clock (checks and
+  previews).
+- `MissionAudio`, which only reads the game, like the HUD:
+  - ambience loops placed in stereo around the player:
+    - wind with gusts, quieter under roofs, and a faint whistle;
+    - a low harbour bed and lapping at the nearest water;
+    - hum at each lamp head;
+    - steam at the vents, roof fans with a blade-pass beat;
+    - a buzz that follows the failing tube's flicker (`flickerLevel`).
+  - Footsteps for the player and every walking guard, so guards are heard
+    before they are seen:
+    - triggered by distance walked (`StepTracker`), so the rhythm matches the
+      speed at any frame rate;
+    - louder when running, softer crouched;
+    - a splash in puddles (`wetnessAt`, the same field the ground shader
+      draws) and an echo indoors.
+  - Spark crackle on the same clock as the visual bursts (`sparkBurstIndex`,
+    shared with the shader).
+  - Event cues:
+    - takedown whoosh, then a muted thud (or the baton clanging away on a
+      disarm) and the fall;
+    - throw, and the bolt landing where it lands;
+    - spotted, heard and body-found stings;
+    - siren on alarm, radio squelch on a missed check-in;
+    - door keypad and shutter, intel chirp, carry and hide;
+    - knife draw and inspect;
+    - mission complete and failed.
+  - Cues are stylised: whooshes, thuds, metal and electronics, with no injury
+    sounds.
+  - A low tension swell that follows the strongest guard's detection.
+- Placement is equal-power stereo with distance fade-out (`soundMath.place`).
+  It is cheaper on phones than an HRTF panner per source. Ambience is
+  re-placed at 20 Hz, and far sources fade to silence.
+- Settings: **Sound volume** and **Ambience** (Settings → Sound, and the
+  mission pause menu).
+- Tests (`tests/sound.test.ts`): noise, distance, stereo side for any yaw,
+  frame-rate independent steps, spark sync, settings migration.
+- Browser checks:
+  - the context runs after Deploy, suspends on pause and exit, and is rebuilt
+    on restart;
+  - an offline render of a scripted walk was checked by spectrogram (steps,
+    sparks, bolt, takedown, siren). It peaks at −3.3 dBFS with no clipping.
+- Not tested: real phone speakers and headphones, iOS Safari, and how the mix
+  sounds to a person.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the
@@ -505,8 +560,8 @@ move, F to carry or drop a body, G to throw a bolt, I to inspect the knife, Esc 
 ## Known limits (M5)
 
 Procedural art (no licensed or Meshy models yet) with placeholder figures
-and knife models. No audio, so radio check-ins, alarms and thrown bolts are
-shown, not heard. Interiors are lit only by the shared light model (no
+and knife models. Sound is synthesised (no recorded audio) and has not been
+balanced on real devices. Interiors are lit only by the shared light model (no
 interior lamps). Escorts do not react to a downed leader beyond normal body
 discovery. Light is a fixed
 model of the level's lamps (no dynamic lights, no shadows from figures).

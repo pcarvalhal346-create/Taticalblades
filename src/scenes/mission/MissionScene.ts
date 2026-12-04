@@ -6,6 +6,7 @@ import type { KnifeDefinition, MoveContext, ResolvedMove } from '../../game/miss
 import type { AlertPhase } from '../../game/mission/Npc';
 import type { QualityPreset } from '../../rendering/QualityManager';
 import type { GameScene } from '../GameScene';
+import type { SoundSources } from '../../audio/MissionAudio';
 import { FigureKit, NpcFigure } from './NpcFigure';
 import { ImpactEffects } from './ImpactEffects';
 import { ThrowEffects } from './ThrowEffects';
@@ -172,6 +173,11 @@ export class MissionScene implements GameScene {
     this.scene.add(this.effects.points, this.throwFx.root);
     this.buildEnvironment();
     this.syncCamera(0, 0);
+  }
+
+  /** Sound emitters of the level (lamps, steam, fans, sparks, water…). */
+  soundSources(): SoundSources {
+    return this.world.soundSources();
   }
 
   get hudState(): Readonly<MissionHudState> {
@@ -385,8 +391,9 @@ export class MissionScene implements GameScene {
   }
 
   /** Turn the knife over in the hand (visual only; ignored while acting). */
-  inspectKnife(): void {
-    if (this.sim.status === 'playing' && !this.sim.takedown) this.viewmodel.inspect();
+  inspectKnife(): boolean {
+    if (this.sim.status !== 'playing' || this.sim.takedown) return false;
+    return this.viewmodel.inspect();
   }
 
   private syncCamera(dt: number, motion: number): void {
