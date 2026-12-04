@@ -7,7 +7,7 @@ const variants = [...CHARACTER_VARIANTS.guard, ...CHARACTER_VARIANTS.target];
 
 describe('figure faces: geometry', () => {
   it('hangs the eyes and lids from the head at the eye centres', () => {
-    expect(SKELETON.length).toBe(16);
+    expect(SKELETON.length).toBe(18);
     for (const name of ['eyeL', 'eyeR', 'lidL', 'lidR'] as const) {
       const [n, parent, x, y, z] = SKELETON[BONE[name]];
       expect(n).toBe(name);

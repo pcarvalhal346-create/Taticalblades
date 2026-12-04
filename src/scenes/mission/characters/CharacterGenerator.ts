@@ -4,7 +4,7 @@ import { BodyBuilder, MAT, type Ring, type Weights } from './BodyBuilder';
 
 /**
  * Procedural human characters for missions: one continuous skinned mesh per
- * variant (a 12-bone skeleton shared by every figure), with clothing that has
+ * variant (an 18-bone skeleton shared by every figure), with clothing that has
  * volume (vest shells, open coats, boots with soles), gloved hands with
  * curled fingers, and head gear that hides most of the face (balaclava,
  * scarf). What shows is the eye band: eyes that turn on their own bones, upper
@@ -13,7 +13,7 @@ import { BodyBuilder, MAT, type Ring, type Weights } from './BodyBuilder';
  */
 
 /** Bone indices (order of `SKELETON`). */
-export const BONE = { body: 0, hips: 1, chest: 2, head: 3, legL: 4, shinL: 5, legR: 6, shinR: 7, armL: 8, foreL: 9, armR: 10, foreR: 11, eyeL: 12, eyeR: 13, lidL: 14, lidR: 15 } as const;
+export const BONE = { body: 0, hips: 1, chest: 2, head: 3, legL: 4, shinL: 5, legR: 6, shinR: 7, armL: 8, foreL: 9, armR: 10, foreR: 11, eyeL: 12, eyeR: 13, lidL: 14, lidR: 15, footL: 16, footR: 17 } as const;
 
 /** Head bone height in the bind pose (hips 0.94 + head 0.61). */
 const HEAD_Y = 1.55;
@@ -31,6 +31,9 @@ export const EYE = {
   pupil: 0.2,
   iris: 0.52,
 } as const;
+
+/** Knee → ankle along the shin (knee at 0.49 m, ankle at 0.085 m). */
+export const ANKLE_DROP = 0.405;
 
 /** Bind pose: [name, parent index, local x, y, z]. Origin at the feet, facing −z. */
 export const SKELETON: ReadonlyArray<readonly [string, number, number, number, number]> = [
@@ -51,6 +54,9 @@ export const SKELETON: ReadonlyArray<readonly [string, number, number, number, n
   ['eyeR', 3, EYE.x, EYE.y - HEAD_Y, EYE.z],
   ['lidL', 3, -EYE.x, EYE.y - HEAD_Y, EYE.z],
   ['lidR', 3, EYE.x, EYE.y - HEAD_Y, EYE.z],
+  // Ankles, 8.5 cm above the ground: the boots roll heel to toe on them.
+  ['footL', 5, 0, -ANKLE_DROP, 0],
+  ['footR', 7, 0, -ANKLE_DROP, 0],
 ];
 
 export type HeadGear = 'helmet' | 'cap' | 'beanie';
@@ -119,6 +125,7 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
   for (const s of [-1, 1]) {
     const leg = s < 0 ? BONE.legL : BONE.legR;
     const shin = s < 0 ? BONE.shinL : BONE.shinR;
+    const foot = s < 0 ? BONE.footL : BONE.footR;
     const x = (k: number) => s * k;
     const ring = (y: number, cx: number, rx: number, rz: number, extra: Partial<Ring> = {}): Ring => {
       const w: Weights = y > 0.9 ? blend(BONE.hips, leg, 0.88, 0.97, y) : blend(leg, shin, 0.44, 0.54, y);
@@ -142,12 +149,16 @@ export function buildCharacter(spec: CharacterSpec): BufferGeometry {
       { color: c.legs, mat: MAT.cloth, segments: 14 },
     );
     // Boot: shaft, upper along the foot, and a rubber sole.
-    const bootW: Weights = [[shin, 1]];
+    // The shaft follows the shin and bends into the foot at the ankle.
+    const shaftW: Weights = [[shin, 1]];
+    const ankleW: Weights = [[shin, 0.75], [foot, 0.25]];
+    const collarW: Weights = [[shin, 0.35], [foot, 0.65]];
+    const bootW: Weights = [[foot, 1]];
     b.loft(
       [
-        { x: x(0.098), y: 0.22, z: 0, rx: 0.056, rz: 0.06, w: bootW },
-        { x: x(0.098), y: 0.14, z: 0.004, rx: 0.054, rz: 0.06, w: bootW },
-        { x: x(0.098), y: 0.09, z: 0.008, rx: 0.052, rz: 0.062, w: bootW },
+        { x: x(0.098), y: 0.22, z: 0, rx: 0.056, rz: 0.06, w: shaftW },
+        { x: x(0.098), y: 0.14, z: 0.004, rx: 0.054, rz: 0.06, w: ankleW },
+        { x: x(0.098), y: 0.09, z: 0.008, rx: 0.052, rz: 0.062, w: collarW },
       ],
       { color: c.boots, mat: MAT.leather, segments: 14 },
     );

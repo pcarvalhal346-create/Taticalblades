@@ -1,5 +1,6 @@
 import {
   Bone,
+  Quaternion,
   CircleGeometry,
   CylinderGeometry,
   Group,
@@ -18,9 +19,10 @@ import {
   type Material,
 } from 'three';
 import type { Solid } from '../../game/mission/geometry';
-import type { Npc } from '../../game/mission/Npc';
+import type { Npc, NpcState } from '../../game/mission/Npc';
 import { planFall } from './fallPlan';
 import { FootPlanter, solveLeg, type LegSolution } from './legIk';
+import { createGaitPose, cycleRate, FOOT, gaitParams, gaitPose, SHIN_TO_ANKLE, THIGH, type GaitPose } from './gait';
 import { missionGround, Ragdoll, RP, solidsNear, WATER_SURFACE } from './ragdoll';
 import { StickBody } from './stickBody';
 import { bonesFromJoints, jointsFromBones, poseRod } from './ragdollPose';
@@ -86,12 +88,6 @@ export class FigureKit {
 
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
-/** Leg length hip → ankle (m), for stride maths. */
-const LEG = 0.86;
-/** Thigh and shin lengths to the foot point (bind pose), and its height above the ground. */
-const THIGH = 0.43;
-const SHIN = 0.43;
-const FOOT_Y = 0.06;
 /** Hip joints sit this far to either side of the body's centre. */
 const HIP_X = 0.095;
 /** Feet to the top of the head, for planning falls. */
@@ -100,6 +96,9 @@ const BODY_LENGTH = 1.72;
 const V = new Vector3();
 const W = new Vector3();
 const Y_AXIS = new Vector3(0, 1, 0);
+const X_AXIS = new Vector3(1, 0, 0);
+const Q1 = new Quaternion();
+const Q2 = new Quaternion();
 /** The baton cylinder (kit geometry): length along y, radius at the grip. */
 const BATON_LENGTH = 0.52;
 const BATON_RADIUS = 0.019;
@@ -109,8 +108,10 @@ const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => a - TAU * Math.floor((a + Math.PI) / TAU);
 
 /**
- * One NPC: a skinned procedural character on a 16-bone skeleton, animated
- * procedurally (stride-matched walk with hip sway and counter-rotation,
+ * One NPC: a skinned procedural character on an 18-bone skeleton, animated
+ * procedurally (a heel-to-toe walk driven by where the feet must be, with
+ * pelvis rise and fall, sway, list and counter-rotation; a ready stance
+ * and a startle when something is noticed;
  * weight-shifting idle with breathing and feet planted by leg IK, head and
  * eye tracking toward a stimulus, blinks, takedown reactions whose falls keep
  * clear of walls). Reads simulation state; never changes it.
@@ -132,6 +133,18 @@ export class NpcFigure {
   private readonly foreR: Bone;
   private readonly eyes: [Bone, Bone];
   private readonly lids: [Bone, Bone];
+  private readonly feet: [Bone, Bone];
+  private readonly gaitP = gaitParams(1.3);
+  private readonly gaitPose: GaitPose = createGaitPose();
+  private readonly targets: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  private readonly pitches = [0, 0];
+  /** 0 relaxed … 1 ready stance (checking something, alerted), eased. */
+  private ready = 0;
+  /** 0 … 1: the off hand up at the radio while calling it in. */
+  private radio = 0;
+  private lastState: NpcState;
+  /** Sim time a startle started (−∞: none). */
+  private startleAt = -Infinity;
   private readonly gaze = { yaw: 0, pitch: 0 };
   private readonly planter = new FootPlanter();
   private readonly scale: number;
@@ -183,6 +196,8 @@ export class NpcFigure {
     [this.body, this.hips, this.chest, this.head, this.legL, this.shinL, this.legR, this.shinR, this.armL, this.foreL, this.armR, this.foreR] = this.bones;
     this.eyes = [this.bones[12], this.bones[13]];
     this.lids = [this.bones[14], this.bones[15]];
+    this.feet = [this.bones[16], this.bones[17]];
+    this.lastState = npc.state;
     // Yaw first so a fall can turn toward open ground; thighs swing, then splay.
     this.body.rotation.order = 'YXZ';
     this.legL.rotation.order = this.legR.rotation.order = 'ZXY';
@@ -270,7 +285,13 @@ export class NpcFigure {
     this.armL.rotation.z = -0.06;
     this.armR.rotation.z = 0.06;
     this.shinL.rotation.x = this.shinR.rotation.x = 0;
+    this.feet[0].rotation.set(0, 0, 0);
+    this.feet[1].rotation.set(0, 0, 0);
     this.foreL.rotation.x = this.foreR.rotation.x = 0.15;
+    // A guard who was going about their round and notices something flinches.
+    const calm = this.lastState === 'patrol' || this.lastState === 'return';
+    if (calm && n.state === 'suspicious') this.startleAt = simTime;
+    this.lastState = n.state;
     if (n.isDown || n.state === 'subdued' || n.stunned) this.planter.release();
     if (!n.isDown) this.ragdoll = null;
     if (n.isDown) {
@@ -291,36 +312,65 @@ export class NpcFigure {
       return this.poseStunned(simTime - n.disarmedAt, reduceMotion);
     }
 
-    // Gait: stride length grows with speed; the cycle rate follows so feet
-    // cover the distance the body moves (no sliding at any speed).
+    // Walk: the feet follow a heel-to-toe cycle (gait.ts) whose rate
+    // matches the speed, so a foot on the ground never slides; leg IK turns
+    // the ankle targets into hip and knee angles (placeLegs).
     const moving = n.speed > 0.05;
     this.gait += ((moving ? 1 : 0) - this.gait) * Math.min(1, dt * 5);
-    const speed = Math.max(n.speed, 0.4);
-    const stride = Math.min(0.8, 0.42 + speed * 0.16); // metres per step
-    const amp = Math.asin(Math.min(0.9, stride / (2 * LEG))) * this.gait;
-    this.phase += dt * (moving ? (Math.PI * n.speed) / stride : 0);
-    const s = Math.sin(this.phase);
-    const c = Math.cos(this.phase);
     const g = this.gait;
-    this.legL.rotation.x = s * amp;
-    this.legR.rotation.x = -s * amp;
-    // Knee flexes in the swing phase (leg moving forward), nearly straight in stance.
-    this.shinL.rotation.x = -(0.05 + Math.max(0, c) * amp * 2.1);
-    this.shinR.rotation.x = -(0.05 + Math.max(0, -c) * amp * 2.1);
-    // Arms swing opposite the legs; elbows a little bent, more when armed.
-    this.armL.rotation.x = -s * amp * 0.75;
-    this.armR.rotation.x = s * amp * (this.npc.armed ? 0.35 : 0.75);
-    this.foreL.rotation.x = 0.2 + Math.max(0, -s) * amp * 0.7;
-    this.foreR.rotation.x = (this.npc.armed ? 0.55 : 0.2) + Math.max(0, s) * amp * 0.7;
-    // Pelvis: bob twice per cycle, sway over the stance leg, rotate with the stride.
-    this.hips.position.y = 0.94 - 0.012 * g + Math.abs(c) * 0.028 * g;
-    this.hips.position.x = s * 0.018 * g;
-    this.hips.rotation.y = s * 0.09 * g;
-    this.hips.rotation.z = -s * 0.035 * g;
-    // Chest counter-rotates; slight forward lean when walking.
-    this.chest.rotation.y = -s * 0.12 * g;
-    this.chest.rotation.x = 0.05 * g;
-    this.chest.rotation.z = s * 0.02 * g;
+    const v = Math.max(n.speed, 0.4) / this.scale;
+    const gp = gaitParams(v, this.gaitP);
+    if (moving) this.phase += dt * cycleRate(v, gp);
+    const pose = gaitPose(this.phase, gp, g, this.gaitPose);
+    const L = pose.left;
+    const R = pose.right;
+    const armed = this.npc.armed;
+    // Ready stance while something is being checked or the guard is alerted.
+    this.ready += ((suspicious || alerted ? 1 : 0) - this.ready) * Math.min(1, dt * 3);
+    const ready = this.ready;
+    // Pelvis: rises over the standing leg (from the legs' reach), shifts over
+    // it, drops on the swing side, turns forward with the swinging leg.
+    const cyc = TAU * (this.phase - 0.3);
+    this.hips.position.y = pose.hipY + 0.02 - 0.035 * ready;
+    this.hips.position.x = -0.018 * g * Math.cos(cyc);
+    this.hips.rotation.y = 0.12 * g * (L.z - R.z);
+    this.hips.rotation.z = -0.035 * g * Math.cos(cyc);
+    this.hips.rotation.x = 0.04 * ready;
+    // Chest turns against the pelvis; a lean when walking or ready.
+    this.chest.rotation.y = -this.hips.rotation.y * 1.8;
+    this.chest.rotation.x = 0.04 * g + 0.08 * ready;
+    this.chest.rotation.z = -this.hips.rotation.z * 0.6;
+    // Arms swing against the legs (the left arm forward as the left foot is behind).
+    this.armL.rotation.x = L.z * 0.9 * g;
+    this.armR.rotation.x = R.z * 0.9 * g * (armed ? 0.45 : 1);
+    this.foreL.rotation.x = 0.22 + Math.max(0, this.armL.rotation.x) * 0.9 + 0.1 * g;
+    this.foreR.rotation.x = (armed ? 0.55 : 0.22) + Math.max(0, this.armR.rotation.x) * 0.9 + 0.1 * g;
+    // Ready: the baton comes up in front, the off hand up a little.
+    this.armR.rotation.x += (armed ? 0.5 : 0.2) * ready;
+    this.foreR.rotation.x += (armed ? 0.55 : 0.4) * ready;
+    this.armL.rotation.x += 0.15 * ready;
+    this.foreL.rotation.x += 0.35 * ready;
+    // Calling it in: the off hand goes up to the radio on the vest.
+    this.radio += ((n.state === 'spotting' ? 1 : 0) - this.radio) * Math.min(1, dt * 6);
+    if (this.radio > 0.01) {
+      const k = this.radio;
+      this.armL.rotation.x += (0.5 - this.armL.rotation.x) * k;
+      this.armL.rotation.z += (0.38 - this.armL.rotation.z) * k;
+      this.foreL.rotation.x += (2.05 - this.foreL.rotation.x) * k;
+      this.head.rotation.z = -0.12 * k;
+    }
+    // Startle: a fast flinch (shoulders and arms come up, a dip, the chest
+    // pulls back) that fades within a second.
+    const st = simTime - this.startleAt;
+    const startle = reduceMotion || st > 0.9 ? 0 : st < 0.08 ? st / 0.08 : Math.exp(-(st - 0.08) * 5);
+    if (startle > 0) {
+      this.chest.rotation.x -= 0.14 * startle;
+      this.armL.rotation.z -= 0.18 * startle;
+      this.armR.rotation.z += 0.18 * startle;
+      this.foreL.rotation.x += 0.3 * startle;
+      this.foreR.rotation.x += 0.3 * startle;
+      this.hips.position.y -= 0.025 * startle;
+    }
 
     // Idle: slow weight shift and breathing (not with reduce motion).
     if (!reduceMotion) {
@@ -331,9 +381,8 @@ export class NpcFigure {
       this.chest.rotation.x += Math.sin(t * 1.7) * 0.012 * idle;
       this.armL.rotation.z -= Math.sin(t * 1.7) * 0.01 * idle;
       this.armR.rotation.z += Math.sin(t * 1.7) * 0.01 * idle;
-      // Opposite knee eases when the weight is on one leg.
-      this.shinL.rotation.x -= Math.max(0, Math.sin(t * 0.45)) * 0.08 * idle;
-      this.shinR.rotation.x -= Math.max(0, -Math.sin(t * 0.45)) * 0.08 * idle;
+      // The weight shift lowers the pelvis a touch; leg IK bends the unloaded knee.
+      this.hips.position.y -= Math.abs(Math.sin(t * 0.45)) * 0.008 * idle;
     }
 
     // Head: looks toward the stimulus when one is being checked, around while searching.
@@ -343,45 +392,69 @@ export class NpcFigure {
       lookYaw = Math.max(-1.1, Math.min(1.1, wrapAngle(want - this.yaw)));
     } else if (n.state === 'search' && !reduceMotion) lookYaw = Math.sin(simTime * 1.4) * 0.7;
     else if (!reduceMotion) lookYaw = Math.sin(simTime * 0.23 + this.idleSeed * 9) * 0.25 * (1 - g);
-    this.headYaw += (lookYaw - this.headYaw) * Math.min(1, dt * 4);
+    // The head snaps round in a startle, turns at an easy pace otherwise.
+    this.headYaw += (lookYaw - this.headYaw) * Math.min(1, dt * (startle > 0 ? 14 : 4));
     // Split the turn between chest and head like a person does.
     this.chest.rotation.y += this.headYaw * 0.3;
     this.head.rotation.y = this.headYaw * 0.7 - this.chest.rotation.y * 0.5;
-    this.head.rotation.x = -0.04 * g;
-    this.plantFeet(dt, g);
+    // Keep the gaze level over the lean.
+    this.head.rotation.x = -0.04 * g - 0.06 * ready + 0.08 * startle;
+    this.placeLegs(dt, g, pose);
     // Eyes lead the head toward the stimulus (the head is still turning), and wander at rest.
     const lead = n.stimulus && (suspicious || alerted) ? lookYaw - this.headYaw : null;
     this.poseFace(simTime, reduceMotion, 0, alerted ? 1 : suspicious ? 0.4 : 0, lead, 0);
   }
 
   /**
-   * Standing still or turning on the spot, the feet stay where they were put
-   * down (the hips sway and turn above them) and step when they fall too far
-   * behind; walking hands back to the stride-matched cycle.
+   * Legs to their ankle targets. Walking, the targets come from the gait
+   * cycle. Standing still or turning on the spot, the feet stay where they
+   * were put down (the hips sway and turn above them) and step when they fall
+   * too far behind; the two blend as the figure starts or stops. The feet
+   * then take their pitch to the ground (flat when standing, heel or toe
+   * when walking) whatever the shin's angle.
    */
-  private plantFeet(dt: number, gait: number): void {
-    const w = (1 - gait) * (1 - gait);
-    if (gait > 0.3) {
-      this.planter.release();
-      return;
-    }
+  private placeLegs(dt: number, gait: number, pose: GaitPose): void {
     const n = this.npc;
     const c = Math.cos(this.yaw);
     const s = Math.sin(this.yaw);
-    const hx = HIP_X * this.scale;
-    // Feet under the hips: local (∓HIP_X, 0) turned by the figure's yaw.
-    const feet = this.planter.update(dt, n.x - hx * c, n.z + hx * s, n.x + hx * c, n.z - hx * s);
+    const sc = this.scale;
+    for (let i = 0; i < 2; i++) {
+      const f = i === 0 ? pose.left : pose.right;
+      // Figure frame → world: turn by the yaw, scale, move to the NPC.
+      this.targets[i].set(n.x + (f.x * c + f.z * s) * sc, f.y * sc, n.z + (-f.x * s + f.z * c) * sc);
+      this.pitches[i] = f.pitch;
+    }
+    if (gait > 0.3) this.planter.release();
+    else {
+      const w = (1 - gait / 0.3) ** 2;
+      const hx = HIP_X * sc;
+      // Feet under the hips: local (∓HIP_X, 0) turned by the figure's yaw.
+      const planted = this.planter.update(dt, n.x - hx * c, n.z + hx * s, n.x + hx * c, n.z - hx * s);
+      for (let i = 0; i < 2; i++) {
+        const t = this.targets[i];
+        t.x += (planted[i].x - t.x) * w;
+        t.y += (FOOT.ankleY * sc + planted[i].lift - t.y) * w;
+        t.z += (planted[i].z - t.z) * w;
+        this.pitches[i] *= 1 - w;
+      }
+    }
     this.root.updateMatrixWorld(true);
     INV.copy(this.hips.matrixWorld).invert();
     for (let i = 0; i < 2; i++) {
       const leg = i === 0 ? this.legL : this.legR;
       const shin = i === 0 ? this.shinL : this.shinR;
-      // A soft knee: the foot point just above its straight-leg height.
-      V.set(feet[i].x, (FOOT_Y + 0.006) * this.scale + feet[i].lift, feet[i].z).applyMatrix4(INV).sub(leg.position);
-      const sol = solveLeg(V.x, V.y, V.z, THIGH, SHIN, LEG_SOLUTION);
-      leg.rotation.x += (sol.thighX - leg.rotation.x) * w;
-      leg.rotation.z += (sol.thighZ - leg.rotation.z) * w;
-      shin.rotation.x += (sol.knee - shin.rotation.x) * w;
+      V.copy(this.targets[i]).applyMatrix4(INV).sub(leg.position);
+      const sol = solveLeg(V.x, V.y, V.z, THIGH, SHIN_TO_ANKLE, LEG_SOLUTION);
+      leg.rotation.x = sol.thighX;
+      leg.rotation.z = sol.thighZ;
+      shin.rotation.x = sol.knee;
+    }
+    this.root.updateMatrixWorld(true);
+    for (let i = 0; i < 2; i++) {
+      // Foot orientation in the world: the figure's heading, pitched to the ground.
+      (i === 0 ? this.shinL : this.shinR).getWorldQuaternion(Q1).invert();
+      Q2.setFromAxisAngle(X_AXIS, this.pitches[i]).premultiply(this.root.quaternion);
+      this.feet[i].quaternion.copy(Q1.multiply(Q2));
     }
   }
 
