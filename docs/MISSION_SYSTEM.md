@@ -838,6 +838,93 @@ CC0, from Poly Haven; the provenance table is in `docs/ASSET_PIPELINE.md` §7.
   Harbour* (`hdriPath`). If the HDRI can't be loaded, it falls back to its own
   dim procedural studio.
 
+### Animation pass — heel-to-toe walk and reactions
+
+The guards' walk used to be sine waves on the hips and knees. Now it comes
+from where each foot has to be, and leg IK finds the joint angles
+(`scenes/mission/gait.ts`, pure, tested in `tests/gait.test.ts`).
+
+- **Ankles.** The skeleton has two new bones, `footL` and `footR`, giving
+  18 bones in all. They sit 8.5 cm above the ground under each knee. Boot
+  soles are skinned to the foot, the shaft to the shin, with a blend at the
+  ankle. The new bones are appended to the skeleton, so the existing bone
+  indices, the ragdoll and the faces are unchanged.
+- **Foot cycle.** Each foot goes through four phases:
+  - it lands on the heel with the toes up;
+  - it rolls flat, then peels the heel and rolls over the toe tip;
+  - it swings forward on a minimum-jerk path, lifted early, toes clear of
+    the ground;
+  - it sets the heel for the next landing.
+
+  While a foot is on the ground, its contact point (heel, then sole, then
+  toe) stays fixed in the world. The cycle rate is speed ÷ stride, so the
+  feet do not slide. Steps get longer and quicker with speed (1.3 m/s
+  patrol, 2.1 m/s investigating), and the right leg runs half a cycle
+  behind the left.
+- **Pelvis.** Its height comes from the legs' reach. Each loaded leg keeps
+  a knee bend like a person's: about 16° after landing, about 5° at
+  mid-stance, folding toward push-off. A soft minimum blends the two legs,
+  so the pelvis rises over the standing leg and dips while both feet are
+  down, by 4–6 cm, with no drop at heel strike. It also shifts over the
+  standing leg, drops on the swing side and turns forward with the
+  swinging leg. The chest turns the other way and the arms swing against
+  the legs.
+- **Measured** (in the tests, through the real leg solver):
+  - swing knee peak 55–75°;
+  - stance knee under 16° in mid-stance;
+  - hip flexion 20–45° at heel strike, and the hip extends past neutral;
+  - toes and heel never go into the ground;
+  - over 3 cm of swing clearance;
+  - no jumps at the cycle wrap.
+- **Standing.** When a guard stops, the feet stay planted (FootPlanter) and
+  flat, whatever angle the shin is at. The knees are nearly straight
+  whichever phase the walk stopped at.
+- **Reactions** (presentation only):
+  - a guard on their round who notices something flinches for under a
+    second: shoulders and arms up, a dip, the chest pulling back, the head
+    snapping round;
+  - while checking something or alerted, they take a ready stance: lower,
+    leaning in, baton up in front;
+  - calling the player in, the off hand goes to the radio on the vest.
+
+  Reduce motion turns the flinch off.
+- **Cost.** One extra matrix update per figure per frame for the ankles. No
+  extra draw calls.
+
+### Radar
+
+A heading-up plan of the ground around the player, in the top-right corner
+of the mission HUD. It is drawn on a 2D canvas: no WebGL and no extra draw
+calls in the 3D scene.
+
+- **What it shows:**
+  - walls, filled;
+  - fences and raised pipe racks, dashed;
+  - harbour water, tinted;
+  - guards as triangles pointing where they face, with their view cone
+    fading to their sight range. Calm guards are off-white, guards checking
+    something are amber, alerted guards are red;
+  - downed bodies as crosses (hidden ones are left out);
+  - the target as an amber diamond, pinned to the rim when out of range;
+  - exits as green squares, brighter once the target is down;
+  - the player as an amber chevron;
+  - a north tick, and a rim tinted by the alert phase.
+- **Scale.** About 26 m from centre to rim (22 m on phones). The radar is
+  148 px on desktop and 104 px on phones, placed below the pause button,
+  and moves lower on narrow portrait screens so it clears the status tag.
+- **Cost.** It redraws at most 15 times a second, only while shown. The
+  device pixel ratio is capped at 2.
+- **Rules.** It only reads the simulation (`RadarSource`, which
+  `MissionSimulation` satisfies) and changes nothing. It does not decide who
+  can be seen. The maths is in `ui/radarModel.ts`, pure and tested in
+  `tests/radar.test.ts`.
+- **Setting.** Settings → *Radar*, and in the mission pause menu (on by
+  default). It is a new optional field in the saved settings, and older
+  saved settings get the default.
+- **Look.** It is a genre convention (a top-down radar with view cones),
+  drawn in the project's own style (graphite, off-white, restrained amber).
+  It does not copy any particular game's radar design, name or behaviour.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

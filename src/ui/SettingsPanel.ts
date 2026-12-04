@@ -53,7 +53,7 @@ export function buildSettingsContent(
       ])
     : null;
 
-  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode' | 'bloodEffects' | 'visionCones', label: string, hint: string) => {
+  const toggle = (key: 'autoRotate' | 'showStats' | 'reduceMotion' | 'adaptiveQuality' | 'developerMode' | 'bloodEffects' | 'visionCones' | 'radar', label: string, hint: string) => {
     const id = `tb-setting-${key}`;
     const input = el('input', {
       attrs: { type: 'checkbox', id, role: 'switch', checked: s[key] },
@@ -96,6 +96,7 @@ export function buildSettingsContent(
       el('h3', { class: 'tb-label', text: 'Operations' }),
       toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations (off: neutral impact flash only)'),
       toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
+      toggle('radar', 'Radar', 'Nearby guards, walls and exits in a corner of the screen'),
       rangeField({ label: 'Look sensitivity', min: 0.4, max: 2.5, step: 0.1, value: s.lookSensitivity, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => settings.update({ lookSensitivity: v }) }),
       rangeField({ label: 'Camera motion', min: 0, max: 1, step: 0.05, value: s.cameraMotion, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => settings.update({ cameraMotion: v }) }),
     ]),

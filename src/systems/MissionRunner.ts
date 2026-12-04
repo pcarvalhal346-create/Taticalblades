@@ -93,7 +93,7 @@ export class MissionRunner {
     this.deps.audio.suspend();
     const st = this.deps.settings.get();
     const intel = (this.level?.intel ?? []).map((item) => ({ item, found: s.sim.intelFound.has(item.id) }));
-    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, lookSensitivity: st.lookSensitivity, cameraMotion: st.cameraMotion, soundVolume: st.soundVolume, ambienceVolume: st.ambienceVolume }, intel);
+    this.hud?.showPause({ bloodEffects: st.bloodEffects, visionCones: st.visionCones, radar: st.radar, lookSensitivity: st.lookSensitivity, cameraMotion: st.cameraMotion, soundVolume: st.soundVolume, ambienceVolume: st.ambienceVolume }, intel);
     this.deps.engine.invalidate(2);
   }
 
@@ -115,6 +115,7 @@ export class MissionRunner {
       beforeUpdate: () => this.input?.read(scene.control),
       afterUpdate: (state) => {
         this.hud?.update(state);
+        this.hud?.updateRadar(scene.sim, performance.now(), settings.get().radar);
         this.updateSound(scene, state.detection);
       },
     });

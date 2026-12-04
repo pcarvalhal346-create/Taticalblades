@@ -19,6 +19,8 @@ export interface Settings {
   bloodEffects: boolean;
   /** Missions: draw guard view cones on the ground. */
   visionCones: boolean;
+  /** Missions: show the radar (nearby guards, walls, exits). */
+  radar: boolean;
   /** Missions: look speed multiplier (0.4–2.5). */
   lookSensitivity: number;
   /** Missions: strength of head bob, breathing and sway (0 = off … 1). */
@@ -51,6 +53,7 @@ export function createDefaultSettings(defaultQuality: QualityLevel): Settings {
     developerMode: false,
     bloodEffects: true,
     visionCones: true,
+    radar: true,
     lookSensitivity: 1,
     cameraMotion: 0.6,
     soundVolume: 0.8,
@@ -78,6 +81,7 @@ export function sanitizeSettings(raw: unknown, defaults: Settings): Settings {
     developerMode: bool('developerMode'),
     bloodEffects: bool('bloodEffects'),
     visionCones: bool('visionCones'),
+    radar: bool('radar'),
     lookSensitivity:
       typeof r.lookSensitivity === 'number' && Number.isFinite(r.lookSensitivity)
         ? Math.min(2.5, Math.max(0.4, r.lookSensitivity))

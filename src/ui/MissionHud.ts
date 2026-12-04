@@ -7,10 +7,12 @@ import type { MissionResultSummary } from '../game/GameSession';
 import type { MissionRecord } from '../game/types';
 import { el, rangeField } from './dom';
 import { ICONS } from './icons';
+import { MissionRadar, type RadarSource } from './MissionRadar';
 
 export interface MissionHudSettings {
   bloodEffects: boolean;
   visionCones: boolean;
+  radar: boolean;
   lookSensitivity: number;
   cameraMotion: number;
   soundVolume: number;
@@ -55,6 +57,7 @@ export class MissionHud {
   readonly surface: HTMLDivElement;
   readonly joystickBase: HTMLDivElement;
   readonly joystickKnob: HTMLDivElement;
+  private readonly radar = new MissionRadar();
   private readonly objective: HTMLDivElement;
   private readonly timer: HTMLSpanElement;
   private readonly meter: HTMLDivElement;
@@ -161,6 +164,7 @@ export class MissionHud {
         el('div', { class: 'tb-mission__status' }, [this.meter, el('div', { class: 'tb-mission__status-row' }, [this.lightTag, this.clearanceTag, this.phaseBadge])]),
         pauseButton,
       ]),
+      this.radar.element,
       this.toasts,
       this.prompt,
       el('div', { class: 'tb-mission__actions' }, [this.focusButton, this.carryButton, this.throwButton, this.crouchButton]),
@@ -265,6 +269,12 @@ export class MissionHud {
     }
   }
 
+  /** Redraw the radar (throttled inside); hidden when the setting is off. */
+  updateRadar(src: RadarSource, now: number, enabled: boolean): void {
+    this.radar.setEnabled(enabled);
+    this.radar.update(src, now);
+  }
+
   private renderActions(s: Readonly<MissionHudState>): void {
     const ctx = (s.status === 'playing' || s.status === 'focus') && s.moves.length ? s.context : null;
     const inFocus = s.status === 'focus' && ctx !== null;
@@ -349,7 +359,7 @@ export class MissionHud {
 
   /** @param intel the level's intel; `found` marks what the player has collected */
   showPause(settings: MissionHudSettings, intel: ReadonlyArray<{ item: IntelDefinition; found: boolean }> = []): void {
-    const toggle = (key: 'bloodEffects' | 'visionCones', label: string, hint: string) => {
+    const toggle = (key: 'bloodEffects' | 'visionCones' | 'radar', label: string, hint: string) => {
       const id = `tb-mission-${key}`;
       return el('label', { class: 'tb-toggle', attrs: { for: id } }, [
         el('span', { class: 'tb-toggle__text' }, [el('strong', { text: label }), el('small', { text: hint })]),
@@ -376,6 +386,7 @@ export class MissionHud {
       el('h3', { class: 'tb-label', text: 'Options' }),
       toggle('bloodEffects', 'Blood effects', 'Stylised particles on eliminations'),
       toggle('visionCones', 'Guard vision cones', 'Show where guards are looking'),
+      toggle('radar', 'Radar', 'Nearby guards, walls and exits'),
       rangeField({ label: 'Look sensitivity', min: 0.4, max: 2.5, step: 0.1, value: settings.lookSensitivity, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => this.cb.onSettings({ lookSensitivity: v }) }),
       rangeField({ label: 'Camera motion', min: 0, max: 1, step: 0.05, value: settings.cameraMotion, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => this.cb.onSettings({ cameraMotion: v }) }),
       rangeField({ label: 'Sound volume', min: 0, max: 1, step: 0.05, value: settings.soundVolume, format: (v) => (v < 0.05 ? 'Off' : `${Math.round(v * 100)}%`), onInput: (v) => this.cb.onSettings({ soundVolume: v }) }),
