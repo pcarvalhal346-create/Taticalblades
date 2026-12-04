@@ -13,6 +13,13 @@ import { withColor, worldBox } from './worldGeometry';
 
 export type AddGeometry = (key: string, g: BufferGeometry) => void;
 
+/** Where ambient effects attach to the detail (steam, fans, sparks). */
+export interface GreebleAnchors {
+  steam: Array<{ x: number; y: number; z: number; nx: number; nz: number; size: number }>;
+  fans: Array<{ x: number; y: number; z: number; r: number }>;
+  sparks: Array<{ x: number; y: number; z: number; nx: number; nz: number }>;
+}
+
 const Y_UP = new Vector3(0, 1, 0);
 
 /** Cylinder between two points (rods, braces, cables, pipes). */
@@ -97,7 +104,7 @@ export function containerDetail(add: AddGeometry, o: Solid, index: number, tintK
  * a conduit run with junction boxes above the windows, louvred vents on the
  * short faces and a rooftop plant unit.
  */
-export function buildingDetail(add: AddGeometry, o: Solid, index: number): void {
+export function buildingDetail(add: AddGeometry, o: Solid, index: number, anchors?: GreebleAnchors): void {
   const f = frame(o);
   const H = o.height;
   // Door (MissionWorld puts it on the +v face of the long side).
@@ -118,9 +125,17 @@ export function buildingDetail(add: AddGeometry, o: Solid, index: number): void 
   if (H > 4) {
     const y = H - 0.45;
     add('metal', rod(f.point(-f.L / 2 + 0.6, y, faceV + 0.05), f.point(f.L / 2 - 0.6, y, faceV + 0.05), 0.03, 8));
+    let faulty = index % 2 === 0;
     for (let u = -f.L / 2 + 2.6; u < f.L / 2 - 1.5; u += 5.3) {
       if (Math.abs(u - doorU) < 1.8) continue;
       add('steelDark', f.box(u, faceV + 0.07, 1.5, 0.34, 0.12, 0.44));
+      if (faulty && anchors) {
+        // One box per other building shorts out now and then.
+        const p = f.point(u, 1.62, faceV + 0.14);
+        const n = f.point(0, 0, 1).sub(f.point(0, 0, 0));
+        anchors.sparks.push({ x: p.x, y: p.y, z: p.z, nx: n.x, nz: n.z });
+        faulty = false;
+      }
       add('metal', rod(f.point(u, 1.72, faceV + 0.05), f.point(u, y, faceV + 0.05), 0.022, 6));
     }
   }
@@ -131,6 +146,12 @@ export function buildingDetail(add: AddGeometry, o: Solid, index: number): void 
       const y = H - 1.4;
       add('metal', f.box(uf + su * 0.03, v, y, 0.06, 0.9, 0.7));
       for (let k = 0; k < 5; k++) add('steelDark', f.box(uf + su * 0.07, v, y - 0.26 + k * 0.13, 0.05, 0.82, 0.04));
+      if (anchors && su > 0 && v > 0) {
+        // Warm exhaust from one vent.
+        const p = f.point(uf + su * 0.12, y, v);
+        const n = f.point(1, 0, 0).sub(f.point(0, 0, 0));
+        anchors.steam.push({ x: p.x, y: p.y, z: p.z, nx: n.x * su, nz: n.z * su, size: 0.7 });
+      }
     }
   }
   // Rooftop plant: a cabinet with a fan grille, set back from the edge.
@@ -141,6 +162,10 @@ export function buildingDetail(add: AddGeometry, o: Solid, index: number): void 
   const p = f.at(ru, 0);
   fan.translate(p.x, ry + 0.93, p.z);
   add('steelDark', withColor(fan));
+  if (anchors) {
+    anchors.fans.push({ x: p.x, y: ry + 0.98, z: p.z, r: 0.34 });
+    anchors.steam.push({ x: p.x, y: ry + 1.05, z: p.z, nx: 0, nz: 0, size: 1 });
+  }
 }
 
 /** Perimeter wall: pilasters every few metres and a cap stone. */

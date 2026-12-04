@@ -444,6 +444,34 @@ triangles in the opening view (was 79 / ~39k). Not measured on a device.
   over and returns. Acting, focusing or running cancels the inspection.
   Visual only.
 
+## Realism pass, stage 7 (interiors and ambient effects)
+
+The stealth light model (`lightAt`, lamp posts only) is the truth for
+visibility, so new light sources are visual only and never make a dark
+area look lit:
+
+- **Warehouse interior**: rows of fluorescent fixtures hung from the roof,
+  switched off for the night; one failing tube flickers (emissive only:
+  strike bursts, a lit stretch with mains hum, then nearly dark;
+  `flickerLevel` is deterministic). Green emergency exit signs (pictogram
+  drawn in code) over the openings, inside.
+- **Steam** (`ambientFx.ts`): soft particles from the rooftop plant, one
+  wall vent and a leaking pipe joint; warm near lamps, moon-grey elsewhere;
+  pushed by a light wind. Motion is in the vertex shader.
+- **Sparks**: a faulty junction box on every other building throws a short
+  burst of sparks every ~12 s (ballistic, cooling from white to orange).
+- **Rooftop fans** turn; **overhead cables** sway a few centimetres
+  (vertex displacement toward mid-span).
+- **Ground stains** (`groundDecals.ts`): oil under trucks and on open
+  ground, rust run-off at container doors and bins, tyre scuffs at doors.
+  One procedural atlas, multiply-blended so they darken the existing
+  lighting (baked pools, moon, puddles) instead of being lit separately.
+  One draw call.
+
+Everything except the static stains freezes with *Reduce motion* (no
+sparks; the tube stays steady). Headless check (Pixel 7 emulation, LOW):
+81 draw calls, ~60k triangles in the opening view. Not measured on a device.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

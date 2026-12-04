@@ -20,6 +20,7 @@ import {
   PointLight,
   RepeatWrapping,
   Scene,
+  SRGBColorSpace,
   Sprite,
   SpriteMaterial,
   Vector2,
@@ -36,7 +37,9 @@ import { bakeGround, type BakeLamp } from './groundBake';
 import { applyGroundShading, type GroundShading } from './groundShading';
 import { applyWeathering } from './weathering';
 import { obstacleBox, withColor, worldBox } from './worldGeometry';
-import { buildingDetail, containerDetail, overheadCables, poleDetail, vehicleDetail, wallDetail } from './greebles';
+import { buildingDetail, containerDetail, overheadCables, poleDetail, vehicleDetail, wallDetail, rod, type GreebleAnchors } from './greebles';
+import { AmbientFx, type FlickerTube } from './ambientFx';
+import { createDecalAtlas, createDecalMesh, placeDecals } from './groundDecals';
 import { installHeightFog } from './heightFog';
 import { chainLinkTexture, createMissionTextures, radialTexture, spotTexture, zoneTexture, type MissionTextures } from './missionTextures';
 
@@ -58,6 +61,49 @@ const GROUND_WETNESS = 0.9;
 
 /** Water surface height (below the quay). */
 const WATER_Y = -0.35;
+
+/** Emergency exit pictogram (green panel, white figure and arrow), drawn in code. */
+function exitSignTexture(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0d8a43';
+  g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#e9fff1';
+  g.strokeStyle = '#e9fff1';
+  g.lineWidth = 6;
+  g.lineCap = 'round';
+  // Running figure: head, body, limbs.
+  g.beginPath();
+  g.arc(34, 14, 6, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(32, 22);
+  g.lineTo(26, 38);
+  g.moveTo(26, 38);
+  g.lineTo(36, 50);
+  g.moveTo(26, 38);
+  g.lineTo(16, 52);
+  g.moveTo(30, 26);
+  g.lineTo(42, 32);
+  g.moveTo(30, 26);
+  g.lineTo(20, 30);
+  g.stroke();
+  // Door frame and arrow.
+  g.lineWidth = 4;
+  g.strokeRect(56, 10, 22, 44);
+  g.beginPath();
+  g.moveTo(88, 32);
+  g.lineTo(116, 32);
+  g.moveTo(106, 22);
+  g.lineTo(116, 32);
+  g.lineTo(106, 42);
+  g.stroke();
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
 
 /** What the world shows from the simulation each frame (Phase M4). */
 export interface WorldState {
@@ -105,6 +151,9 @@ export class MissionWorld {
   private skyMaterial: ShaderMaterial | null = null;
   private groundShading: GroundShading | null = null;
   private dust: ShaderMaterial | null = null;
+  private ambient: AmbientFx | null = null;
+  /** Sway clock for the overhead cables. */
+  private readonly cableTime = { value: 0 };
   private keypadLocked!: Material;
   private keypadOpen!: Material;
 
@@ -121,6 +170,7 @@ export class MissionWorld {
 
     this.buildGround();
     this.buildObstacles();
+    this.buildDecals();
     this.buildSky();
     this.lights = this.buildLights();
     this.extractionMaterial = this.buildExtraction();
@@ -137,6 +187,8 @@ export class MissionWorld {
   update(dt: number, time: number, state: WorldState, reduceMotion: boolean): boolean {
     if (this.skyMaterial && !reduceMotion) this.skyMaterial.uniforms.uTime.value = time;
     if (this.dust && !reduceMotion) this.dust.uniforms.uTime.value = time;
+    this.ambient?.update(time, reduceMotion);
+    if (!reduceMotion) this.cableTime.value = time;
     if (this.waterNormal && dt > 0) {
       this.waterNormal.offset.x = (this.waterNormal.offset.x + dt * 0.012) % 1;
       this.waterNormal.offset.y = (this.waterNormal.offset.y + dt * 0.007) % 1;
@@ -190,6 +242,7 @@ export class MissionWorld {
     for (const m of materials) m.dispose();
     for (const m of this.extraMaterials) if (!materials.has(m)) m.dispose();
     for (const t of this.ownedTextures) t.dispose();
+    this.ambient?.dispose();
     this.groundShading?.dispose();
     this.groundShading = null;
     this.lights.moon.shadow.map?.dispose();
@@ -337,6 +390,8 @@ export class MissionWorld {
       groups.set(key, list);
     };
     const glowSpots: Array<{ x: number; y: number; z: number }> = [];
+    const anchors: GreebleAnchors = { steam: [], fans: [], sparks: [] };
+    const tubes: FlickerTube[] = [];
     this.level.obstacles.forEach((o, index) => {
       const cx = (o.minX + o.maxX) / 2;
       const cz = (o.minZ + o.maxZ) / 2;
@@ -372,7 +427,7 @@ export class MissionWorld {
             for (const m of [-1.14, -0.37, 0.37, 1.14]) add('trim', fb(off + m, wy, 0.07, 0.86, 0.05));
             add('trim', fb(off, wy + 0.08, 2.2, 0.05, 0.06));
           }
-          buildingDetail(add, o, index);
+          buildingDetail(add, o, index, anchors);
           break;
         }
         case 'booth':
@@ -498,6 +553,12 @@ export class MissionWorld {
             c.translate(alongX ? cx : cx + pp.off, pp.y, alongX ? cz + pp.off : cz);
             add('pipe', withColor(c));
           }
+          // A leaking joint on the second pipe.
+          {
+            const pp = pipes[1];
+            const along = -len * 0.22;
+            anchors.steam.push({ x: alongX ? cx + along : cx + pp.off, y: pp.y + pp.r, z: alongX ? cz + pp.off : cz + along, nx: 0, nz: 0, size: 0.55 });
+          }
           for (const end of [-1, 1]) {
             const ex = alongX ? cx + end * (len / 2 - 0.1) : cx;
             const ez = alongX ? cz : cz + end * (len / 2 - 0.1);
@@ -550,10 +611,11 @@ export class MissionWorld {
       }
     });
     overheadCables(
-      add,
+      (_k, g) => add('cableSpan', g),
       this.level.obstacles.filter((o) => o.kind === 'pole'),
       [...this.level.obstacles.filter((o) => o.kind !== 'pole' && o.kind !== 'water'), ...(this.level.roofs ?? [])],
     );
+    this.buildInterior(add, tubes);
     for (const r of this.level.roofs ?? []) {
       const rw = r.maxX - r.minX + 0.5;
       const rd = r.maxZ - r.minZ + 0.5;
@@ -561,6 +623,7 @@ export class MissionWorld {
     }
 
     const t = this.textures;
+    const exitTex = this.texture(exitSignTexture());
     const std = (name: string, p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ name, vertexColors: true, ...p });
     const materials: Record<string, Material> = {
       concrete: std('concrete', { map: t.concrete.map, normalMap: t.concrete.normal, roughnessMap: t.concrete.roughness, color: '#9a9a96', roughness: 1 }),
@@ -576,6 +639,10 @@ export class MissionWorld {
       metal: std('metal', { color: '#45484b', roughness: 0.5, metalness: 0.8 }),
       steelDark: std('steelDark', { color: '#26292b', roughness: 0.6, metalness: 0.7 }),
       cable: std('cable', { color: '#121314', roughness: 0.75 }),
+      cableSpan: std('cableSpan', { color: '#121314', roughness: 0.75 }),
+      // Fluorescent tubes switched off for the night (one failing tube flickers, see AmbientFx).
+      tubeOff: std('tubeOff', { color: '#8d9599', emissive: '#cfe6f2', emissiveIntensity: 0.04, roughness: 0.3 }),
+      exitSign: std('exitSign', { map: exitTex, color: '#ffffff', emissive: '#ffffff', emissiveMap: exitTex, emissiveIntensity: 1.6, roughness: 0.4 }),
       bin: std('bin', { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: '#34403a', roughness: 0.9, metalness: 0.4 }),
       lampHead: std('lampHead', { color: '#2a2a28', emissive: '#ffbf78', emissiveIntensity: 2.2, roughness: 0.4 }),
       shell: std('shell', { normalMap: t.corrugated.normal, roughnessMap: t.corrugated.roughness, color: '#56606a', roughness: 0.9, metalness: 0.35 }),
@@ -608,6 +675,23 @@ export class MissionWorld {
     weather('steelDark', { color: '#45291b', amount: 0.35, grime: 0.3, tier: 1.3, seed: 12 });
     weather('building', { color: '#34363a', amount: 0.45, grime: 0.8, tier: 3.5, seed: 10 });
 
+    const span = materials.cableSpan;
+    if (span instanceof MeshStandardMaterial) {
+      // Overhead cables sway gently in the wind: displacement grows toward
+      // mid-span (tube UV.x runs 0…1 along the cable).
+      const time = this.cableTime;
+      span.onBeforeCompile = (shader) => {
+        shader.uniforms.uCableTime = time;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uCableTime;')
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nfloat tbSpan = sin( 3.14159 * uv.x );\ntransformed += vec3( sin( uCableTime * 0.9 + position.x * 0.21 ), 0.0, cos( uCableTime * 0.75 + position.z * 0.17 ) ) * 0.045 * tbSpan;',
+          );
+      };
+      span.customProgramCacheKey = () => 'tb-cable-sway';
+    }
+
     for (const [key, list] of groups) {
       const merged = mergeGeometries(list);
       for (const g of list) g.dispose();
@@ -615,12 +699,24 @@ export class MissionWorld {
       const mesh = new Mesh(merged, materials[key]);
       mesh.name = `obstacles:${key}`;
       // Emissive strips, alpha-tested fences and the distant ship cast no shadows.
-      const noShadow = key === 'lampHead' || key === 'windowLit' || key === 'fence' || key === 'shipHull';
+      const noShadow = key === 'lampHead' || key === 'windowLit' || key === 'fence' || key === 'shipHull' || key === 'cableSpan' || key === 'exitSign';
       mesh.castShadow = !noShadow;
       mesh.receiveShadow = true;
       this.root.add(mesh);
     }
     for (const [key, m] of Object.entries(materials)) if (!groups.has(key)) m.dispose();
+
+    // Ambient effects: steam (warm near lamps), fans, sparks, the failing tube.
+    const lamps = this.lampHeads();
+    const warmth = (x: number, z: number) => Math.max(0, Math.min(1, 1 - Math.min(...lamps.map((l) => Math.hypot(l.x - x, l.z - z)), 99) / 8));
+    const wind = { x: 0.8, z: 0.35 };
+    this.ambient = new AmbientFx({
+      steam: anchors.steam.map((a) => ({ x: a.x, y: a.y, z: a.z, dirX: a.nx * 0.6 + wind.x * 0.5, dirZ: a.nz * 0.6 + wind.z * 0.5, warm: warmth(a.x, a.z), size: a.size })),
+      sparks: anchors.sparks,
+      fans: anchors.fans,
+      tubes,
+    });
+    this.root.add(this.ambient.root);
 
     // Light pools under the lamps are baked into the ground (groundBake.ts).
     const glowTex = this.texture(radialTexture(128, 0, 1));
@@ -640,6 +736,69 @@ export class MissionWorld {
       halo.renderOrder = 3;
       this.root.add(halo);
     }
+  }
+
+  /**
+   * Roofed interiors at night: rows of fluorescent fixtures hung from the
+   * roof (switched off; one failing tube flickers without casting light, so
+   * the stealth light model stays truthful) and green emergency exit signs
+   * over the openings.
+   */
+  private buildInterior(add: (key: string, g: BufferGeometry) => void, tubes: FlickerTube[]): void {
+    let fixture = 0;
+    for (const r of this.level.roofs ?? []) {
+      const w = r.maxX - r.minX;
+      const d = r.maxZ - r.minZ;
+      const alongX = w >= d;
+      const y = r.height - 1.6;
+      const rows = Math.max(1, Math.round((alongX ? d : w) / 5));
+      const perRow = Math.max(1, Math.round((alongX ? w : d) / 4.5));
+      for (let i = 0; i < rows; i++) {
+        for (let k = 0; k < perRow; k++) {
+          const a = ((k + 0.5) / perRow - 0.5) * (alongX ? w : d) * 0.9;
+          const b = ((i + 0.5) / rows - 0.5) * (alongX ? d : w) * 0.9;
+          const x = (r.minX + r.maxX) / 2 + (alongX ? a : b);
+          const z = (r.minZ + r.maxZ) / 2 + (alongX ? b : a);
+          add('steelDark', worldBox(x, y + 0.06, z, alongX ? 1.4 : 0.2, 0.07, alongX ? 0.2 : 1.4, 2));
+          for (const s of [-0.55, 0.55]) {
+            const hx = x + (alongX ? s : 0);
+            const hz = z + (alongX ? 0 : s);
+            add('metal', rod(new Vector3(hx, y + 0.1, hz), new Vector3(hx, r.height - 0.3, hz), 0.006, 4));
+          }
+          // The fourth fixture has a failing tube.
+          if (fixture++ === 3) tubes.push({ x, y: y - 0.01, z, alongX, length: 1.25 });
+          else add('tubeOff', worldBox(x, y - 0.01, z, alongX ? 1.25 : 0.045, 0.045, alongX ? 0.045 : 1.25, 2));
+        }
+      }
+      // Exit signs over openings (shell lintels inside this roof).
+      for (const o of this.level.obstacles) {
+        if (o.kind !== 'shell' || !o.base || o.base > 4) continue;
+        const cx = (o.minX + o.maxX) / 2;
+        const cz = (o.minZ + o.maxZ) / 2;
+        if (cx < r.minX - 0.5 || cx > r.maxX + 0.5 || cz < r.minZ - 0.5 || cz > r.maxZ + 0.5) continue;
+        const lintelAlongX = o.maxX - o.minX >= o.maxZ - o.minZ;
+        // Inside = toward the roof centre.
+        const inX = Math.sign((r.minX + r.maxX) / 2 - cx);
+        const inZ = Math.sign((r.minZ + r.maxZ) / 2 - cz);
+        const sy = o.base - 0.2;
+        const sx = lintelAlongX ? cx : cx + inX * 0.32;
+        const sz = lintelAlongX ? cz + inZ * 0.32 : cz;
+        add('steelDark', worldBox(sx, sy, sz, lintelAlongX ? 0.42 : 0.08, 0.2, lintelAlongX ? 0.08 : 0.42, 2));
+        const face = new PlaneGeometry(0.36, 0.15);
+        if (lintelAlongX) face.rotateY(inZ > 0 ? 0 : Math.PI);
+        else face.rotateY(inX > 0 ? Math.PI / 2 : -Math.PI / 2);
+        face.translate(sx + (lintelAlongX ? 0 : inX * 0.045), sy, sz + (lintelAlongX ? inZ * 0.045 : 0));
+        add('exitSign', withColor(face));
+      }
+    }
+  }
+
+  private buildDecals(): void {
+    const atlas = createDecalAtlas();
+    if (!atlas) return;
+    this.texture(atlas);
+    const decals = placeDecals(this.level.obstacles, this.level.bounds);
+    if (decals.length) this.root.add(createDecalMesh(decals, atlas));
   }
 
   private skyOptions(): SkyOptions {
@@ -669,6 +828,7 @@ export class MissionWorld {
   /** Drawing-buffer height and vertical projection scale, for point sizes. */
   setViewport(heightPx: number, projectionY: number): void {
     if (this.dust) this.dust.uniforms.uScale.value = heightPx * 0.5 * projectionY * 0.014;
+    this.ambient?.setViewport(heightPx * 0.5 * projectionY);
   }
 
   /**
