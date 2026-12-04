@@ -472,6 +472,26 @@ Everything except the static stains freezes with *Reduce motion* (no
 sparks; the tube stays steady). Headless check (Pixel 7 emulation, LOW):
 81 draw calls, ~60k triangles in the opening view. Not measured on a device.
 
+### Realism pass, stage 8 — procedural edge wear and cracks
+
+- `worldBox` geometry carries an `aFace` attribute: each vertex's position on
+  its face and the face size in metres. Primitives merged into the same
+  batches (`withColor`) get `NO_FACE`, a face far from any edge, so they never
+  show edge wear.
+- `weathering.ts` options `edge { width, color, metal }` and `cracks`:
+  - edge wear: from the distance to the nearest face edge, broken up by noise
+    into chips, plus a few isolated chips near the edges. On painted metal
+    (containers, shell, bins, vehicles) the chip shows bare metal: higher
+    metalness, lower roughness. On concrete and buildings it shows lighter,
+    rougher aggregate.
+  - cracks: thin Voronoi cell borders (F2 − F1) in a random subset of cells,
+    faded in and out by noise, on concrete walls and buildings only.
+- Everything is computed in the existing weathered materials: no new
+  textures, draw calls or uniforms per frame. Pixel 7 LOW emulation stays at
+  81 calls / 60k triangles.
+- Limits: the wear follows box faces only (greebles and cylinders have none),
+  and it is hard to see under the night lighting except near lamps.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

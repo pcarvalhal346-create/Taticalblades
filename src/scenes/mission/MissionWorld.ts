@@ -664,16 +664,16 @@ export class MissionWorld {
       const m = materials[key];
       if (m instanceof MeshStandardMaterial && groups.has(key)) applyWeathering(m, o);
     };
-    CONTAINER_TINTS.forEach((_, i) => weather(`container${i}`, { color: '#5b3220', amount: 0.55, grime: 0.6, tier: 2.6, seed: i }));
-    weather('shell', { color: '#4e3a2c', amount: 0.35, grime: 0.7, tier: 6.5, seed: 4 });
+    CONTAINER_TINTS.forEach((_, i) => weather(`container${i}`, { color: '#5b3220', amount: 0.55, grime: 0.6, tier: 2.6, seed: i, edge: { width: 0.05, color: '#5f5d58', metal: true } }));
+    weather('shell', { color: '#4e3a2c', amount: 0.35, grime: 0.7, tier: 6.5, seed: 4, edge: { width: 0.035, color: '#6a6c6c', metal: true } });
     weather('roof', { color: '#4a3324', amount: 0.4, grime: 0, tier: 50, seed: 5 });
-    weather('bin', { color: '#4f3323', amount: 0.45, grime: 0.5, tier: 1.4, seed: 6 });
+    weather('bin', { color: '#4f3323', amount: 0.45, grime: 0.5, tier: 1.4, seed: 6, edge: { width: 0.04, color: '#555350', metal: true } });
     weather('pipe', { color: '#5a3422', amount: 0.5, grime: 0, tier: 1, seed: 7 });
-    weather('vehicle', { color: '#4a3527', amount: 0.25, grime: 0.8, tier: 3, seed: 8 });
-    weather('concrete', { color: '#3a3b38', amount: 0.4, grime: 0.8, tier: 3, seed: 9 });
+    weather('vehicle', { color: '#4a3527', amount: 0.25, grime: 0.8, tier: 3, seed: 8, edge: { width: 0.04, color: '#5c5b57', metal: true } });
+    weather('concrete', { color: '#3a3b38', amount: 0.4, grime: 0.8, tier: 3, seed: 9, edge: { width: 0.06, color: '#b9b5ab', metal: false }, cracks: 0.35 });
     weather('metal', { color: '#4d3121', amount: 0.3, grime: 0.4, tier: 2.2, seed: 11 });
     weather('steelDark', { color: '#45291b', amount: 0.35, grime: 0.3, tier: 1.3, seed: 12 });
-    weather('building', { color: '#34363a', amount: 0.45, grime: 0.8, tier: 3.5, seed: 10 });
+    weather('building', { color: '#34363a', amount: 0.45, grime: 0.8, tier: 3.5, seed: 10 , edge: { width: 0.06, color: '#a9a69e', metal: false }, cracks: 0.3 });
 
     const span = materials.cableSpan;
     if (span instanceof MeshStandardMaterial) {
