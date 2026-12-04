@@ -27,14 +27,23 @@ float tbcNoise( vec3 x ) {
               mix( mix( tbcHash( i + vec3( 0, 0, 1 ) ), tbcHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( tbcHash( i + vec3( 0, 1, 1 ) ), tbcHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
 }`;
 
-export function createCharacterMaterial(): MeshStandardMaterial {
+export interface CharacterMaterialOptions {
+  /**
+   * Dust and scuffs that settle toward the ground (bind-pose height). Off for
+   * the first-person hand, whose geometry is not in body space.
+   */
+  groundDetail?: boolean;
+}
+
+export function createCharacterMaterial(o: CharacterMaterialOptions = {}): MeshStandardMaterial {
+  const ground = o.groundDetail ?? true;
   const m = new MeshStandardMaterial({ name: 'character', vertexColors: true, roughness: 0.85, metalness: 0, side: DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aMat;\nvarying float vMat;\nvarying vec3 vBind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;\nvBind = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMat;\nvarying vec3 vBind;\nfloat tbcH;\nfloat tbcId;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMat;\nvarying vec3 vBind;\nfloat tbcH;\nfloat tbcId;\nconst float tbcGround = ${ground ? '1.0' : '0.0'};\n${NOISE}`)
       .replace(
         '#include <map_fragment>',
         /* glsl */ `#include <map_fragment>
@@ -48,12 +57,12 @@ tbcId = floor( vMat + 0.5 );
     float wr = tbcNoise( vec3( p.x * 26.0, p.y * 7.0, p.z * 26.0 ) );
     tbcH = wr * 0.6 + fine * 0.25 + ( tbcId == 6.0 ? sin( p.y * 520.0 ) * 0.15 : 0.0 );
     diffuseColor.rgb *= 0.86 + 0.22 * macro + 0.08 * fine;
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.155, 0.14 ), ( 1.0 - smoothstep( 0.05, 0.6, p.y ) ) * 0.35 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.155, 0.14 ), ( 1.0 - smoothstep( 0.05, 0.6, p.y ) ) * 0.35 * tbcGround );
   } else if ( tbcId == 1.0 || tbcId == 5.0 ) {
     tbcH = fine * 0.5 + tbcNoise( p * 180.0 ) * 0.2;
     diffuseColor.rgb *= 0.88 + 0.2 * macro;
     // Scuffed toes and dusty soles.
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.19, 0.17 ), smoothstep( 0.55, 0.8, fine ) * ( 1.0 - smoothstep( 0.0, 0.14, p.y ) ) * 0.6 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.19, 0.17 ), smoothstep( 0.55, 0.8, fine ) * ( 1.0 - smoothstep( 0.0, 0.14, p.y ) ) * 0.6 * tbcGround );
   } else if ( tbcId == 2.0 ) {
     tbcH = fine * 0.15;
     diffuseColor.rgb *= 0.92 + 0.12 * macro;
@@ -92,6 +101,6 @@ roughnessFactor = clamp( roughnessFactor + ( tbcH - 0.4 ) * 0.12, 0.05, 1.0 );`,
 }`,
       );
   };
-  m.customProgramCacheKey = () => 'tb-character';
+  m.customProgramCacheKey = () => (ground ? 'tb-character' : 'tb-character-vm');
   return m;
 }

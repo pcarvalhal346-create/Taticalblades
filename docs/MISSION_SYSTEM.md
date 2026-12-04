@@ -378,6 +378,34 @@ placeholder models in the HUD: they are procedural stand-ins, not final art.
 Headless check (Pixel 7 emulation, LOW): 79 draw calls (was 104 with the
 segment figures), ~39k triangles in view. Not measured on a real device.
 
+## Realism pass, stage 4 (first-person hand and blade)
+
+- **Hand:** built with the character `BodyBuilder` instead of capsules and
+  tori. Each finger is swept along a curve (`BodyBuilder.sweep`, parallel
+  transport frames) through knuckle, middle and end joints with radii that
+  bulge at the joints and a rounded tip; the index finger reaches furthest,
+  the little finger is shorter. The back of the hand, the base of the thumb
+  (thenar), the heel of the palm (forward grip) and the thumb (closing over
+  the index finger) are shaped ellipsoids/sweeps. The sleeve bunches and
+  ends in a turned hem; the glove gauntlet has a strap and a rounded end.
+  They share the character material (leather grain, fabric weave) with the
+  ground-height dust switched off (`groundDetail: false`).
+  The grip is a fixed pose per grip type: fingers do not animate
+  individually.
+- **Blade:** `bladeGeometry.ts` (pure, tested) turns the knife's outline
+  into a ground blade: full thickness at the spine, a grind band that
+  tapers to a thin edge next to every edge-side outline segment (downward
+  or point-facing), distal taper toward the point, and hard-normal walls.
+  UVs run along the blade for a brushed roughness map generated in code;
+  the vertex colour lifts the grind band slightly. The steel is a
+  `MeshPhysicalMaterial` with anisotropy along the brushing.
+  Visual only: no real dimensions or geometry are implied.
+- **Handle:** slightly oval, shallow finger grooves, flared pommel.
+- **Motion:** slow breathing (rise and tilt) while standing, and inertia:
+  the hand lags behind fast turns and settles back (look velocity, smoothed
+  and clamped; reduced during takedown choreography). Both are off with
+  *Reduce motion*.
+
 ## Controls
 
 Touch: drag on the left side to move (push to the edge to run), drag on the

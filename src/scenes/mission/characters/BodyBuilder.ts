@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Uint16BufferAttribute, Vector3, type ColorRepresentation } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Matrix4, Uint16BufferAttribute, Vector3, type ColorRepresentation } from 'three';
 
 /**
  * Builds one skinned, indexed mesh for a procedural character out of lofted
@@ -166,6 +166,84 @@ export class BodyBuilder {
           this.index[t + 2] = b;
         }
       }
+    }
+  }
+
+  /**
+   * Tube swept along a smooth path (Catmull-Rom through `points`) with a
+   * radius per point, framed by parallel transport so it never twists.
+   * `flatten` squashes the section along the path's binormal (fingers are
+   * a little wider than deep). The end can close with a rounded cap.
+   */
+  sweep(
+    points: readonly Vector3[],
+    radii: readonly number[],
+    o: { color: ColorRepresentation; mat: MatId; segments: number; samples: number; w: Weights; flatten?: number; roundEnd?: boolean; capStart?: boolean },
+  ): void {
+    const curve = new CatmullRomCurve3(points.map((p) => p.clone()), false, 'centripetal');
+    const n = o.samples;
+    const frames = curve.computeFrenetFrames(n, false);
+    const radiusAt = (u: number) => {
+      const f = u * (radii.length - 1);
+      const i = Math.min(radii.length - 2, Math.floor(f));
+      const t = f - i;
+      return radii[i] + (radii[i + 1] - radii[i]) * (t * t * (3 - 2 * t));
+    };
+    const startTri = this.index.length;
+    const first = this.vertexCount;
+    const centers: Vector3[] = [];
+    const rows: number[] = [];
+    const ringAt = (center: Vector3, k: number, r: number) => {
+      rows.push(this.vertexCount);
+      centers.push(center.clone());
+      for (let j = 0; j < o.segments; j++) {
+        const a = (j / o.segments) * Math.PI * 2;
+        const c = Math.cos(a) * r;
+        const s = Math.sin(a) * r * (o.flatten ?? 1);
+        this.vertex(
+          center.x + frames.normals[k].x * c + frames.binormals[k].x * s,
+          center.y + frames.normals[k].y * c + frames.binormals[k].y * s,
+          center.z + frames.normals[k].z * c + frames.binormals[k].z * s,
+          o.color,
+          o.mat,
+          o.w,
+        );
+      }
+    };
+    for (let k = 0; k <= n; k++) ringAt(curve.getPointAt(k / n), k, radiusAt(k / n));
+    let tipCenter: Vector3 | null = null;
+    if (o.roundEnd) {
+      // Rounded end: shrinking rings past the last point along the tangent.
+      const end = curve.getPointAt(1);
+      const t = frames.tangents[n];
+      const r = radiusAt(1);
+      for (const [f, s] of [[0.45, 0.9], [0.8, 0.6], [0.97, 0.25]] as const) ringAt(end.clone().addScaledVector(t, r * f), n, r * s);
+      tipCenter = end.clone().addScaledVector(t, r);
+    }
+    for (let i = 0; i < rows.length - 1; i++) {
+      for (let j = 0; j < o.segments; j++) {
+        const jn = (j + 1) % o.segments;
+        this.tri(rows[i] + j, rows[i + 1] + j, rows[i] + jn);
+        this.tri(rows[i] + jn, rows[i + 1] + j, rows[i + 1] + jn);
+      }
+    }
+    const ringOf = (vi: number) => centers[Math.min(centers.length - 1, Math.floor((vi - first) / o.segments))];
+    this.orient(startTri, ringOf);
+    const capTri = this.index.length;
+    if (tipCenter) {
+      const last = rows[rows.length - 1];
+      const tip = this.vertex(tipCenter.x, tipCenter.y, tipCenter.z, o.color, o.mat, o.w);
+      for (let j = 0; j < o.segments; j++) this.tri(tip, last + j, last + ((j + 1) % o.segments));
+      const back = curve.getPointAt(1);
+      this.orient(capTri, () => back);
+    }
+    if (o.capStart) {
+      const s = this.index.length;
+      const c0 = centers[0];
+      const cv = this.vertex(c0.x, c0.y, c0.z, o.color, o.mat, o.w);
+      for (let j = 0; j < o.segments; j++) this.tri(cv, rows[0] + j, rows[0] + ((j + 1) % o.segments));
+      const inward = c0.clone().addScaledVector(frames.tangents[0], 0.01);
+      this.orient(s, () => inward);
     }
   }
 
