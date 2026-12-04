@@ -130,6 +130,9 @@ ${NOISE}`,
     tbwWear = 1.0 - smoothstep( w * 0.55, w, e );
     // Chips also scatter a little away from the edge.
     tbwWear = max( tbwWear, smoothstep( 0.82, 0.9, tbwNoise( q * 2.3 + 5.0 ) ) * ( 1.0 - smoothstep( 0.0, uWEdge * 4.0, e ) ) );
+    // Broken, not continuous: long gaps along the edge so it never reads as
+    // an outline. Worn concrete is only partly lighter than the face.
+    tbwWear *= smoothstep( 0.3, 0.6, tbwNoise( q * 0.35 + 2.0 ) ) * ( uWEdgeMetal > 0.5 ? 1.0 : 0.6 );
     vec3 bare = uWEdgeColor * ( 0.75 + 0.5 * fine );
     diffuseColor.rgb = mix( diffuseColor.rgb, bare, tbwWear );
     // A thin brighter rim where paint meets bare metal.

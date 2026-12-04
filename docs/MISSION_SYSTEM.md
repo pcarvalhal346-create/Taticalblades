@@ -489,6 +489,7 @@ sparks; the tube stays steady). Headless check (Pixel 7 emulation, LOW):
 - Everything is computed in the existing weathered materials: no new
   textures, draw calls or uniforms per frame. Pixel 7 LOW emulation stays at
   81 calls / 60k triangles.
+- The wear is broken into long gaps along each edge (a low-frequency mask) and is only partly lighter on concrete, so it never reads as an outline.
 - Limits: the wear follows box faces only (greebles and cylinders have none),
   and it is hard to see under the night lighting except near lamps.
 
