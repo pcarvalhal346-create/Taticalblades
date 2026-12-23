@@ -1,25 +1,21 @@
 {
-  "name": "tactical-blades",
+  "name": "road-fury",
   "private": true,
-  "version": "0.3.0",
-  "description": "TACTICAL BLADES — Workshop Simulator. Browser-based 3D knife inspection and collection simulator.",
+  "version": "0.1.0",
+  "description": "ROAD FURY — corridas arcade de motociclos com combate, nitro e saltos, no browser.",
   "type": "module",
-  "engines": {
-    "node": ">=20.19.0"
-  },
+  "engines": { "node": ">=20.19.0" },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single && node tools/single.mjs",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "three": "0.187.0"
-  },
+  "dependencies": { "three": "0.187.0" },
   "devDependencies": {
     "@types/three": "0.187.0",
-    "fake-indexeddb": "6.2.8",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.2"
