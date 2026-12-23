@@ -80,10 +80,16 @@ export class BikeView {
     this.root.updateMatrixWorld(true);
     const inv = new Matrix4().copy(this.tilt.matrixWorld).invert();
     const geos: { g: BufferGeometry; m: Matrix4 }[] = [];
-    this.detail.traverse((o) => {
+    const collect = (o: Object3D): void => {
       if (o instanceof Mesh && o !== this.brake) geos.push({ g: o.geometry as BufferGeometry, m: new Matrix4().multiplyMatrices(inv, o.matrixWorld) });
-    });
-    const total = geos.reduce((n, x) => n + x.g.getAttribute('position').count, 0);
+      for (const c of o.children) if (c !== this.rider.root) collect(c);
+    };
+    const count = (): number => geos.reduce((n, x) => n + x.g.getAttribute('position').count, 0);
+    collect(this.detail);
+    // O piloto entra no fim e fica inteiro: as curvas do capacete são feitas de triângulos pequenos.
+    const riderFrom = count();
+    collect(this.rider.root);
+    const total = count();
     const out = new BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aSurf', 4]] as const) {
       const arr = new Float32Array(total * size);
@@ -97,7 +103,7 @@ export class BikeView {
       }
       out.setAttribute(name, new BufferAttribute(arr, size));
     }
-    this.far = new Mesh(dropTinyTriangles(out, 0.0003), this.material);
+    this.far = new Mesh(dropTinyTriangles(out, 0.0003 * Math.min(1, (this.lod / 75) ** 2), riderFrom), this.material);
     this.far.visible = false;
     this.tilt.add(this.far);
   }
@@ -197,13 +203,13 @@ export class BikeView {
 }
 
 /** LOD barato: a esta distância os triângulos com poucos cm² (parafusos, perfurações) não ocupam um pixel. */
-function dropTinyTriangles(g: BufferGeometry, minArea: number): BufferGeometry {
+function dropTinyTriangles(g: BufferGeometry, minArea: number, keepFrom: number): BufferGeometry {
   const p = g.getAttribute('position');
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
   const keep: number[] = [];
   for (let i = 0; i < p.count; i += 3) {
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a);
-    if (b.cross(c).length() / 2 > minArea) keep.push(i, i + 1, i + 2);
+    if (i >= keepFrom || b.cross(c).length() / 2 > minArea) keep.push(i, i + 1, i + 2);
   }
   const out = new BufferGeometry();
   for (const name of Object.keys(g.attributes)) {
