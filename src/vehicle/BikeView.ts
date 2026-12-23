@@ -11,7 +11,6 @@ import { Racer } from './Racer';
 import type { BikeVariant } from './variants';
 
 const _q = new Quaternion(), _v = new Vector3();
-const LOD_DISTANCE = 75;
 
 /** Representação 3D de um piloto: junta mota e motociclista e lê o estado do Racer (nunca o altera). */
 export class BikeView {
@@ -44,7 +43,7 @@ export class BikeView {
   readonly exhaustWorld = new Vector3();
   readonly tailWorld = new Vector3();
 
-  constructor(variant: BikeVariant, readonly paint: PaintScheme, private readonly material: Material) {
+  constructor(variant: BikeVariant, readonly paint: PaintScheme, private readonly material: Material, private readonly lod = Infinity) {
     const p = (this.parts = MotorcycleFactory.create(variant, paint));
     const mesh = (g: BufferGeometry, parent: Object3D): Mesh => {
       const m = new Mesh(g, material);
@@ -76,7 +75,8 @@ export class BikeView {
   }
 
   /** Congela a pose atual numa só malha para distâncias grandes (uma draw call). */
-  private bakeFar(): void {
+  bakeFar(): void {
+    if (this.far) return;
     this.root.updateMatrixWorld(true);
     const inv = new Matrix4().copy(this.tilt.matrixWorld).invert();
     const geos: { g: BufferGeometry; m: Matrix4 }[] = [];
@@ -152,8 +152,8 @@ export class BikeView {
     this.gripR.set(-gx, gy, gz).applyQuaternion(_q).add(this.steer.position);
 
     const dist2 = cameraPos ? cameraPos.distanceToSquared(this.root.position) : 0;
-    const isFar = dist2 > LOD_DISTANCE * LOD_DISTANCE && !r.crashed;
-    if (isFar && !this.far) this.bakeFar();
+    const isFar = dist2 > this.lod * this.lod && !r.crashed;
+    if (isFar) this.bakeFar();
     this.detail.visible = !isFar;
     if (this.far) this.far.visible = isFar;
     if (!isFar) this.control.update({ racer: r, gripL: this.gripL, gripR: this.gripR }, this.fresh ? 1 : dt);

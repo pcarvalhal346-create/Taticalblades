@@ -67,7 +67,7 @@ export class GarageSystem {
     this.idle += dt;
     if (this.idle > 3) this.spin = damp(this.spin, 0.25, 1, dt);
     this.yaw += this.spin * dt;
-    this.dist = damp(this.dist, this.wantDist * (aspect < 1 ? 1.5 : 1), 8, dt);
+    this.dist = damp(this.dist, this.wantDist * (aspect < 1 ? 1.85 : 1), 8, dt);
     this.racer.y = 0.14;
     this.bike?.update(this.racer, dt, null);
     const c = this.camera, cp = Math.cos(this.pitch);

@@ -1,5 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
+import { smoothstep } from '../core/math';
+
 const N = 30;
 
 /** Fitas luminosas viradas para a câmara deixadas pelas motos durante o nitro. */
@@ -58,13 +60,14 @@ export class TrailSystem {
       c.subVectors(camera, a);
       b.cross(c).normalize();
       const k = 1 - i / (N - 1);
-      const pw = gap ? 0 : this.power[o]! * k;
+      // Desvanece junto à câmara: visto de trás, o rasto não pode tapar a estrada.
+      const pw = gap ? 0 : this.power[o]! * k * smoothstep(2.6, 5.4, c.length());
       if (pw > 0.001) any = true;
-      const w = (0.05 + 0.13 * this.power[o]!) * (0.35 + 0.65 * k) * (pw > 0 ? 1 : 0);
+      const w = (0.04 + 0.09 * this.power[o]!) * (0.35 + 0.65 * k) * (pw > 0 ? 1 : 0);
       this.pos[o * 6] = a.x + b.x * w; this.pos[o * 6 + 1] = a.y + b.y * w; this.pos[o * 6 + 2] = a.z + b.z * w;
       this.pos[o * 6 + 3] = a.x - b.x * w; this.pos[o * 6 + 4] = a.y - b.y * w; this.pos[o * 6 + 5] = a.z - b.z * w;
       const col = this.colors[t]!;
-      for (const e of [0, 3]) { this.col[o * 6 + e] = col.r * pw * 1.5; this.col[o * 6 + e + 1] = col.g * pw * 1.5; this.col[o * 6 + e + 2] = col.b * pw * 1.5; }
+      for (const e of [0, 3]) { this.col[o * 6 + e] = col.r * pw * 1.25; this.col[o * 6 + e + 1] = col.g * pw * 1.25; this.col[o * 6 + e + 2] = col.b * pw * 1.25; }
     }
     this.mesh.visible = any;
     this.mesh.geometry.getAttribute('position').needsUpdate = true;

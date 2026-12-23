@@ -17,7 +17,7 @@ const KEY = 'road-fury.save';
 export const freshSave = (quality: QualityId): SaveData => ({
   version: 1, money: 500, upgrades: { ...NO_UPGRADES }, paint: { ...DEFAULT_PAINT }, stage: 0,
   bestLap: null, bestRace: null, bestRage: 0, seenHelp: false,
-  settings: { quality, volume: 0.8, cinematics: true, reducedMotion: false, assist: 0.6, difficulty: 'normal', touch: 'auto', autoThrottle: false },
+  settings: { quality, volume: 0.8, cinematics: true, reducedMotion: false, assist: 0.85, difficulty: 'normal', touch: 'auto', autoThrottle: false },
 });
 
 /** Persistência local tolerante: dados corrompidos ou de outra versão nunca impedem o jogo de abrir. */

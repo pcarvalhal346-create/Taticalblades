@@ -74,7 +74,8 @@ export class VehiclePhysics {
     const stagger = r.phase === 'stagger' ? 0.55 : 1;
     const want = clamp(c.steer, -1, 1) * stagger;
     const back = Math.abs(want) < Math.abs(r.steer) || want * r.steer < 0;
-    r.steer = approach(r.steer, want, (back ? P.steerReturnRate : P.steerRate) * dt);
+    const turnIn = lerp(P.steerRate, P.steerRateFast, clamp01(r.speed / P.vmax));
+    r.steer = approach(r.steer, want, (back ? P.steerReturnRate : turnIn) * dt);
 
     const f = this.track.paths[r.loc.path]!.frameAt(r.loc.s, this.frame);
     const surf = this.surface(r);
@@ -87,16 +88,12 @@ export class VehiclePhysics {
     let maxRate = this.maxYawRate(r, grip);
     if (r.drifting) maxRate *= P.drift.yawBonus;
     if (c.brake > 0.2) maxRate *= P.brakeTurnBonus;
-    const rate = r.airborne ? r.steer * P.air.yawControl : r.steer * maxRate;
+    let rate = r.airborne ? r.steer * P.air.yawControl : r.steer * maxRate;
+    if (r.isPlayer && this.playerAssist > 0 && !r.airborne && !r.drifting && r.speed > 8) {
+      rate = this.assist(r, rate, maxRate, wrapAngle(f.yaw - r.yaw), f.curv);
+    }
     r.yawRate = damp(r.yawRate, rate, P.yawResponse, dt);
     r.yaw = wrapAngle(r.yaw - r.yawRate * dt);
-    if (r.isPlayer && !r.airborne && !r.drifting && Math.abs(c.steer) < 0.12 && r.speed > 8) {
-      const e = wrapAngle(f.yaw - r.yaw);
-      if (Math.abs(e) < 0.9) {
-        r.yaw += e * P.assist.align * this.playerAssist * dt;
-        r.yaw -= f.curv * r.speed * P.assist.curveFollow * this.playerAssist * dt;
-      }
-    }
 
     if (r.airborne) this.air(r, f.curv, dt);
     else this.drive(r, surf.vmax, dt);
@@ -122,6 +119,21 @@ export class VehiclePhysics {
     r.topSpeed = Math.max(r.topSpeed, r.speed);
   }
 
+  /**
+   * Ajuda de direção: acompanha a curvatura, realinha quando se larga a tecla e retira autoridade
+   * quando a mota já aponta demasiado para fora. Nunca ultrapassa a aderência disponível.
+   */
+  private assist(r: Racer, rate: number, maxRate: number, roadErr: number, curv: number): number {
+    const A = P.assist, k = this.playerAssist;
+    // roadErr > 0: a mota aponta para a direita da estrada (yaw menor que o da estrada).
+    const limit = Math.min(A.maxAngle, A.lateral / r.speed);
+    const away = roadErr * Math.sign(rate);
+    const fade = 1 - k * clamp01((away - limit * 0.35) / (limit * 0.65));
+    const idle = 1 - clamp01(Math.abs(r.steer) * 1.6);
+    const align = Math.abs(roadErr) < 0.95 ? -roadErr * A.align * k * idle : 0;
+    return clamp(rate * fade + curv * r.speed * A.curveFollow * k + align, -maxRate, maxRate);
+  }
+
   private drift(r: Racer, dt: number): void {
     const c = r.controls;
     const D = P.drift;
@@ -141,7 +153,8 @@ export class VehiclePhysics {
     const nitro = r.nitroOn ? TUNING.nitro.levels[r.nitroLevel]! : null;
     const base = r.stats.vmax / P.vmax;
     const top = (nitro ? nitro.vmax * lerp(1, base, 0.5) : r.stats.vmax) * surfVmax;
-    const thrust = r.stats.accel * (nitro ? nitro.accel : 1);
+    const v = Math.max(0, r.speed);
+    const thrust = r.stats.accel * lerp(P.launch.from, 1, clamp01(v / P.launch.full)) * (nitro ? lerp(1.2, nitro.accel, clamp01(v / P.launch.nitroFull)) : 1);
     const throttle = nitro ? 1 : c.throttle;
     r.load = damp(r.load, throttle, 10, dt);
     const sin = Math.sin(r.yaw), cos = Math.cos(r.yaw);

@@ -75,10 +75,12 @@ export class CameraController {
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     if (this.mode === 'hood') {
-      const k = 0.15;
-      this.pos.set(x + sin * k, r.y + 1.28 + this.dip * 0.3, z + cos * k);
-      this.look.set(x + sin * 14, r.y + 1.05 + (r.pitch * 4) + this.dip, z + cos * 14);
-      this.roll = damp(this.roll, r.lean * 0.5 * calm, 9, dt);
+      // Os olhos do piloto acompanham a inclinação da mota, com a cabeça a compensar parte do ângulo.
+      const k = -0.3, h = 1.5, side = Math.sin(r.lean) * h * 0.8;
+      const ys = Math.sin(r.yaw), yc = Math.cos(r.yaw);
+      this.pos.set(x + ys * k - yc * side, r.y + h * Math.cos(r.lean * 0.8) + this.dip * 0.3, z + yc * k + ys * side);
+      this.look.set(x + ys * 14 - yc * side * 0.6, r.y + 0.75 + r.pitch * 6 + this.dip, z + yc * 14 + ys * side * 0.6);
+      this.roll = damp(this.roll, r.lean * 0.45 * calm, 9, dt);
     } else {
       const m = C[this.mode];
       // Puxão para trás proporcional à aceleração.
@@ -103,7 +105,14 @@ export class CameraController {
     cam.up.copy(this.up);
     cam.lookAt(this.look);
     const fov = lerp(48, this.fov, k);
-    if (Math.abs(cam.fov - fov) > 0.01 || cam.aspect !== aspect) { cam.fov = fov; cam.aspect = aspect; cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.fov - fov) > 0.01 || cam.aspect !== aspect) { 
+      cam.fov = fov; cam.aspect = aspect; cam.updateProjectionMatrix();
+      if (aspect < 1) {
+        // Em retrato sobe o enquadramento: os polegares e o painel ocupam o terço inferior.
+        cam.projectionMatrix.elements[9] = -0.2;
+        cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      }
+    }
     cam.updateMatrixWorld();
   }
 

@@ -17,17 +17,19 @@ export const UPGRADES: { id: UpgradeId; name: string; desc: string }[] = [
 export interface Stage {
   name: string; mode: RaceMode; difficulty: Difficulty; goalText: string; reward: number;
   opponents?: number; laps?: number;
+  /** Número de veículos no trânsito; por omissão usa o valor global. */
+  traffic?: number;
   passed: (r: RaceResult) => boolean;
 }
 export interface RaceResult {
   mode: RaceMode; position: number; time: number; bestLap: number; score: number; takedowns: number; bestCombo: number;
 }
 export const STAGES: Stage[] = [
-  { name: 'Primeira saída', mode: 'race', difficulty: 'facil', opponents: 3, laps: 2, goalText: 'Acaba no top 3 de 4 pilotos', reward: 800, passed: (r) => r.position <= 3 },
-  { name: 'Contra o vento', mode: 'timeAttack', difficulty: 'normal', goalText: 'Faz uma volta abaixo de 1:02', reward: 900, passed: (r) => r.bestLap < 62 },
-  { name: 'Mau feitio', mode: 'roadRage', difficulty: 'facil', goalText: 'Consegue 3 takedowns', reward: 1200, passed: (r) => r.takedowns >= 3 },
+  { name: 'Primeira saída', mode: 'race', difficulty: 'facil', opponents: 3, laps: 2, traffic: 7, goalText: 'Acaba no top 3 de 4 pilotos', reward: 800, passed: (r) => r.position <= 3 },
+  { name: 'Contra o vento', mode: 'timeAttack', difficulty: 'normal', goalText: 'Faz uma volta abaixo de 0:52', reward: 900, passed: (r) => r.bestLap < 52 },
+  { name: 'Mau feitio', mode: 'roadRage', difficulty: 'facil', goalText: 'Consegue 5 takedowns', reward: 1200, passed: (r) => r.takedowns >= 5 },
   { name: 'Pelotão completo', mode: 'race', difficulty: 'normal', goalText: 'Acaba no top 4 de 8 pilotos', reward: 1600, passed: (r) => r.position <= 4 },
-  { name: 'Fúria atlântica', mode: 'roadRage', difficulty: 'normal', goalText: 'Faz 40 000 pontos', reward: 2200, passed: (r) => r.score >= 40000 },
+  { name: 'Fúria atlântica', mode: 'roadRage', difficulty: 'normal', goalText: 'Faz 70 000 pontos', reward: 2200, passed: (r) => r.score >= 70000 },
   { name: 'Rei da costa', mode: 'race', difficulty: 'dificil', goalText: 'Vence no nível difícil', reward: 5000, passed: (r) => r.position === 1 },
 ];
 
@@ -61,15 +63,15 @@ export class ProgressionSystem {
       lines.push({ label: `${r.position}.º lugar`, value: E.race[r.position - 1] ?? 300 });
       lines.push({ label: 'Estilo', value: Math.round(r.score * 0.02) });
       // O recorde de prova só conta na distância padrão, para ser comparável.
-      if (stageIndex !== 0 && (d.bestRace === null || r.time < d.bestRace)) { d.bestRace = r.time; records.push('Melhor prova'); }
+      if (stageIndex !== 0 && (d.bestRace === null || r.time < d.bestRace)) { d.bestRace = r.time; records.push('prova'); }
     } else if (r.mode === 'timeAttack') {
       lines.push({ label: 'Sessão completa', value: E.timeAttack });
       if (d.bestLap === null || r.bestLap < d.bestLap) lines.push({ label: 'Novo recorde de volta', value: E.timeAttackRecord });
     } else {
       lines.push({ label: 'Pontuação', value: Math.round(r.score * E.ragePerPoint) });
-      if (r.score > d.bestRage) { d.bestRage = r.score; records.push('Melhor Road Rage'); }
+      if (r.score > d.bestRage) { d.bestRage = r.score; records.push('Road Rage'); }
     }
-    if (Number.isFinite(r.bestLap) && (d.bestLap === null || r.bestLap < d.bestLap)) { d.bestLap = r.bestLap; records.push('Melhor volta'); }
+    if (Number.isFinite(r.bestLap) && (d.bestLap === null || r.bestLap < d.bestLap)) { d.bestLap = r.bestLap; records.push('volta'); }
     let stageCleared = false;
     if (stageIndex !== null && STAGES[stageIndex]!.passed(r)) {
       stageCleared = true;

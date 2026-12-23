@@ -62,6 +62,7 @@ export class Simulation {
     this.nitro = new NitroSystem(this.events);
     this.combat = new CombatSystem(this.events, this.physics);
     this.tricks = new TrickSystem(track, this.events);
+    const rage = config.mode === 'roadRage';
     const solo = config.mode === 'timeAttack';
     this.traffic = new TrafficSystem(track, this.events, config.traffic ?? (solo ? 0 : TUNING.traffic.count));
     this.pickups = new PickupSystem(track, this.events);
@@ -72,16 +73,19 @@ export class Simulation {
     const base = statsFromUpgrades({ engine: 2, accel: 2, vmax: 2, brakes: 2, grip: 2, nitro: 1, armor: 0, combat: 0 });
     for (let i = 0; i < count; i++) {
       const p = PERSONALITIES[i]!;
-      const tuned: Personality = { ...p, skill: p.skill * diff.skill, aggression: Math.min(1, p.aggression * diff.aggression) };
+      const tuned: Personality = { ...p, skill: p.skill * diff.skill, aggression: Math.min(1, p.aggression * diff.aggression + (rage ? 0.25 : 0)) };
       this.rivals.push(tuned);
-      const stats: BikeStats = { ...base, vmax: base.vmax * p.pace * diff.vmax, accel: base.accel * (0.9 + diff.vmax * 0.1) };
+      // Em Road Rage todos têm uma mota igual à do jogador: o que conta é o combate, não o motor.
+      const stats: BikeStats = rage
+        ? { ...config.playerStats, vmax: config.playerStats.vmax * p.pace, health: base.health * TUNING.combat.rageHealth, damage: base.damage }
+        : { ...base, vmax: base.vmax * p.pace * diff.vmax, accel: base.accel * (0.9 + diff.vmax * 0.1) };
       this.racers.push(new Racer(i + 1, p.name, false, stats, diff.damage));
     }
     let profile = profiles.get(track);
     if (!profile) profiles.set(track, (profile = new SpeedProfile(track)));
     this.aiWorld = {
       track, racers: this.racers, traffic: this.traffic, physics: this.physics,
-      combat: this.combat, tricks: this.tricks, profile, rng,
+      combat: this.combat, tricks: this.tricks, profile, rng, pack: rage,
     };
     this.race = new RaceManager(this);
     this.race.grid();

@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material,
 } from 'three';
-import { clamp01, noise2, smoothstep } from '../core/math';
+import { clamp, clamp01, lerp, noise2, smoothstep } from '../core/math';
 import { MeshBuilder, type Surf } from '../render/MeshBuilder';
 import { asphaltTexture, cobbleTexture, dirtTexture } from '../render/textures';
 import { rampProfile, type Track } from '../track/TrackGenerator';
@@ -224,29 +224,50 @@ export class TrackMesh {
     for (const r of this.track.def.ramps) {
       const p = this.track.paths[r.path]!;
       const s = new Strip();
-      const N = 14, c = new Color(), up = new Vector3(0, 1, 0);
+      const c = new Color(), up = new Vector3(0, 1, 0), nrm = new Vector3();
       const hw = r.width / 2;
-      const cols = [-hw - 1, -hw, -hw, -hw * 0.5, 0, hw * 0.5, hw, hw, hw + 1];
       const main = r.special ? 0xf0432a : 0x1f5fc0;
-      for (let i = 0; i <= N; i++) {
-        const u = i / N;
+      const place = (u: number, d0: number, lift: number): void => {
         p.frameAt(r.s + u * r.length, f);
-        const h = rampProfile(Math.max(u, 0.0001)) * r.height;
-        cols.forEach((d0, q) => {
-          const skirt = q === 0 || q === cols.length - 1;
-          const d = r.d + d0;
-          const chevron = !skirt && q > 1 && q < 7 && (Math.floor(u * 7 - Math.abs(d0) * 0.45 + 9) % 2 === 0);
-          c.set(skirt || q === 1 || q === 7 ? 0xd8d1c2 : chevron ? 0xffd23a : main);
-          v.set(f.x + f.rx * d, f.y - d * f.bank + (skirt ? -0.05 : h + 0.03), f.z + f.rz * d);
-          s.vert(v, up, 0, 0, c, [0.5, 0.1, chevron ? 0.35 : 0.05]);
-        });
-        if (i) s.row(cols.length);
+        const d = r.d + d0;
+        v.set(f.x + f.rx * d, f.y - d * f.bank + lift, f.z + f.rz * d);
+      };
+      const height = (u: number): number => rampProfile(Math.max(u, 0.0001)) * r.height + 0.03;
+      // Setas pintadas: cada faixa em V é geometria própria, por isso os limites são sempre nítidos.
+      const BANDS = 9, POINT = 0.16, cols = [-1, -0.5, 0, 0.5, 1];
+      for (let k = 0; k <= BANDS; k++) {
+        const arrow = k % 2 === 1;
+        c.set(arrow ? 0xffd23a : main);
+        for (let i = 0; i <= 4; i++) {
+          for (const q of cols) {
+            const at = (e: number): number => clamp((e / BANDS) * (1 + POINT) - Math.abs(q) * POINT, 0, 1);
+            const u = lerp(at(k), k === BANDS ? 1 : at(k + 1), i / 4);
+            place(u, q * hw, height(u));
+            s.vert(v, up, 0, 0, c, [0.5, 0.1, arrow ? 0.3 : 0.05]);
+          }
+          if (i) s.row(cols.length);
+        }
+      }
+      // Flancos: nascem do asfalto com inclinação própria para a interseção com a estrada ser limpa.
+      c.set(0xe8e0cf);
+      const flare = (h: number): number => hw + Math.min(1, 0.12 + h * 0.7);
+      for (const e of [-1, 1]) {
+        for (let i = 0; i <= 16; i++) {
+          const u = i / 16, h = height(u);
+          p.frameAt(r.s + u * r.length, f);
+          nrm.set(f.rx * e, 0.8, f.rz * e).normalize();
+          const edge = (outer: boolean): void => { place(u, e * (outer ? flare(h) : hw), outer ? -0.2 : h); s.vert(v, nrm, 0, 0, c, [0.7, 0, 0]); };
+          edge(e > 0 ? false : true); edge(e > 0 ? true : false);
+          if (i) s.row(2);
+        }
       }
       // Face traseira.
       const back = new Strip();
       c.set(0x8d877b);
-      const nrm = new Vector3(f.tx, 0, f.tz);
-      for (const y of [1, 0]) for (const d0 of [-hw - 1, -hw, hw, hw + 1]) {
+      p.frameAt(r.s + r.length, f);
+      nrm.set(f.tx, 0, f.tz);
+      const foot = flare(r.height);
+      for (const y of [1, 0]) for (const d0 of [-foot, -hw, hw, foot]) {
         const d = r.d + d0;
         const h = Math.abs(d0) > hw ? 0 : r.height + 0.03;
         v.set(f.x + f.rx * d, f.y - d * f.bank + (y ? h : -0.1), f.z + f.rz * d);

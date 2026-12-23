@@ -1,6 +1,6 @@
 import { AudioManager } from '../audio/AudioManager';
 import { CameraController } from '../camera/CameraController';
-import { QUALITY, defaultQuality } from '../config/quality';
+import { QUALITY, defaultQuality, rememberQuality } from '../config/quality';
 import { TUNING } from '../config/tuning';
 import { damp } from '../core/math';
 import { InputManager } from '../input/InputManager';
@@ -54,6 +54,7 @@ export class Game {
     this.touch = new TouchControls(this.input);
     this.ui = new UIManager(this.save, this.prog, {
       startRace: (m, st) => this.startRace(m, st), resume: () => this.pause(false), restart: () => this.startRace(this.mode, this.stage),
+      reset: () => { this.pause(false); this.sim.player.controls.reset = true; },
       quit: () => this.toMenu(), paintChanged: () => this.paint(), settingsChanged: (x, k) => this.apply(x, k),
       screenChanged: (x) => this.onScreen(x), sound: (x) => this.audio.ui(x),
     });
@@ -81,7 +82,7 @@ export class Game {
     this.host.classList.toggle('is-touch', this.useTouch);
     this.host.classList.toggle('calm', s.reducedMotion);
     if (this.sim) this.sim.physics.playerAssist = s.assist;
-    if (key === 'quality' && s.quality) location.reload();
+    if (key === 'quality') { if (!this.save.available) rememberQuality(s.quality); location.reload(); }
   }
   private bindInput(): void {
     const unlock = (): void => this.audio.unlock();
@@ -119,7 +120,7 @@ export class Game {
     const st = stage !== null ? STAGES[stage] : undefined;
     this.sim = new Simulation(this.track, {
       mode, difficulty: st?.difficulty ?? this.save.data.settings.difficulty, playerName: 'Tu', playerStats: this.prog.stats, autopilot,
-      opponents: autopilot ? 4 : st?.opponents, laps: autopilot ? 999 : st?.laps, seed: (Math.random() * 1e9) | 0,
+      opponents: autopilot ? 4 : st?.opponents, laps: autopilot ? 999 : st?.laps, traffic: st?.traffic, seed: (Math.random() * 1e9) | 0,
     });
     this.sim.physics.playerAssist = this.save.data.settings.assist;
     this.view = new RaceView(this.sim, this.world, { variant: 'streetfighter', paint: { ...this.save.data.paint } }, this.renderer.quality);
@@ -130,7 +131,7 @@ export class Game {
   toMenu(): void {
     this.state = 'attract';
     this.input.racing = false; this.input.clear();
-    this.host.classList.remove('racing');
+    this.host.classList.remove('racing', 'paused');
     this.build('race', null, true);
     this.sim.race.phase = 'running';
     for (let i = 0; i < 700; i++) this.sim.step(DT);
@@ -147,16 +148,16 @@ export class Game {
     this.ui.show('none');
     (document.activeElement as HTMLElement | null)?.blur();
     this.input.racing = true; this.input.clear();
-    this.host.classList.add('racing');
+    this.host.classList.remove('paused'); this.host.classList.add('racing');
     this.hud.start(this.sim, this.save.data.bestLap);
     const st = stage !== null ? STAGES[stage]! : null;
     this.hud.say(st ? st.name : mode === 'race' ? 'Race' : mode === 'timeAttack' ? 'Time Attack' : 'Road Rage', st?.goalText ?? this.track.def.name, 'small', 2);
   }
 
   private pause(on: boolean): void {
-    if (on && this.state === 'race') { this.state = 'paused'; this.input.racing = false; this.input.clear(); this.ui.show('pause'); }
+    if (on && this.state === 'race') { this.state = 'paused'; this.host.classList.add('paused'); this.input.racing = false; this.input.clear(); this.ui.show('pause'); }
     else if (!on && this.state === 'paused') {
-      this.state = 'race'; this.ui.show('none'); this.input.racing = true;
+      this.state = 'race'; this.host.classList.remove('paused'); this.ui.show('none'); this.input.racing = true;
       (document.activeElement as HTMLElement | null)?.blur();
       this.last = performance.now();
     }
@@ -236,7 +237,7 @@ export class Game {
     const { renderer, cam, sim } = this;
     const aspect = renderer.width / renderer.height;
     if (this.ui.current === 'garage' && this.garage) {
-      this.garage.offset = aspect > 1 ? 0.17 : 0; this.garage.offsetY = aspect > 1 ? 0 : 0.2;
+      this.garage.offset = aspect > 1 ? -0.17 : 0; this.garage.offsetY = aspect > 1 ? 0 : 0.23;
       this.garage.update(dt, aspect);
       renderer.setSpeedEffect(0, 0);
       this.audio.update(sim.player, sim.racers, false, false);

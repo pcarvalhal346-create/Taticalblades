@@ -55,6 +55,7 @@ export class Hud {
     this.bestLap = bestLap;
     this.pops.replaceChildren(); this.banner.className = 'banner';
     this.root.dataset.mode = sim.config.mode;
+    this.root.classList.remove('hurry');
     this.map.draw(sim, 0xf0432a);
   }
 
@@ -74,12 +75,12 @@ export class Hud {
 
     const mode = sim.config.mode;
     if (mode === 'race') {
-      this.pos.set(`${p.position}.º`); this.posOf.set(`de ${sim.racers.length}`);
+      this.pos.set(`${p.position}º`); this.posOf.set(`de ${sim.racers.length}`);
       this.lap.set(`Volta ${Math.min(race.laps, p.lap + 1)} de ${race.laps}`);
-      this.time.set(fmtTime(race.time));
+      this.time.set(fmtTime(p.finished ? p.finishTime : race.time));
       this.sub.set(p.lastLap ? `Última ${fmtTime(p.lastLap)}` : '');
     } else if (mode === 'timeAttack') {
-      this.pos.set(fmtTime(Math.max(0, race.time - p.lapStart))); this.posOf.set('');
+      this.pos.set(fmtTime(p.finished ? p.lastLap : Math.max(0, race.time - p.lapStart))); this.posOf.set('');
       this.lap.set(`Volta ${Math.min(race.laps, p.lap + 1)} de ${race.laps}`);
       this.time.set(this.bestLap ? fmtTime(this.bestLap) : 'Sem recorde'); this.sub.set(this.bestLap ? 'Melhor volta' : '');
     } else {

@@ -46,7 +46,7 @@ export class TouchControls {
       return b;
     };
     this.root.append(steer,
-      el('div', 'acts', tap('hitL', 'Golpe', 'attackLeft'), tap('hitR', 'Golpe', 'attackRight'), hold('block', 'Bloqueio', 'block'), hold('brake', 'Travar', 'brake'), hold('drift', 'Drift', 'drift'), hold('nitro', 'Nitro', 'nitro')),
+      el('div', 'acts', tap('hitL', 'Golpe', 'attackLeft'), tap('hitR', 'Golpe', 'attackRight'), hold('block', 'Defesa', 'block'), hold('brake', 'Travar', 'brake'), hold('drift', 'Drift', 'drift'), hold('nitro', 'Nitro', 'nitro')),
       el('div', 'sys', tap('cam', 'Câmara', 'camera'), tap('pause', 'Pausa', 'pause')));
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
   }

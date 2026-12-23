@@ -46,7 +46,20 @@ export class RaceManager {
       this.lastS[r.id] = track.length - back;
       this.lastPath[r.id] = 0;
     });
+    if (this.sim.config.mode === 'roadRage') this.waves();
     this.rank(true);
+  }
+
+  /** Road Rage: rivais espalhados em vagas pela pista, para haver sempre alguém a chegar. */
+  private waves(): void {
+    const { racers, physics } = this.sim;
+    for (const r of racers) {
+      if (r.isPlayer) continue;
+      const s = TUNING.race.rageWaves[r.id - 1] ?? r.id * 260;
+      physics.place(r, 0, s, r.id % 2 ? -3.6 : -0.6, 0);
+      r.progress = s;
+      this.lastS[r.id] = s;
+    }
   }
 
   step(dt: number): void {
@@ -58,7 +71,8 @@ export class RaceManager {
       if (this.countdown <= 0) this.phase = 'running';
       return;
     }
-    if (this.phase === 'running') this.time += dt;
+    // O relógio continua depois de o jogador cortar a meta, para os rivais registarem o seu próprio tempo.
+    this.time += dt;
     for (const r of racers) {
       const lapS = track.lapDistance(r.loc.path, r.loc.s);
       const delta = wrapDelta(lapS - this.lastS[r.id]!, track.length);

@@ -62,13 +62,14 @@ export class CombatSystem {
     if (r.chainT <= 0) r.chain = 0;
     if (r.crashed) { r.controls.attackLeft = r.controls.attackRight = false; return; }
     if (r.sinceHit > C.regenDelay) r.health = Math.min(r.stats.health, r.health + C.regenRate * dt);
-    if (r.airborne) return; // No ar, os botões de ataque são manobras (TrickSystem).
+    // No ar, os botões de ataque são manobras (TrickSystem), mas um golpe já iniciado termina.
+    if (!r.airborne) {
+      if (r.controls.attackLeft) this.attack(r, -1, all);
+      if (r.controls.attackRight) this.attack(r, 1, all);
+      r.controls.attackLeft = r.controls.attackRight = false;
+    }
 
-    if (r.controls.attackLeft) this.attack(r, -1, all);
-    if (r.controls.attackRight) this.attack(r, 1, all);
-    r.controls.attackLeft = r.controls.attackRight = false;
-
-    if (r.phase === 'idle' && r.controls.block && r.blockCooldown <= 0) { r.phase = 'block'; r.phaseT = 0; }
+    if (!r.airborne && r.phase === 'idle' && r.controls.block && r.blockCooldown <= 0) { r.phase = 'block'; r.phaseT = 0; }
     if (r.phase === 'block' && (!r.controls.block || r.phaseT > C.block.maxHold)) {
       r.phase = 'idle'; r.blockCooldown = C.block.cooldown;
     }
@@ -93,6 +94,9 @@ export class CombatSystem {
     const t = this.target(r, r.attackSide, all);
     if (!t) return;
     const q = relative(r, t);
+    // Iguala a velocidade do alvo para o golpe não falhar por passarem um pelo outro.
+    const along = clamp((t.speed - r.speed) * 1.5 + q.long * 5, -24, 24) * dt;
+    r.vx += Math.sin(r.yaw) * along; r.vz += Math.cos(r.yaw) * along;
     const gap = Math.abs(q.lat) - 1.25;
     if (gap <= 0) return;
     const a = C.magnet * clamp(gap, 0, 1) * r.attackSide * dt;

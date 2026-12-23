@@ -11,7 +11,7 @@ import { button, el, fmtNum, fmtTime, hex, logo } from './dom';
 export type Screen = 'menu' | 'modes' | 'garage' | 'settings' | 'help' | 'pause' | 'results' | 'none';
 export interface UiHost {
   startRace(mode: RaceMode, stage: number | null): void;
-  resume(): void; restart(): void; quit(): void;
+  resume(): void; restart(): void; reset(): void; quit(): void;
   paintChanged(): void; settingsChanged(s: Settings, key: keyof Settings): void;
   screenChanged(s: Screen): void;
   sound(s: UiSound): void;
@@ -39,6 +39,7 @@ export class UIManager {
     this.root.className = `ui s-${s}`;
     this.root.replaceChildren();
     this.host.screenChanged(s);
+    if (s === 'menu') this.back = 'menu';
     if (s === 'menu') this.menu(); else if (s === 'modes') this.modes(); else if (s === 'garage') this.garage();
     else if (s === 'settings') this.settings(); else if (s === 'help') this.help(); else if (s === 'pause') this.pause();
     if (matchMedia('(hover: hover)').matches) this.root.querySelector<HTMLElement>('.primary, button')?.focus({ preventScroll: true });
@@ -184,7 +185,7 @@ export class UIManager {
     this.root.append(this.head('Definições'), el('div', 'panel scroll',
       row('Qualidade gráfica', inRace ? 'Só pode ser alterada fora da corrida' : 'Alterar recarrega o jogo', inRace ? el('b', '', QUALITY[s.quality].label) : this.choice(Object.entries(QUALITY).map(([k, v]) => [k, v.label]), s.quality, (v) => this.set('quality', v as QualityId))),
       row('Volume', '', range('volume')),
-      row('Ajuda de direção', 'Alinha a mota com a estrada quando largas a direção', this.choice([['0', 'Sem'], ['0.6', 'Normal'], ['1', 'Forte']], String(s.assist), (v) => this.set('assist', Number(v)))),
+      row('Ajuda de direção', 'Alinha a mota com a estrada quando largas a direção', this.choice([['0', 'Sem'], ['0.85', 'Normal'], ['1', 'Forte']], String(s.assist), (v) => this.set('assist', Number(v)))),
       row('Câmaras cinematográficas', 'Takedowns e saltos especiais em câmara lenta', onoff('cinematics')),
       row('Reduzir movimento', 'Menos tremor, inclinação e variação de campo de visão', onoff('reducedMotion')),
       row('Aceleração automática', 'Sempre ativa com controlos táteis', onoff('autoThrottle')),
@@ -206,8 +207,8 @@ export class UIManager {
   }
 
   private pause(): void {
-    this.root.append(el('div', 'box', el('h1', '', 'Pausa'), button('Continuar', () => this.host.resume(), 'primary big'), button('Recomeçar', () => this.host.restart(), 'big'),
-      button('Definições', this.go('settings'), 'big'), button('Controlos', this.go('help'), 'big'), button('Sair para o menu', () => this.host.quit(), 'big')));
+    this.root.append(el('div', 'box', el('h1', '', 'Pausa'), button('Continuar', () => this.host.resume(), 'primary big'), button('Repor na estrada', () => this.host.reset(), 'big'), button('Recomeçar', () => this.host.restart(), 'big'),
+      el('div', 'pair', button('Definições', this.go('settings')), button('Controlos', this.go('help'))), button('Sair para o menu', () => this.host.quit(), 'big')));
   }
 
   results(r: RaceResult, standings: Standing[], pay: Payout, stage: number | null): void {
@@ -228,7 +229,7 @@ export class UIManager {
     pays.append(el('dt', 'tot', 'Total'), el('dd', 'tot', `${fmtNum(pay.total)}`));
     const canNext = stage !== null && pay.stageCleared && stage + 1 < STAGES.length;
     this.root.append(el('div', 'results', el('h1', pay.stageCleared || r.position === 1 ? 'win' : '', title),
-      el('p', 'sub', [st ? `${st.name}: ${st.goalText.toLowerCase()}` : '', ...pay.records.map((x) => `Recorde: ${x.toLowerCase()}`)].filter(Boolean).join(' · ')),
+      el('p', 'sub', [st ? `${st.name}: ${st.goalText.toLowerCase()}` : '', pay.records.length ? `${pay.records.length > 1 ? 'Novos recordes' : 'Novo recorde'}: ${pay.records.join(', ')}` : ''].filter(Boolean).join(' · ')),
       el('div', 'cols', left, el('div', 'rr', pays)),
       el('div', 'acts2', canNext ? button('Etapa seguinte', () => this.host.startRace(STAGES[stage + 1]!.mode, stage + 1), 'primary big') : button('Repetir', () => this.host.restart(), 'primary big'),
         button('Garagem', () => { this.host.quit(); this.show('garage'); }, 'big'), button('Menu', () => this.host.quit(), 'big'))));

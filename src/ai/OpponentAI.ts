@@ -15,6 +15,8 @@ export interface AiWorld {
   track: Track; racers: readonly Racer[]; traffic: TrafficSystem;
   physics: VehiclePhysics; combat: CombatSystem; tricks: TrickSystem; profile: SpeedProfile;
   rng: () => number;
+  /** Road Rage: não há meta a cumprir, por isso os rivais abrandam ou aceleram para andar com o jogador. */
+  pack: boolean;
 }
 const LANES = [-7.2, -5.4, -3.8, -2.1, -0.4, 1.4, 3.4, 5.2, 7.2];
 const THINK = 0.1;
@@ -31,6 +33,7 @@ export class OpponentAI {
   private shortcut = -1;
   private wantRamp = true;
   private hunt = 0;
+  private target: Racer | null = null;
   private blockT = 0;
   private stuck = 0;
   private readonly aim = new Vector3();
@@ -87,7 +90,8 @@ export class OpponentAI {
     }
     this.combat();
     const prey = this.hunt > 0 ? this.prey() : null;
-    if (prey) base = prey;
+    if (prey !== null) base = prey;
+    else this.target = null;
     this.hunt -= THINK;
 
     this.targetD = loc.path === 0 ? this.chooseLane(base) : clamp(base, -path.halfWidth * 0.6, path.halfWidth * 0.6);
@@ -150,18 +154,25 @@ export class OpponentAI {
         return;
       }
     }
-    if (this.hunt < -3 / (0.2 + this.p.aggression) && rng() < this.p.aggression * 0.08) this.hunt = 2.2;
+    const rest = (this.w.pack ? 1.2 : 2.6) / (0.2 + this.p.aggression);
+    if (this.hunt < -rest && rng() < this.p.aggression * (this.w.pack ? 0.2 : 0.1)) this.hunt = 2.8;
   }
 
   /** Posição ao lado de um rival próximo, para procurar combate. */
   private prey(): number | null {
     const r = this.racer;
+    this.target = null;
+    let best = Infinity;
     for (const o of this.w.racers) {
-      if (o === r || o.crashed || o.loc.path !== r.loc.path) continue;
+      if (o === r || o.crashed || o.invulnerable > 0 || o.loc.path !== r.loc.path) continue;
       const ds = wrapDelta(o.loc.s - r.loc.s, this.w.track.length);
-      if (ds > -5 && ds < 14) return clamp(o.loc.d + (r.loc.d > o.loc.d ? 1.5 : -1.5), -7.5, 7.5);
+      if (ds < -7 || ds > 18) continue;
+      // Em Road Rage o jogador é o alvo preferido, mas não o único.
+      const k = Math.abs(ds) + Math.abs(o.loc.d - r.loc.d) - (this.w.pack && o.isPlayer ? 6 : 0);
+      if (k < best) { best = k; this.target = o; }
     }
-    return null;
+    const o = this.target as Racer | null;
+    return o ? clamp(o.loc.d + (r.loc.d > o.loc.d ? 1.35 : -1.35), -7.5, 7.5) : null;
   }
 
   private steer(): void {
@@ -197,7 +208,7 @@ export class OpponentAI {
     const c = r.controls;
     const { profile, track } = this.w;
     const v = r.speed;
-    const skill = lerp(0.8, 1, this.p.skill);
+    const skill = lerp(0.76, 1, this.p.skill);
     const here = (d: number): number => {
       if (r.loc.path === 0 && this.shortcut >= 0) {
         const into = track.forwardDelta(track.shortcuts[this.shortcut]!.from, r.loc.s) + d;
@@ -207,6 +218,17 @@ export class OpponentAI {
     };
     let want = Math.min(here(v * 0.12), here(v * 0.35)) * skill;
     if (this.slow < want) want = Math.max(this.slow, 12);
+    const t = this.target;
+    if (t) {
+      // Lado a lado: acompanha a velocidade do alvo em vez de passar por ele sem o tocar.
+      const ds = wrapDelta(t.loc.s - r.loc.s, track.length);
+      if (ds < 1.2) want = Math.min(want, Math.max(20, t.speed + ds * 1.6));
+    } else if (this.w.pack) {
+      const p = this.w.racers[0]!;
+      const gap = wrapDelta(track.lapDistance(r.loc.path, r.loc.s) - track.lapDistance(p.loc.path, p.loc.s), track.length);
+      if (gap > 90 || gap < -140) want = Math.min(want, 34); // Espera que o jogador (re)apareça.
+      else if (gap > 4) want = Math.min(want, Math.max(24, p.speed * 0.84));
+    }
     const over = v - want;
     c.throttle = over > 0.5 ? 0 : 1;
     c.brake = over > 2 ? clamp(over / 8, 0.2, 1) : 0;

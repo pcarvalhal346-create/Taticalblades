@@ -26,7 +26,9 @@ export class RaceView {
 
   constructor(readonly sim: Simulation, private readonly world: World3D, look: Look, q: Quality) {
     const looks: Look[] = [look, ...sim.rivals.map((r) => ({ variant: r.variant, paint: r.paint }))];
-    this.bikes = looks.map((l) => new BikeView(l.variant, l.paint, world.surface));
+    this.bikes = looks.map((l) => new BikeView(l.variant, l.paint, world.surface, q.lod));
+    // Preparado antes da partida para não haver soluços quando os rivais se afastam.
+    for (const r of sim.racers) { const b = this.bikes[r.id]!; b.update(r, 0, null); b.bakeFar(); }
     this.traffic = new TrafficView(sim.track, sim.traffic, world.surface);
     this.markers = new RaceMarkers(sim, world.surface);
     this.particles = new ParticleSystem(q.particles);
@@ -72,7 +74,9 @@ export class RaceView {
     const hood = cam.mode === 'hood' && !cam.inCinematic;
     for (const r of sim.racers) {
       const blink = r.invulnerable > 0 && !r.crashed && Math.sin(r.invulnerable * 34) > 0.35;
-      this.bikes[r.id]!.update(r, simDt, eye, !blink && !(r.isPlayer && hood), lead);
+      // Em primeira pessoa fica só a mota: o corpo do piloto taparia a estrada.
+      this.bikes[r.id]!.rider.root.visible = !(r.isPlayer && hood);
+      this.bikes[r.id]!.update(r, simDt, eye, !blink, lead);
     }
     this.traffic.update(lead);
     this.markers.update(cam.camera, world.time, bars);
